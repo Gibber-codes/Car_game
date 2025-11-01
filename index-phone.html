@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Drift Sandbox (Phone)</title>
+  <meta name="theme-color" content="#0f1116" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <style>
+    :root { color-scheme: dark; }
+    html, body { margin:0; height:100%; background:#0f1116; color:#e6eaf2; overflow:hidden; }
+    canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
+    .mini { position:fixed; top:12px; left:12px; background:rgba(18,20,28,.84); border:1px solid rgba(255,255,255,.06); border-radius:10px; padding:8px 10px; backdrop-filter: blur(6px); box-shadow:0 8px 28px rgba(0,0,0,.35); display:flex; gap:12px; align-items:center; }
+    .mini label{ display:flex; align-items:center; gap:6px; font:600 12px system-ui,Segoe UI,Roboto; color:#b6bfd8; }
+    /* Mobile controls */
+    #mobileControls{ position:fixed; inset:auto 0 0 0; height:140px; display:none; pointer-events:auto; }
+    @media (pointer: coarse){ #mobileControls{ display:flex; } }
+    #mobileControls .mc-left{ flex:1; display:flex; flex-direction:column; gap:8px; padding:8px; }
+    #mobileControls .mc-right{ width:45%; display:flex; justify-content:space-around; padding:8px; gap:8px; }
+    #mobileControls .mc-col{ display:flex; flex-direction:column; gap:8px; flex:1; }
+    #mobileControls .mc-btn{ flex:1; font:700 16px system-ui,Segoe UI,Roboto; color:#e6eaf2; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:8px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
+    #mobileControls .mc-btn:active{ transform: translateY(1px); }
+    #mobileControls .mc-btn.thr{ background:linear-gradient(180deg, rgba(83,232,83,.25), rgba(83,232,83,.12)); }
+    #mobileControls .mc-btn.brk{ background:linear-gradient(180deg, rgba(255,59,59,.25), rgba(255,59,59,.12)); }
+    #mobileControls .mc-btn.hb{ background:linear-gradient(180deg, rgba(255,179,0,.25), rgba(255,179,0,.12)); }
+    #mobileControls .mc-btn.cl{ background:linear-gradient(180deg, rgba(111,125,255,.25), rgba(111,125,255,.12)); }
+    #mobileControls .mc-btn.small{ flex:0 0 auto; padding:6px 10px; font-size:14px; }
+    #mobileControls .mc-gears{ display:flex; gap:8px; }
+    #mobileControls input[type="range"]{ width:100%; appearance: none; height: 34px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius: 12px; }
+    #mobileControls input[type="range"]::-webkit-slider-thumb{ -webkit-appearance: none; appearance: none; width: 38px; height: 38px; background: #6dd6ff; border-radius: 50%; box-shadow:0 2px 12px rgba(0,0,0,.35); }
+    #mobileControls input[type="range"]::-moz-range-thumb{ width: 38px; height: 38px; background: #6dd6ff; border-radius: 50%; box-shadow:0 2px 12px rgba(0,0,0,.35); }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div class="mini">
+    <label><input type="checkbox" id="minShowVel" /> Velocity</label>
+    <label><input type="checkbox" id="minShowForces" /> Forces</label>
+  </div>
+
+  <canvas id="dash" width="380" height="200" style="position:fixed; right:12px; bottom:12px; width:380px; height:200px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); border-radius:8px;"></canvas>
+
+  <script type="module" src="./src/main_phone.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "name": "figure8",
+  "ribbons": [
+    {
+      "name": "asphalt",
+      "type": "asphalt",
+      "width": 14,
+      "smoothing": true,
+      "centerline": [
+        [0,0],[40,25],[80,0],[40,-25],[0,0],[-40,25],[-80,0],[-40,-25],[0,0]
+      ]
+    }
+  ],
+  "polygons": [
+    {"name":"grass","type":"grass","polygon":[[-200,-200],[200,-200],[200,200],[-200,200]]}
+  ],
+  "spawn": [{"pos":[0,0],"yaw":0}]
+}
