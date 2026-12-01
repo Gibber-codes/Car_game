@@ -1,5 +1,6 @@
 import type { Place } from "../place";
-import type { Driven, Tuning } from "./index";
+import { engineTorque, ratio, RPM } from "./engine";
+import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
 import { settleSpin } from "./wheel";
 
@@ -17,6 +18,9 @@ export interface Body {
   yawRate: number;
   /** Each wheel's spin, rad/s, forward +. */
   spin: Record<WheelName, number>;
+  /** The engine's spin, rad/s, and whether the clutch is gripping it to the gearbox without slipping. */
+  engineSpin: number;
+  clutchLocked: boolean;
   /** The chassis's acceleration (forward, left), smoothed, which moves the load between the wheels. */
   ax: number;
   ay: number;
@@ -41,14 +45,17 @@ const LOAD_LAG = 0.05;
 
 const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, surface: "tarmac" };
 
-export const spawnBody = (car: Tuning["car"], x: number, y: number, yaw: number, speed: number): Body => {
+export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: number, y: number, yaw: number, speed: number): Body => {
   const spin = speed / car.wheelRadius;
+  const shaft = spin * ratio(car.gearbox, gear);
   return {
     x, y, yaw,
     vx: speed * Math.cos(yaw),
     vy: speed * Math.sin(yaw),
     yawRate: 0,
     spin: { frontLeft: spin, frontRight: spin, rearLeft: spin, rearRight: spin },
+    engineSpin: Math.max(engine.idleRpm / RPM, shaft),
+    clutchLocked: shaft * RPM > engine.idleRpm,
     ax: 0, ay: 0,
     wheels: { frontLeft: { ...still, spin }, frontRight: { ...still, spin }, rearLeft: { ...still, spin }, rearRight: { ...still, spin } },
   };
@@ -56,8 +63,8 @@ export const spawnBody = (car: Tuning["car"], x: number, y: number, yaw: number,
 
 const onTarmac = (place: Place, x: number, y: number) => Math.abs(x) <= place.tarmac.halfLength && Math.abs(y) <= place.tarmac.halfWidth;
 
-/** One substep of the car: loads, tyres, wheel spin and the body, in that order. */
-export const advance = (b: Body, car: Tuning["car"], place: Place, c: Driven, h: number): Body => {
+/** One substep of the car: loads, the engine and clutch, tyres and wheel spin, and the body, in that order. */
+export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Place, c: Driven, h: number): Body => {
   const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
   const forward = b.vx * cos + b.vy * sin;
   const left = -b.vx * sin + b.vy * cos;
@@ -85,45 +92,110 @@ export const advance = (b: Body, car: Tuning["car"], place: Place, c: Driven, h:
 
   const steer = (c.steer * car.steerLockDeg * Math.PI) / 180;
   const r = car.wheelRadius;
-  // Until DSM-3's engine, the throttle turns the rear wheels with a torque, capped by a power.
-  const rearSpin = (b.spin.rearLeft + b.spin.rearRight) / 2;
-  const drive = c.throttle * Math.min(car.driveNm, car.drivePowerW / Math.max(Math.abs(rearSpin), 1));
 
-  let fx = 0, fy = 0, mz = 0;
-  const spin = { ...b.spin };
-  const wheels = {} as Record<WheelName, Wheel>;
+  // Each tyre's place on the ground and how fast it moves along and across itself.
+  const tyres = {} as Record<WheelName, { along: number; across: number; dc: number; ds: number; grass: boolean; hold: number; fx: (s: number) => number }>;
   for (const name of WHEELS) {
     const [px, py] = at[name];
     const isFront = name.startsWith("front");
     const delta = isFront ? steer : 0;
-    // The wheel's ground speed in the chassis frame, then along and across the tyre.
     const vx = forward - b.yawRate * py;
     const vy = left + b.yawRate * px;
     const dc = Math.cos(delta), ds = Math.sin(delta);
     const along = vx * dc + vy * ds;
     const across = -vx * ds + vy * dc;
-    const wx = b.x + px * cos - py * sin;
-    const wy = b.y + px * sin + py * cos;
-    const grass = !onTarmac(place, wx, wy);
+    const grass = !onTarmac(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
     const surface = grass ? place.grassGrip : 1;
-    const service = (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
+    // With the Line lock all the braking is on the fronts, so the rears are free to spin.
+    const service = c.lineLock
+      ? isFront ? (c.brake * car.brakeNm) / 2 : 0
+      : (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;
     const hold = service + hand + car.rollingResistance * load[name] * r;
-    const w = settleSpin(b.spin[name], isFront ? 0 : drive / 2, hold, car.wheelInertia, h, r, (s) =>
-      tyreForce(car.tyre, load[name], along, across, s, r, surface).fx,
-    );
-    spin[name] = w;
-    // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
-    const tyre = tyreForce(car.tyre, load[name], along, across, w, r, surface);
-    const tyreFx = tyre.fx;
+    tyres[name] = { along, across, dc, ds, grass, hold, fx: (s) => tyreForce(car.tyre, load[name], along, across, s, r, surface).fx };
+  }
 
-    // The tyre's force back in the chassis frame, and its turn about the centre of mass.
-    const cx = tyreFx * dc - tyre.fy * ds;
-    const cy = tyreFx * ds + tyre.fy * dc;
+  // The engine, through the clutch and gearbox, to the rear wheels.
+  const gearing = ratio(car.gearbox, c.gear);
+  const eff = car.gearbox.efficiency;
+  const torque = engineTorque(engine, b.engineSpin * RPM, c.throttle);
+  const capacity = c.clutch * car.clutchNm;
+  const shaftWas = ((b.spin.rearLeft + b.spin.rearRight) / 2) * gearing;
+  const idle = engine.idleRpm / RPM;
+  const redline = engine.redlineRpm / RPM;
+
+  const spin = { ...b.spin };
+  spin.frontLeft = settleSpin(b.spin.frontLeft, 0, tyres.frontLeft.hold, car.wheelInertia, h, r, tyres.frontLeft.fx);
+  spin.frontRight = settleSpin(b.spin.frontRight, 0, tyres.frontRight.hold, car.wheelInertia, h, r, tyres.frontRight.fx);
+  /** The rear wheels' spins this substep under a drive torque, with a flywheel's inertia added to them. */
+  const rears = (drive: number, flywheel: number) => {
+    if (car.diff === "locked") {
+      // A locked diff turns both rear wheels together: one axle, both tyres gripping it.
+      const axle = settleSpin(
+        (b.spin.rearLeft + b.spin.rearRight) / 2, drive, tyres.rearLeft.hold + tyres.rearRight.hold,
+        2 * car.wheelInertia + flywheel, h, r, (s) => tyres.rearLeft.fx(s) + tyres.rearRight.fx(s),
+      );
+      return { rearLeft: axle, rearRight: axle };
+    }
+    return {
+      rearLeft: settleSpin(b.spin.rearLeft, drive / 2, tyres.rearLeft.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearLeft.fx),
+      rearRight: settleSpin(b.spin.rearRight, drive / 2, tyres.rearRight.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearRight.fx),
+    };
+  };
+  const shaftOf = (w: { rearLeft: number; rearRight: number }) => ((w.rearLeft + w.rearRight) / 2) * gearing;
+
+  // The clutch, decided from both sides: first try it gripping, the engine and its flywheel turning
+  // with the wheels. If that asks more torque than it can pass, or would stall or over-rev the engine,
+  // it slips instead, passing all it can the way the engine pushes; a slip that would carry the wheels
+  // past the engine's speed grips after all. Never snapping a speed into place keeps energy honest.
+  let locked = false;
+  let engineSpin = Math.min(Math.max(b.engineSpin + (torque / engine.inertia) * h, idle), redline);
+  if (gearing === 0 || capacity === 0) Object.assign(spin, rears(0, 0));
+  else {
+    const flywheel = engine.inertia * gearing * gearing;
+    const lockedRears = rears(torque * gearing * eff + (engine.inertia * (b.engineSpin - shaftWas) * gearing) / h, flywheel);
+    const lockedShaft = shaftOf(lockedRears);
+    const need = torque - (engine.inertia * (lockedShaft - b.engineSpin)) / h;
+    const holds = Math.abs(need) <= capacity && Math.abs(lockedShaft) >= idle && Math.abs(lockedShaft) <= redline * 1.02;
+    if (holds) {
+      locked = true;
+      engineSpin = lockedShaft;
+      Object.assign(spin, lockedRears);
+    } else {
+      let pass = capacity * Math.sign(need || b.engineSpin - shaftWas);
+      // Held up at idle, the engine passes no more than full throttle and its slowing flywheel give.
+      const most = engineTorque(engine, b.engineSpin * RPM, 1) + (engine.inertia * (b.engineSpin - idle)) / h;
+      if (pass > 0 && pass > most) pass = Math.max(0, most);
+      const slipRears = rears(pass * gearing * eff, 0);
+      const slipShaft = shaftOf(slipRears);
+      const slipEngine = b.engineSpin + ((torque - pass) / engine.inertia) * h;
+      const crossed = Math.sign(b.engineSpin - shaftWas) !== Math.sign(slipEngine - slipShaft);
+      if (crossed && Math.abs(lockedShaft) >= idle && Math.abs(lockedShaft) <= redline * 1.02) {
+        locked = true;
+        engineSpin = lockedShaft;
+        Object.assign(spin, lockedRears);
+      } else {
+        Object.assign(spin, slipRears);
+        // Freed of the wheels, the engine idles rather than stalls, and the limiter holds it at redline.
+        engineSpin = Math.min(Math.max(slipEngine, idle), redline);
+      }
+    }
+  }
+  const clutchLocked = locked;
+
+  let fx = 0, fy = 0, mz = 0;
+  const wheels = {} as Record<WheelName, Wheel>;
+  for (const name of WHEELS) {
+    const [px, py] = at[name];
+    const t = tyres[name];
+    // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
+    const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grass ? place.grassGrip : 1);
+    const cx = tyre.fx * t.dc - tyre.fy * t.ds;
+    const cy = tyre.fx * t.ds + tyre.fy * t.dc;
     fx += cx;
     fy += cy;
     mz += px * cy - py * cx;
-    wheels[name] = { spin: w, slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: grass ? "grass" : "tarmac" };
+    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: t.grass ? "grass" : "tarmac" };
   }
 
   const speed = Math.hypot(forward, left);
@@ -153,6 +225,7 @@ export const advance = (b: Body, car: Tuning["car"], place: Place, c: Driven, h:
     y: b.y + vy * h,
     yaw,
     vx, vy, yawRate, spin,
+    engineSpin, clutchLocked,
     ax: b.ax + (ax - b.ax) * lag,
     ay: b.ay + (ay - b.ay) * lag,
     wheels,

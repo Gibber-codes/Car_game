@@ -1,8 +1,8 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 interface Seen {
-  controls: { steer: number; throttle: number; brake: number; handbrake: number };
-  snapshot: { position: { x: number; y: number }; speed: number; driven: { steer: number } };
+  controls: { steer: number; throttle: number; brake: number; handbrake: number; manualGears: boolean };
+  snapshot: { position: { x: number; y: number }; speed: number; driven: { steer: number }; engine: { gear: number; rpm: number } };
 }
 
 /** The game's read-only window for tests: the Player's controls and the latest snapshot. */
@@ -129,6 +129,52 @@ test("a thumb rolled from ◀ onto ▶ without lifting steers right", async ({ p
   await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).controls.steer).toBe(0);
+});
+
+test("the Gauges show the speed, the revs and the gear as the car pulls away", async ({ page }) => {
+  await page.goto("/");
+  await expect.poll(async () => Number(await page.getByTestId("rpm").getAttribute("data-rpm"))).toBeGreaterThan(700);
+  await expect(page.getByTestId("gear")).toHaveText("1");
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await expect.poll(async () => (await game(page)).snapshot.engine.gear, { timeout: 8000 }).toBe(2);
+  await expect(page.getByTestId("gear")).toHaveText("2");
+  await expect.poll(async () => Number((await page.getByTestId("speed").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(20);
+  await touch.lift(1);
+});
+
+test("holding Brake at a standstill shows R on the Gauges", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "brake");
+  await expect(page.getByTestId("gear")).toHaveText("R", { timeout: 5000 });
+  await touch.lift(1);
+});
+
+test("the game still starts when the phone blocks saved settings", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } });
+  });
+  await page.goto("/");
+  await expect.poll(async () => (await game(page)).controls.manualGears).toBe(false);
+});
+
+test("the settings sheet turns Manual gears on, and the shift buttons change gear", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("shift-up")).toBeHidden();
+  const touch = await fingers(page);
+  await touch.press(1, "settings");
+  await touch.lift(1);
+  await page.getByTestId("manual-gears").check();
+  await page.getByTestId("close-settings").click();
+  await expect(page.getByTestId("shift-up")).toBeVisible();
+  await expect.poll(async () => (await game(page)).controls.manualGears).toBe(true);
+  await touch.press(1, "shift-up");
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).snapshot.engine.gear).toBe(2);
+  await touch.press(1, "shift-down");
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).snapshot.engine.gear).toBe(1);
 });
 
 test("held upright, the game asks you to turn your phone", async ({ page }) => {

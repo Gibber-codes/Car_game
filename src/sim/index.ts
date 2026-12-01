@@ -1,6 +1,17 @@
 import type { Place } from "../place";
 import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
-import { drive } from "./driver";
+import { drive, startingGear } from "./driver";
+import { RPM } from "./engine";
+
+/** One engine: its revs, flywheel, friction, and torque curve as [rpm, Nm] points. */
+export interface Engine {
+  idleRpm: number;
+  redlineRpm: number;
+  inertia: number;
+  frictionNm: number;
+  frictionPerKrpm: number;
+  curve: number[][];
+}
 
 /** Every number that sets how the car and the Driver behave; see src/tuning.json. */
 export interface Tuning {
@@ -20,9 +31,13 @@ export interface Tuning {
     brakeBias: number;
     /** Each rear wheel's handbrake, Nm. */
     handbrakeNm: number;
-    /** The throttle's torque at the rear wheels until DSM-3's engine, and the power that caps it. */
-    driveNm: number;
-    drivePowerW: number;
+    /** Which of the engines is fitted. */
+    engine: string;
+    gearbox: { ratios: number[]; reverse: number; finalDrive: number; efficiency: number };
+    /** The most torque the clutch passes fully engaged, Nm. */
+    clutchNm: number;
+    /** "locked" turns both rear wheels together; "open" lets them differ. Anything else is refused. */
+    diff: string;
     airDrag: number;
     rollingResistance: number;
     /** Below this speed, with no throttle, the car rests. */
@@ -47,8 +62,24 @@ export interface Tuning {
     steerReturnPerSecond: number;
     pedalInPerSecond: number;
     pedalOutPerSecond: number;
+    /** The clutch lets go below clutchOffRpm and grips fully from biteRpm. */
+    clutchOffRpm: number;
+    biteRpm: number;
+    upshiftRpm: number;
+    downshiftRpm: number;
+    /** How long a shift keeps the clutch out and the throttle cut, seconds. */
+    shiftSeconds: number;
+    /** How long Brake is held at a standstill before the Driver puts it in reverse, seconds. */
+    reverseHoldSeconds: number;
+    /** How long after a shift before the Driver shifts again, seconds, so it never hunts. */
+    settleSeconds: number;
+    /** How fast the clutch comes back in after a shift or the Handbrake, fully in per second. */
+    clutchInPerSecond: number;
+    /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
+    burnoutRpm: number;
   };
   meter: Record<string, unknown>;
+  engines: Record<string, Engine>;
 }
 
 /** The Player's controls for one frame: steer -1, 0 or +1 (+1 left), each pedal 0 or 1. */
@@ -63,12 +94,23 @@ export interface Controls {
   shiftDown: boolean;
 }
 
-/** The controls as the car feels them, after the Driver: the wheel -1..1 (+1 left) and each pedal 0..1. */
+/** The controls as the car feels them, after the Driver: the wheel -1..1 (+1 left), each pedal 0..1, the gear and clutch. */
 export interface Driven {
   steer: number;
   throttle: number;
   brake: number;
   handbrake: number;
+  /** -1 reverse, 0 neutral, 1 to 6. */
+  gear: number;
+  /** 0 out, 1 fully engaged. */
+  clutch: number;
+  lineLock: boolean;
+  /** The Driver's own memory: time left in a shift, time braked at a standstill, the shift buttons last substep. */
+  shiftLeft: number;
+  sinceShift: number;
+  stillFor: number;
+  upHeld: boolean;
+  downHeld: boolean;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -100,6 +142,7 @@ export interface Snapshot {
   velocity: { forward: number; left: number };
   driven: Driven;
   wheels: Record<WheelName, Wheel>;
+  engine: { rpm: number; gear: number; clutch: number; lineLock: boolean };
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
 }
@@ -107,11 +150,22 @@ export interface Snapshot {
 // The fixed substep keeps the result the same whatever the frame rate.
 const SUBSTEP = 1 / 120;
 
-const atRest: Driven = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
+const engineOf = (t: Tuning) => {
+  const e = t.engines[t.car.engine];
+  if (!e) throw new Error(`No engine "${t.car.engine}" in the Tuning`);
+  return e;
+};
 
 export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
-  const body = spawnBody(tuning.car, spawn.x, spawn.y, spawn.yaw, spawn.speed ?? 0);
-  return { tuning, place, body, previous: body, driven: atRest, carry: 0 };
+  if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
+  const speed = spawn.speed ?? 0;
+  const gear = startingGear(tuning.car, tuning.driver, speed);
+  const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed);
+  const driven: Driven = {
+    steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false,
+  };
+  return { tuning, place, body, previous: body, driven, carry: 0 };
 };
 
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
@@ -120,8 +174,10 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   let carry = sim.carry + dt;
   while (carry >= SUBSTEP - 1e-9) {
     previous = body;
-    driven = drive(driven, controls, sim.tuning.driver, SUBSTEP);
-    body = advance(body, sim.tuning.car, sim.place, driven, SUBSTEP);
+    const engine = engineOf(sim.tuning);
+    const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
+    driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, { forward, speed: Math.hypot(body.vx, body.vy), engineSpin: body.engineSpin }, SUBSTEP);
+    body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP);
     carry -= SUBSTEP;
   }
   return { ...sim, body, previous, driven, carry: Math.max(0, carry) };
@@ -138,6 +194,7 @@ export const readSim = (sim: Sim): Snapshot => {
     velocity: { forward: b.vx * Math.cos(b.yaw) + b.vy * Math.sin(b.yaw), left: -b.vx * Math.sin(b.yaw) + b.vy * Math.cos(b.yaw) },
     driven: { ...sim.driven },
     wheels: b.wheels,
+    engine: { rpm: b.engineSpin * RPM, gear: sim.driven.gear, clutch: sim.driven.clutch, lineLock: sim.driven.lineLock },
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };
 };
