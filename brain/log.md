@@ -1,5 +1,13 @@
 # Log
 
+## 2026-12-01 (Clutch kick review fixes, control chat)
+
+`/code-review` of `main..dev` before promotion found three faults in the Clutch kick; the
+kick-review-fixes job (`claude/kick-review-fixes-df6423`, 3dd5c96) fixed them, each with a test:
+an aborted kick's wait ends at idle or when the driving pedal is pressed (it could stick near a
+standstill and go into reverse revving at redline); the kick does nothing in the Driver's reverse;
+Throttle's pressed look is set in one place. On `dev`: 152 tests, typecheck and 29 e2e pass.
+
 ## 2026-12-01 (clutch kick, control chat)
 
 The clutch-kick job (`claude/clutch-kick-f45030`, f2273fb) merged into `dev`: the Clutch kick in

@@ -12,6 +12,10 @@ control chat._
   Driver's usual rate, so an aborted kick doesn't jolt.
 - On a keyboard it's C, held; let go with W held for the snap.
 
+- The aborted kick's wait also ends once the revs are near idle, or when the pedal that drives is
+  pressed. In the Driver's reverse (automatic gears), the kick does nothing, because Throttle is the
+  brake there (review fix, 3dd5c96).
+
 ## Why
 
 The jolt is the engine at redline meeting the road, so it is stronger in low gears and from higher
