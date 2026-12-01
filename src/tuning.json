@@ -12,7 +12,7 @@
     "wheelInertia": 1.2,
     "steerLockDeg": 32,
     "steerFullLockSpeed": 3,
-    "steerSlipDeg": 6,
+    "steerSlipDeg": 3,
     "brakeNm": 3400,
     "brakeBias": 0.7,
     "handbrakeNm": 1500,
@@ -29,16 +29,10 @@
     "rollingResistance": 0.015,
     "crawlSpeed": 0.3,
     "tyre": {
-      "muLong": 1.1,
-      "muLat": 1.2,
-      "bLong": 12,
-      "bLat": 12,
-      "cLong": 1.65,
-      "cLat": 1.45,
-      "eLong": 0.5,
-      "eLat": 0.3,
-      "refLoad": 4000,
-      "loadSensitivity": 0.2
+      "grip": 1.05,
+      "rearGrip": 0.94,
+      "peakSlipDeg": 8,
+      "slideGrip": 0.86
     }
   },
   "driver": {
