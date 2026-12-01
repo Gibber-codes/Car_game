@@ -671,3 +671,16 @@ describe("the Drift meter", () => {
     expect(after(15, 40) / after(15, 25)).toBeGreaterThan(1.4);
   });
 });
+
+describe("a long frame", () => {
+  it("a 5 s frame, as after a tab back, runs no more than a 0.1 s one: the game slows instead", () => {
+    const start = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    const held = { ...idle, throttle: 1 };
+    const long = stepSim(start, held, 5);
+    const capped = readSim(stepSim(start, held, 0.1));
+    const after = readSim(long);
+    expect(after.position).toEqual(capped.position);
+    expect(after.speed).toBe(capped.speed);
+    expect(long.carry).toBeLessThan(1 / 120);
+  });
+});

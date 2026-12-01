@@ -178,6 +178,8 @@ export interface Snapshot {
 
 // The fixed substep keeps the result the same whatever the frame rate.
 const SUBSTEP = 1 / 120;
+// A frame counts for at most this long, seconds, so a hitch or a tab back slows the game instead of running hundreds of substeps.
+const MAX_FRAME = 0.1;
 
 const engineOf = (t: Tuning) => {
   const e = t.engines[t.car.engine];
@@ -202,7 +204,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   let { body, previous, driven, meter } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
-  let carry = sim.carry + dt;
+  let carry = sim.carry + Math.min(dt, MAX_FRAME);
   while (carry >= SUBSTEP - 1e-9) {
     previous = body;
     const engine = engineOf(sim.tuning);
