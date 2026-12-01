@@ -73,7 +73,10 @@ const store: Store = (() => {
 })();
 const sound = createSound(
   store,
-  () => (window.AudioContext ? new AudioContext() : null),
+  () => {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    return Ctx ? new Ctx() : null;
+  },
   (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
 );
 const soundBox = byTestId("sound") as HTMLInputElement;
@@ -82,8 +85,9 @@ soundBox.addEventListener("change", () => {
   sound.setEnabled(soundBox.checked);
   sound.unlock();
 });
-// Captured on the way down, so a button that stops its touch still counts as the tap that starts the sound.
-addEventListener("pointerdown", () => sound.unlock(), { capture: true });
+// Every kind of tap, captured, so a button that keeps its touch still counts: an iPhone lets sound start only
+// from a lift (pointerup, touchend, click) or a key, never from a touch-down.
+for (const tap of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(tap, () => sound.unlock(), { capture: true });
 document.addEventListener("visibilitychange", () => sound.pause(document.hidden));
 
 const frame = (now: number) => {
@@ -101,5 +105,5 @@ const frame = (now: number) => {
 };
 requestAnimationFrame(frame);
 
-// A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit until DSM-21 calls it.
+// A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit on demand.
 Object.assign(window, { driftSim: { controls: () => controls.read(), snapshot: () => readSim(sim), thump: sound.thump } });

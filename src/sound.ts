@@ -33,6 +33,8 @@ export const soundMix = (snap: Snapshot, redlineRpm: number) => {
     engineGain: 0.05 + 0.1 * snap.driven.throttle + 0.05 * revs,
     squealGain: squeal * 0.3,
     squealHz: 900 + 500 * squeal,
+    /** A hit on the tyre wall this frame, 0 to 1 by how hard; below 1 m/s, none. */
+    thump: snap.wall.impact >= 1 ? clamp01(snap.wall.impact / 15) : 0,
   };
 };
 
@@ -104,7 +106,7 @@ const createRig = (ctx: AudioContext) => {
       squealBand.frequency.setTargetAtTime(mix.squealHz, t, FOLLOW);
     },
     clunk: () => hit(0.35, 300, 0.08),
-    thump: (impact: number) => hit(clamp01(impact / 15), 180, 0.25),
+    thump: (loudness: number) => hit(loudness, 180, 0.25),
   };
 };
 
@@ -147,12 +149,17 @@ export const createSound = (store: Store, makeContext: () => AudioContext | null
         tried = true;
         try {
           ctx = makeContext();
-          if (ctx) rig = createRig(ctx);
         } catch {
           ctx = null;
         }
+        try {
+          if (ctx) rig = createRig(ctx);
+        } catch {
+          rig = null;
+        }
       }
-      if (ctx && ctx.state !== "running") void ctx.resume();
+      // An iPhone keeps it suspended until a tap it counts (a lift, not a touch-down), and suspends it again on a call: ask on every tap.
+      if (ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
     },
     /** A hidden page goes quiet; back on screen, it picks up again if Sound is on. */
     pause: (hidden: boolean) => {
@@ -164,11 +171,13 @@ export const createSound = (store: Store, makeContext: () => AudioContext | null
       const r = playing();
       if (gear !== null && snap.engine.gear !== gear) r?.clunk();
       gear = snap.engine.gear;
-      r?.set(soundMix(snap, redlineRpm), snap.driven.throttle);
+      const mix = soundMix(snap, redlineRpm);
+      r?.set(mix, snap.driven.throttle);
+      if (mix.thump > 0) r?.thump(mix.thump);
     },
-    /** A hit on the tyre wall at `impact` m/s, square on; DSM-21's wall calls this. Below 1 m/s, nothing. */
+    /** A hit on the tyre wall at `impact` m/s, from the console; the game's own hits come in the snapshot. Below 1 m/s, nothing. */
     thump: (impact: number) => {
-      if (impact >= 1) playing()?.thump(impact);
+      if (impact >= 1) playing()?.thump(clamp01(impact / 15));
     },
   };
 };

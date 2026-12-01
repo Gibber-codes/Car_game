@@ -47,6 +47,20 @@ describe("the Sound setting", () => {
     expect(made).toBe(1);
   });
 
+  it("asks a suspended sound to resume on every tap until it runs", () => {
+    let resumes = 0;
+    const fake = { state: "suspended", resume: () => (resumes++, Promise.resolve()) };
+    const sound = createSound(phone(), () => fake as unknown as AudioContext);
+    sound.setEnabled(true);
+    sound.unlock();
+    sound.unlock();
+    sound.unlock();
+    expect(resumes).toBe(3);
+    fake.state = "running";
+    sound.unlock();
+    expect(resumes).toBe(3);
+  });
+
   it("still works on a phone that blocks saved settings", () => {
     const blocked: Store = {
       getItem: () => {
@@ -84,6 +98,14 @@ describe("the sound's mix", () => {
     const big = soundMix(slide(35), REDLINE).squealGain;
     expect(small).toBeGreaterThan(0);
     expect(big).toBeGreaterThan(small);
+  });
+
+  it("a hit on the wall thumps, louder the harder, and a touch or no hit makes none", () => {
+    const hit = (impact: number) => soundMix({ ...revving(2000), wall: { touching: impact > 0, impact } }, REDLINE).thump;
+    expect(hit(0)).toBe(0);
+    expect(hit(0.5)).toBe(0);
+    expect(hit(4)).toBeGreaterThan(0);
+    expect(hit(12)).toBeGreaterThan(hit(4));
   });
 
   it("the tyres make no squeal on grass", () => {

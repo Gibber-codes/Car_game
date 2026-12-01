@@ -35,9 +35,9 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 - `src/place.ts`: the figure-8 track as centreline paths with widths, curbs and grass edges, inside an oval tyre wall; `surfaceAt` (tarmac, concrete inside the wall, grass edges, grass beyond) and `eightTurns`, the 8's two turn arcs. The wall's push is `pushOff` in `src/sim/car.ts`; `readSim(...).wall` tells the sound a hit's speed. `src/view/track.ts`: its look (rough asphalt and concrete shaders, curbs, paint, the instanced tyre wall, grass, sky, sun). `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
 - `src/view/car.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no outside asset or licence; Kenney's CC0 Car Kit was the other choice). Its fronts show the Player's wheel times full lock, all four spin with the simulation's wheel spin.
 - `src/gauges.ts`: the Gauges and the Drift meter on screen.
-- `src/sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30 Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and `thump(m/s)` for a hit on the wall. `soundMix` is the pure part the tests read. Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is on.
+- `src/sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30 Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car hits the tyre wall (the snapshot's `wall.impact`). `soundMix` is the pure part the tests read. Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is on.
 - `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.
-- `test/`: Vitest, through `sim` and `view` only. `e2e/`: Playwright on a phone-sized screen.
+- `test/`: Vitest, through `sim`, `view` and `sound` only. `e2e/`: Playwright on a phone-sized screen.
 
 ## Rules
 
