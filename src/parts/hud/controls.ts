@@ -1,9 +1,13 @@
 import type { Controls } from "../car/sim";
 
-/** A button held by any finger on it: each finger counts until it lifts, so a second one never cancels the first. */
-const holdable = (el: HTMLElement) => {
+/**
+ * A button held by any finger on it: each finger counts until it lifts, so a second one never cancels
+ * the first. `alsoDown` is anything else that holds it (Throttle: a finger slid from the Clutch kick);
+ * its `show` is the one place the button's pressed look is set.
+ */
+const holdable = (el: HTMLElement, alsoDown = () => false) => {
   const fingers = new Set<number>();
-  const show = () => el.classList.toggle("down", fingers.size > 0);
+  const show = () => el.classList.toggle("down", fingers.size > 0 || alsoDown());
   el.addEventListener("pointerdown", (e) => {
     fingers.add(e.pointerId);
     // Keeps the lift coming here if the finger slides off; a button that can't capture still works.
@@ -17,7 +21,7 @@ const holdable = (el: HTMLElement) => {
       fingers.delete(e.pointerId);
       show();
     });
-  return () => (fingers.size > 0 ? 1 : 0);
+  return Object.assign(() => (fingers.size > 0 ? 1 : 0), { show });
 };
 
 /**
@@ -27,7 +31,7 @@ const holdable = (el: HTMLElement) => {
  * Throttle it stays Throttle until it lifts: sliding back up never kicks again. Lifted without the
  * slide, the kick just ends, and the Driver lets the clutch back in gently.
  */
-const kicking = (kick: HTMLElement, throttle: HTMLElement, throttleHeld: () => number) => {
+const kicking = (kick: HTMLElement, throttle: HTMLElement, showThrottle: () => void) => {
   // Each finger that started on the button: whether it has slid onto Throttle.
   const fingers = new Map<number, boolean>();
   const onThrottle = (x: number, y: number) => {
@@ -38,7 +42,7 @@ const kicking = (kick: HTMLElement, throttle: HTMLElement, throttleHeld: () => n
   const slid = () => [...fingers.values()].some((on) => on);
   const show = () => {
     kick.classList.toggle("down", kicked());
-    throttle.classList.toggle("down", slid() || throttleHeld() === 1);
+    showThrottle();
   };
   kick.addEventListener("pointerdown", (e) => {
     fingers.set(e.pointerId, false);
@@ -163,8 +167,11 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
 
   const steer = steering(b.steerLeft, b.steerRight);
-  const throttle = holdable(b.throttle);
-  const kick = kicking(b.clutchKick, b.throttle, throttle);
+  // Throttle looks pressed while any finger holds it, its own or one slid from the Clutch kick.
+  let slidOn = () => 0;
+  const throttle = holdable(b.throttle, () => slidOn() === 1);
+  const kick = kicking(b.clutchKick, b.throttle, throttle.show);
+  slidOn = kick.throttle;
   const brake = holdable(b.brake);
   const handbrake = holdable(b.handbrake);
   const up = holdable(b.shiftUp);
