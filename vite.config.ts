@@ -20,8 +20,12 @@ const hubName = (): Plugin => ({
 
 export default defineConfig({
   plugins: [hubName(), designSystem()],
-  // Two pages: the game, and the design page beside it (the track from above, the car to spin).
-  build: { rollupOptions: { input: { main: path.join(here, "index.html"), design: path.join(here, "design.html") } } },
+  // The game, the Style guide beside it, and a page for each part (src/parts/<part>/page.ts), opened from This hub's rail.
+  build: {
+    rollupOptions: {
+      input: Object.fromEntries(["index", "design", "map", "car", "hud"].map((p) => [p === "index" ? "main" : p, path.join(here, `${p}.html`)])),
+    },
+  },
   // The hub asks 127.0.0.1, and "localhost" can resolve to IPv6 only; `--host` opens it to the Wi-Fi.
   server: { host: "127.0.0.1", port: 5211, strictPort: true },
   test: { include: ["test/**/*.test.ts"] },

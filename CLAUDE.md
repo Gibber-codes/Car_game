@@ -34,6 +34,10 @@ The game is split into **parts**, each a folder in `src/parts/` with its own `CL
 says what is in it, how to test it and what it may import. Working on one part, read that folder
 and its note; read outside it only what you must. Parts are added as we go (plan GWS-P9).
 
+Each part has a page of its own (`map.html`, `car.html`, `hud.html`, each drawn by its part's
+`page.ts`), opened from Drift Sim's rail in This hub (`server/workspaces.json` in gibber-hub), where
+it is built and tried alone.
+
 - `src/parts/map/`: the track: its shape and surfaces (`place.ts`), its look (`track.ts`) and the
   plan from above for the design page (`plan.ts`).
 - `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`)
@@ -54,8 +58,9 @@ Shared by every part, in `src/`:
   Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is
   on.
 - `landscape.ts`: locks the phone to landscape on the first touch.
-- `design.html` and `src/design/main.ts`: the design page at `/design.html`, a second page in the
-  build (the game screen doesn't change), showing the map's plan and the car's turntable. Styled
+- `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
+  one page (the map's plan and the car's turntable, from their `page.ts`). `src/design/styles.ts`
+  and `pages.css` are what the design pages share. Styled
   live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at
   `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never
   copied; without it the page is plain.

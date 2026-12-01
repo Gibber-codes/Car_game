@@ -12,14 +12,17 @@ The one car: how it drives and how it looks.
 - `model.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no
   outside asset or licence). Its fronts show the Player's wheel times full lock, all four spin
   with the sim's wheel spin.
-- `carView.ts`: the car on a turntable for the design page, steered and rolled.
+- `carView.ts`: the car on a turntable, steered and rolled.
+- `page.ts`: `showCar`, the car's section: the turntable, its Steer and roll knobs, and its sizes.
+  The Car page (`/car.html`) and the Style guide both use it.
 
 ## Imports
 
 `sim/` imports only itself and the map's `../../map/place` (surfaces and the wall). `model.ts` and
-`carView.ts` import `three` and this folder. Never the HUD or `src/main.ts`.
+`carView.ts` import `three` and this folder; `page.ts` also `src/tuning.json` and `src/design/styles.ts`. Never the HUD or `src/main.ts`.
 
 ## Tests
 
 `npm test`: `test/sim.test.ts` and `test/tyre.test.ts` through the sim's own interface,
-`test/view.test.ts` and `test/design.test.ts` for the model and turntable.
+`test/view.test.ts` and `test/design.test.ts` for the model and turntable; `npm run e2e`, the Car
+page (`e2e/parts.spec.ts`).
