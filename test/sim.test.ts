@@ -28,19 +28,65 @@ describe("pedals", () => {
   });
 });
 
+const WHEELS = ["frontLeft", "frontRight", "rearLeft", "rearRight"] as const;
+
+/** Every substep's snapshot of a drive, frames of exactly one substep so nothing is skipped. */
+const record = (controls: Partial<Controls>, seconds: number, speed: number, yaw = 0) => {
+  let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw, speed });
+  const out = [];
+  for (let i = 0; i < seconds * 120; i++) {
+    sim = stepSim(sim, { ...idle, ...controls }, 1 / 120);
+    out.push(readSim(sim));
+  }
+  return out;
+};
+
+/** How often a wheel's spin turns back on itself by more than 0.5 rad/s: chatter. */
+const chatter = (shots: ReturnType<typeof record>, wheel: (typeof WHEELS)[number]) => {
+  let flips = 0;
+  for (let i = 2; i < shots.length; i++) {
+    const a = shots[i - 1]!.wheels[wheel].spin - shots[i - 2]!.wheels[wheel].spin;
+    const b = shots[i]!.wheels[wheel].spin - shots[i - 1]!.wheels[wheel].spin;
+    if (Math.abs(a) > 0.5 && Math.abs(b) > 0.5 && Math.sign(a) !== Math.sign(b)) flips++;
+  }
+  return flips;
+};
+
 describe("wheel spin", () => {
   it("pulling away at full throttle, the rear wheels speed up smoothly instead of chattering", () => {
-    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
-    let last = 0;
-    let worstJump = 0;
-    for (let i = 0; i < 3 * 60; i++) {
-      sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 60);
-      const spin = readSim(sim).wheels.rearLeft.spin;
-      if (i > 0) worstJump = Math.max(worstJump, Math.abs(spin - last));
-      last = spin;
+    const launch = record({ throttle: 1 }, 3, 0);
+    for (const w of WHEELS) expect(chatter(launch, w), w).toBeLessThanOrEqual(2);
+  });
+
+  it("braking hard to a stop, no wheel chatters and no tyre ever pushes the car forward", () => {
+    for (const steer of [0, 0.5]) {
+      const stop = record({ brake: 1, steer }, 4, 15);
+      expect(stop.at(-1)!.speed, `steer ${steer}`).toBe(0);
+      for (const w of WHEELS) {
+        expect(chatter(stop, w), `${w}, steer ${steer}`).toBeLessThanOrEqual(2);
+        expect(Math.max(...stop.map((s) => s.wheels[w].fx)), `${w}, steer ${steer}`).toBeLessThan(1);
+      }
     }
-    // A smooth launch adds well under 1 rad/s a frame; chatter jumps several.
-    expect(worstJump).toBeLessThan(1.5);
+  });
+
+  it("a car rolling at 2 m/s stops within half a second on the brake", () => {
+    const stop = record({ brake: 1 }, 0.5, 2);
+    expect(stop.at(-1)!.speed).toBe(0);
+  });
+
+  it("full lock and full throttle from rest: no wheel chatters, either way round", () => {
+    for (const steer of [1, -1]) {
+      const spin = record({ throttle: 1, steer }, 5, 0);
+      for (const w of WHEELS) expect(chatter(spin, w), `${w}, steer ${steer}`).toBeLessThanOrEqual(2);
+    }
+  });
+
+  it("the handbrake holds the rear wheels against the throttle: they only ever drag the car back", () => {
+    const entry = record({ handbrake: 1, throttle: 1, steer: 1 }, 2, 15);
+    for (const w of ["rearLeft", "rearRight"] as const) {
+      expect(Math.max(...entry.map((s) => s.wheels[w].fx)), w).toBeLessThan(1);
+      expect(chatter(entry, w), w).toBeLessThanOrEqual(2);
+    }
   });
 });
 

@@ -1,6 +1,7 @@
 import type { Place } from "../place";
 import type { Driven, Tuning } from "./index";
 import { tyreForce } from "./tyre";
+import { settleSpin } from "./wheel";
 
 export const WHEELS = ["frontLeft", "frontRight", "rearLeft", "rearRight"] as const;
 export type WheelName = (typeof WHEELS)[number];
@@ -105,24 +106,16 @@ export const advance = (b: Body, car: Tuning["car"], place: Place, c: Driven, h:
     const wy = b.y + px * sin + py * cos;
     const grass = !onTarmac(place, wx, wy);
     const surface = grass ? place.grassGrip : 1;
-    const tyre = tyreForce(car.tyre, load[name], along, across, b.spin[name], r, surface);
-
-    // The wheel's spin, solved against how fast the tyre's force grows with it: a wheel this light
-    // would overshoot and chatter if simply stepped. Past the tyre's peak the force no longer grows,
-    // and the wheel is free to spin up or lock.
-    const nudge = (0.01 * Math.max(Math.abs(along), 1)) / r;
-    const nudged = tyreForce(car.tyre, load[name], along, across, b.spin[name] + nudge, r, surface);
-    const stiffness = Math.max(0, (nudged.fx - tyre.fx) / nudge);
-    const torque = (isFront ? 0 : drive / 2) - tyre.fx * r;
-    const change = torque / (car.wheelInertia / h + r * stiffness);
-    let w = b.spin[name] + change;
-    const tyreFx = tyre.fx + stiffness * change;
-    // Brakes and rolling resistance slow the wheel and can stop it, never turn it backwards.
-    const service = c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias) / 2;
+    const service = (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;
-    const slow = ((service + hand + car.rollingResistance * load[name] * r) / car.wheelInertia) * h;
-    w = Math.abs(w) <= slow ? 0 : w - Math.sign(w) * slow;
+    const hold = service + hand + car.rollingResistance * load[name] * r;
+    const w = settleSpin(b.spin[name], isFront ? 0 : drive / 2, hold, car.wheelInertia, h, r, (s) =>
+      tyreForce(car.tyre, load[name], along, across, s, r, surface).fx,
+    );
     spin[name] = w;
+    // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
+    const tyre = tyreForce(car.tyre, load[name], along, across, w, r, surface);
+    const tyreFx = tyre.fx;
 
     // The tyre's force back in the chassis frame, and its turn about the centre of mass.
     const cx = tyreFx * dc - tyre.fy * ds;
