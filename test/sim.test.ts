@@ -502,13 +502,16 @@ describe("the Drift meter", () => {
     expect(Math.max(...run.map((s) => s.meter.score))).toBe(0);
   });
 
-  it("a handbrake flick at speed starts a Drift, and the score climbs while it lasts", () => {
-    const run = script(flick, 6, 20);
-    const drifting = run.filter((s) => s.meter.active);
+  it("a handbrake flick at speed starts a Drift where the same turn without it does not, and the score climbs", () => {
+    const pulled = script((t) => (t < 0.8 ? { steer: 1, handbrake: 1 } : t < 1.5 ? { steer: -1 } : {}), 4, 20);
+    const turned = script((t) => (t < 0.8 ? { steer: 1 } : t < 1.5 ? { steer: -1 } : {}), 4, 20);
+    expect(turned.some((s) => s.meter.active)).toBe(false);
+    const drifting = pulled.filter((s) => s.meter.active);
     expect(drifting.length).toBeGreaterThan(30);
     expect(drifting.at(-1)!.meter.score).toBeGreaterThan(drifting[0]!.meter.score);
-    for (let i = 1; i < run.length; i++)
-      if (run[i]!.meter.active && run[i - 1]!.meter.active) expect(run[i]!.meter.score).toBeGreaterThanOrEqual(run[i - 1]!.meter.score);
+    // The score climbs on every substep of a Drift, the grace included.
+    for (let i = 1; i < pulled.length; i++)
+      if (pulled[i]!.meter.active && pulled[i - 1]!.meter.active) expect(pulled[i]!.meter.score).toBeGreaterThan(pulled[i - 1]!.meter.score);
   });
 
   it("once the angle falls away the Drift lasts the grace time, then ends and its score goes back to 0", () => {
@@ -533,8 +536,52 @@ describe("the Drift meter", () => {
     const run = script(overdone, 4, 20);
     const end = run.findIndex((s, i) => i > 0 && run[i - 1]!.meter.active && !s.meter.active);
     expect(end).toBeGreaterThan(0);
-    expect(Math.abs(run[end]!.meter.angle) / deg).toBeGreaterThan(m.spinLimitDeg);
+    // On the very substep it first goes past the limit, not after a grace.
+    expect(end).toBe(run.findIndex((s) => Math.abs(s.meter.angle) / deg > m.spinLimitDeg));
     expect(run[end]!.meter.score).toBe(0);
+  });
+
+  it("backing up and swinging round never scores: a Drift only starts going forwards, from driving straight", () => {
+    // Brake held to reverse, then steer: the car swings from going backwards through 120 degrees.
+    const jTurn = script((t) => (t < 4 ? { brake: 1 } : { brake: 1, steer: 1 }), 8, 0);
+    expect(jTurn.some((s) => s.meter.active)).toBe(false);
+    // A car already sliding backwards at speed is no Drift either, though its angle is under the limit.
+    expect(slid(15, 100).meter.active).toBe(false);
+    expect(slid(15, 80).meter.active).toBe(true);
+  });
+
+  /** A car spawned sliding at 30 degrees and 8 m/s with some of the meter's numbers changed, every substep. */
+  const slowing = (meter: Partial<typeof tuning.meter>, brake = 0) => {
+    const t = { ...tuning, meter: { ...tuning.meter, ...meter } };
+    let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed: 8, travel: 30 * deg });
+    const out = [];
+    for (let i = 0; i < 3 * 120; i++) {
+      sim = stepSim(sim, { ...idle, brake }, 1 / 120);
+      out.push(readSim(sim));
+    }
+    return out;
+  };
+
+  it("a Drift carries on below its starting speed while it stays above the carry-on speed", () => {
+    const run = slowing({ startSpeed: 7.5, carrySpeed: 3.5, graceSeconds: 0.01 });
+    // Carrying on until the slide straightens (about 21 substeps), not just the one substep the grace allows.
+    expect(run.filter((s) => s.meter.active && s.speed < 7.5 && s.speed > 3.5).length).toBeGreaterThan(15);
+  });
+
+  it("below the carry-on speed a Drift lasts the grace time, then ends", () => {
+    const slow = slowing({ carrySpeed: 7.9, graceSeconds: 0.3, minSpeed: 1 });
+    const below = slow.findIndex((s) => s.speed < 7.9);
+    const end = slow.findIndex((s) => !s.meter.active);
+    expect(below).toBeGreaterThanOrEqual(0);
+    expect((end - below) / 120).toBeCloseTo(0.3, 1);
+  });
+
+  it("the moment the car is too slow for a Drift angle, the Drift ends and scores nothing more", () => {
+    const run = slowing({ minSpeed: 6, graceSeconds: 5 }, 1);
+    const slow = run.findIndex((s) => s.speed < 6);
+    expect(slow).toBeGreaterThan(0);
+    expect(run[slow - 1]!.meter.active).toBe(true);
+    expect(run[slow]!.meter).toMatchObject({ active: false, score: 0 });
   });
 
   it("a bigger, faster Drift scores faster", () => {
