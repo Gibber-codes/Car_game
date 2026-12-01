@@ -10,7 +10,8 @@
     "cgHeight": 0.5,
     "wheelRadius": 0.33,
     "wheelInertia": 1.2,
-    "steerLockDeg": 32,
+    "steerLockDeg": 52,
+    "steerSpeedDeg": 260,
     "steerFullLockSpeed": 3,
     "steerSlipDeg": 6,
     "brakeNm": 3400,
@@ -42,8 +43,8 @@
     }
   },
   "driver": {
-    "steerWindPerSecond": 2.5,
-    "steerReturnPerSecond": 4,
+    "steerWindPerSecond": 8,
+    "steerReturnPerSecond": 10,
     "pedalInPerSecond": 4,
     "pedalOutPerSecond": 8,
     "clutchOffRpm": 1100,

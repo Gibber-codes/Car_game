@@ -18,6 +18,8 @@ export interface Body {
   yawRate: number;
   /** Each wheel's spin, rad/s, forward +. */
   spin: Record<WheelName, number>;
+  /** The front wheels' angle, radians (+ left): they turn toward the wheel at a rate, so it is kept between substeps. */
+  steer: number;
   /** The engine's spin, rad/s, and whether the clutch is gripping it to the gearbox without slipping. */
   engineSpin: number;
   clutchLocked: boolean;
@@ -55,6 +57,7 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
     vy: speed * Math.sin(travel),
     yawRate: 0,
     spin: { frontLeft: spin, frontRight: spin, rearLeft: spin, rearRight: spin },
+    steer: 0,
     engineSpin: Math.max(engine.idleRpm / RPM, shaft),
     clutchLocked: shaft * RPM > engine.idleRpm,
     ax: 0, ay: 0,
@@ -82,6 +85,24 @@ export const steerAngle = (car: Tuning["car"], steer: number, forward: number, l
   const travel = Math.atan2(forward < 0 ? -left : left, speed);
   const allow = Math.max(car.steerSlipDeg * DEG, lock * (car.steerFullLockSpeed / speed) ** 2);
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
+};
+
+/**
+ * The front wheels' angle after a substep of `h` seconds, turning from `was` toward `want` (radians,
+ * + left) at steerSpeedDeg a second, and twice that back to centre or toward the side the back is
+ * sliding to, so a slide can always be caught. `slide` is the rear axle's sideways speed (m/s, + left);
+ * it counts as sliding once the rear's line of travel is past the tyres' peak slip (steerSlipDeg), so
+ * a tight turn at a crawl is not a slide. Reversing, it is measured end for end, as in steerAngle.
+ */
+export const turnWheels = (car: Tuning["car"], was: number, want: number, forward: number, slide: number, h: number) => {
+  const gap = want - was;
+  if (gap === 0) return was;
+  const way = Math.sign(gap);
+  const rear = Math.atan2(forward < 0 ? -slide : slide, Math.abs(forward));
+  const sliding = Math.abs(rear) > car.steerSlipDeg * DEG ? Math.sign(rear) : 0;
+  const fast = want === 0 || way === sliding;
+  const step = car.steerSpeedDeg * DEG * (fast ? 2 : 1) * h;
+  return Math.abs(gap) <= step ? want : was + way * step;
 };
 
 const onTarmac = (place: Place, x: number, y: number) => Math.abs(x) <= place.tarmac.halfLength && Math.abs(y) <= place.tarmac.halfWidth;
@@ -115,7 +136,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     rearRight: Math.max(0, rear / 2 + toRight * (1 - car.rollFront)),
   };
 
-  const steer = steerAngle(car, c.steer, forward, left + b.yawRate * toFront);
+  const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront), forward, left - b.yawRate * toRear, h);
   const r = car.wheelRadius;
 
   // Each tyre's place on the ground and how fast it moves along and across itself.
@@ -249,7 +270,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     x: b.x + vx * h,
     y: b.y + vy * h,
     yaw,
-    vx, vy, yawRate, spin,
+    vx, vy, yawRate, spin, steer,
     engineSpin, clutchLocked,
     ax: b.ax + (ax - b.ax) * lag,
     ay: b.ay + (ay - b.ay) * lag,
