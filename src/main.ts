@@ -2,9 +2,10 @@ import { WebGLRenderer } from "three";
 import { createControls } from "./controls";
 import { createGauges } from "./gauges";
 import { lockLandscapeOnFirstTouch } from "./landscape";
-import { driftPad } from "./place";
+import { figureEight } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
 import tuning from "./tuning.json";
+import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
@@ -15,7 +16,7 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(driftPad, innerWidth / innerHeight, (tuning as Tuning).car);
+const view = createScene(figureEight, innerWidth / innerHeight, (tuning as Tuning).car);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -23,13 +24,13 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const spawn = { x: -40, y: 0, yaw: 0 };
-let sim = createSim(tuning as Tuning, driftPad, spawn);
+const spawn = figureEight.spawn;
+let sim = createSim(tuning as Tuning, figureEight, spawn);
 let last = performance.now();
 let first = true;
 
 const reset = () => {
-  sim = createSim(tuning as Tuning, driftPad, spawn);
+  sim = createSim(tuning as Tuning, figureEight, spawn);
   first = true;
 };
 const controls = createControls(
@@ -62,6 +63,33 @@ const gauges = createGauges(
   (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
 );
 
+// Sound: off until the Player turns it on in Settings, and kept on this phone. A phone blocking saved settings gets none kept.
+const store: Store = (() => {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+})();
+const sound = createSound(
+  store,
+  () => {
+    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    return Ctx ? new Ctx() : null;
+  },
+  (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
+);
+const soundBox = byTestId("sound") as HTMLInputElement;
+soundBox.checked = sound.enabled();
+soundBox.addEventListener("change", () => {
+  sound.setEnabled(soundBox.checked);
+  sound.unlock();
+});
+// Every kind of tap, captured, so a button that keeps its touch still counts: an iPhone lets sound start only
+// from a lift (pointerup, touchend, click) or a key, never from a touch-down.
+for (const tap of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(tap, () => sound.unlock(), { capture: true });
+document.addEventListener("visibilitychange", () => sound.pause(document.hidden));
+
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -71,10 +99,11 @@ const frame = (now: number) => {
   view.update(snap, first ? 0 : dt);
   first = false;
   gauges.show(snap);
+  sound.update(snap);
   renderer.render(view.scene, view.camera);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 
-// A read-only window for the phone tests and for looking in from the console.
-Object.assign(window, { driftSim: { controls: () => controls.read(), snapshot: () => readSim(sim) } });
+// A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit on demand.
+Object.assign(window, { driftSim: { controls: () => controls.read(), snapshot: () => readSim(sim), thump: sound.thump } });

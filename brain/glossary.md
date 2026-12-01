@@ -11,8 +11,19 @@ _Avoid_: driver, user
 **Driver**:
 The pre-programmed helper that drives alongside the **Player**: it works the clutch, holds a
 **Drift** when the **Player** lets go of the steering, smooths the throttle and chooses gears.
-Each **Driver** has its own feel.
+Each **Driver** has its own feel and a skill: the **Player** picks one apart from the car, better
+ones are unlocked as the **Player** goes, and a more skilled **Driver** lets the **Player** control
+a car's **Quirks** well enough to pull off stunts.
 _Avoid_: assist, co-driver, AI, bot
+
+**Quirk**:
+A way one car handles unlike the others, such as an old car that snaps loose or bogs down; harder
+to control, and the stuff stunts are made of.
+_Avoid_: bug, flaw
+
+**The Compensator**:
+The first and nicest car, so forgiving it makes up for what the **Player** can't do yet. The cars
+asking the most skill are old, rough ones with the most **Quirks**.
 
 **Drift hold**:
 The **Driver** keeping a little counter-steer when the **Player** lets go of the steering, so the
@@ -20,11 +31,12 @@ The **Driver** keeping a little counter-steer when the **Player** lets go of the
 _Avoid_: auto-countersteer, steering assist
 
 **Auto clutch**:
-The **Driver** working the clutch, always on: there is no clutch pedal.
+The **Driver** working the clutch, always on: there is no clutch pedal. The one time the
+**Player** has the clutch is a **Clutch kick**.
 _Avoid_: automatic
 
 **Manual gears**:
-A setting: the **Player** changes gear instead of the **Driver**.
+A setting: the **Player** changes gear instead of the **Driver**, with a **Gear flick**.
 _Avoid_: stick, paddle mode, auto gears
 
 **Line lock**:
@@ -35,13 +47,40 @@ standstill, so the rear tyres spin into a **Burnout**.
 
 **Steer buttons**:
 The ◀ and ▶ buttons under the left thumb. Holding one winds the wheel toward full lock; letting go
-springs it back to centre, or hands it to **Drift hold** during a **Drift**.
+springs it back to centre, or hands it to **Drift hold** during a **Drift**. The only way to steer
+for now; a **Steering choice** comes later.
 _Avoid_: steering pad, slider, wheel
+
+**Steering choice**:
+A setting, planned for later: the **Steer buttons**, a **Steer slider** (the thumb's place along it
+is the wheel's angle) or tilting the phone.
+_Avoid_: control scheme, input mode
 
 **Pedals**:
 The Throttle, Brake and Handbrake buttons under the right thumb. Throttle and Brake ease in rather
 than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
+
+**Clutch kick button**:
+The button just above Throttle where a **Clutch kick** starts.
+
+**Gear flick**:
+With **Manual gears** on, a quick flick up on the **Steer buttons** shifts up and a flick down shifts
+down; rocking sideways still steers. There are no ▲ ▼ buttons.
+_Avoid_: swipe, paddles, shift buttons
+
+**Mirror**:
+A setting for left-handed play: the **Steer buttons** and the **Pedals** swap sides; the **Gauges**
+and the **Drift meter** stay put.
+_Avoid_: left-handed mode, flip
+
+**Button size**:
+A setting: Small, Medium (the default) or Large, every button growing or shrinking from its corner.
+
+**Settings**:
+The sheet the **Player** opens from the cog: **Manual gears**, Sound, **Mirror**, the **Chase cam**
+view, speed in mph (the default) or km/h, and **Button size**. Never the car: that is the **Garage**.
+_Avoid_: options, menu, preferences
 
 ## Driving
 
@@ -56,13 +95,22 @@ _Avoid_: slip angle (that is one tyre's), yaw
 
 **Clutch kick**:
 Dipping and snapping the clutch back at high revs to break the rear tyres loose and start a
-**Drift**. One button; the **Driver** does the dip and snap.
+**Drift**. The **Player** does it with one thumb: touching the **Clutch kick button** dips the clutch
+with full throttle, so the revs climb; sliding the thumb down onto Throttle snaps it back in. Lifting
+off without the slide lets the clutch back in gently.
+_Avoid_: clutch dump, kick button
 
 **Burnout**:
 The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
 and Throttle together and the **Line lock** does the rest.
 
 ## On screen
+
+**Screen layout**:
+Everything drawn over the road: the **Gauges**, the **Drift meter**, the buttons, Reset and the cog for
+**Settings**. The **Gauges** sit in one cluster at the bottom middle, the **Drift meter** at the top
+middle, Reset and the cog as icons top left (decision 0007).
+_Avoid_: HUD, overlay, UI
 
 **Drift meter**:
 The rules that decide when a **Drift** starts and ends and what it scores, and what the screen
@@ -82,16 +130,20 @@ _Avoid_: follow cam
 
 ## Places and parts
 
-**Drift pad**:
-A big, flat, open space of tarmac with **Cones**, set in grass, for drifting and tuning; the first
-place to drive.
-_Avoid_: map, level, track
-
 **Track**:
-A place with a course to drive, not yet built; never the **Drift pad**.
+The place to drive since DSM-20 (2026-12-01): a figure 8 of 12 m road, about 300 m end to end,
+crossing in the middle, with a smaller twisty inner track (8 m) in each loop, set in grass. It is
+centreline paths with widths (`figureEight` in `src/place.ts`); a point is road within half a width
+of a path, else grass. The old **Drift pad** (an open rectangle of tarmac) is gone from the game;
+the physics tests keep a square pad of their own.
+_Avoid_: map, level
+
+**Curb**:
+The red-and-white edge of an inner track, 1 m wide and flat; it grips like road.
 
 **Cone**:
-A marker on the **Drift pad** to drift round; one that is hit tips over.
+A marker to drift round; one that is hit tips over. None on the figure-8 for now (DSM-20 took them
+off), though the game still supports them.
 
 **Garage**:
 The screen where the **Player** changes the car and picks a **Driver**: tuning, **Engine swaps**,

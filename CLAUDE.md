@@ -30,13 +30,14 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 
 ## Where things are
 
-- `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure. Inside: `car.ts` (loads, tyres and the body each substep), `tyre.ts` (the Magic Formula), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts` (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver: steering, pedals, clutch, gears, reverse, Line lock).
+- `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure. Inside: `car.ts` (loads, tyres and the body each substep), `tyre.ts` (Drift Lab's tyre: one curve on the combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts` (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver: steering, pedals, clutch, gears, reverse, Line lock, and its helps: self-aligning steer, the spin guard, the wheelspin limit).
 - `src/tuning.json`: every number (the Tuning), first guesses until tuned.
-- `src/place.ts`: the Drift pad. `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
+- `src/place.ts`: the figure-8 track as centreline paths with widths, curbs and grass edges, inside an oval tyre wall; `surfaceAt` (tarmac, concrete inside the wall, grass edges, grass beyond) and `eightTurns`, the 8's two turn arcs. The wall's push is `pushOff` in `src/sim/car.ts`; `readSim(...).wall` tells the sound a hit's speed. `src/view/track.ts`: its look (rough asphalt and concrete shaders, curbs, paint, the instanced tyre wall, grass, sky, sun). `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
 - `src/view/car.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no outside asset or licence; Kenney's CC0 Car Kit was the other choice). Its fronts show the Player's wheel times full lock, all four spin with the simulation's wheel spin.
 - `src/gauges.ts`: the Gauges and the Drift meter on screen.
+- `src/sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30 Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car hits the tyre wall (the snapshot's `wall.impact`). `soundMix` is the pure part the tests read. Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is on.
 - `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.
-- `test/`: Vitest, through `sim` and `view` only. `e2e/`: Playwright on a phone-sized screen.
+- `test/`: Vitest, through `sim`, `view` and `sound` only. `e2e/`: Playwright on a phone-sized screen.
 
 ## Rules
 
@@ -45,6 +46,12 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 - Commit only the files your change touched (`git add <paths>`, never `git add -A`). Pushing is
   Gabriel's call.
 - A worktree's page is started from This hub once the game is a workspace there, never from Bash.
+
+## Going live
+
+Sound is off by default until the game is published to a live audience (Gabriel's rule for every
+game). Going live, set `SOUND_DEFAULT` in `src/sound.ts` to `true`, and change the phone test "on a
+fresh phone Sound is off" to match. A phone that already chose keeps its choice.
 
 ## Before you finish
 

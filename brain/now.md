@@ -1,16 +1,23 @@
 # Now
 
-_Updated 2026-11-30._
+_Updated 2026-12-01._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**The drift model template, plan DSM-P2 (decision 0003), 2026-12-01:** three researchers agreed
-([consensus](research/consensus.md)): keep this skeleton, one combined slip, a 4 m/s slip floor, 48°
-of lock, counter-steer and spin-catch assists on the inputs, about 15 knobs, written so a Roblox sim
-can copy it. Cards DSM-12 (Gabriel's feel test first) to DSM-18; DSM-7 waits on them.
+**DSM-22 Sound, 2026-12-01, on `claude/dsm-22-sound-f1bbb8` (58a6c81), in review:** engine, squeal,
+gear clunk and wall thump in code, behind a Sound setting that is off until the game goes live (then
+set `SOUND_DEFAULT`; see CLAUDE.md). Not yet heard on a real phone (iPhone especially); the numbers
+are guesses. Two small faults left: a gear clunk on Reset, and no squeal in a standstill burnout.
+
+**The drift model template, plan DSM-P2, 2026-12-01: drift like Drift Lab (decision 0005).** Gabriel
+likes how LMA's Drift Lab drifts, so the car takes its calls on four wheels: one combined slip on a
+curve that levels off at a slide-grip plateau, 52° of lock with counter-steer twice as fast,
+self-aligning steer, a spin guard past 45°, a wheelspin limit, a clamp below 3 m/s, no load
+sensitivity; numbers from its Balanced preset. This replaces the consensus's calls where they differ
+([consensus](research/consensus.md), decision 0003). Cards DSM-14 to DSM-18; DSM-7 waits on them.
 
 **Normal driving tuned on `main` (16fa977):** steering that narrows with speed, tyres with a real peak
 (about 10° of slip angle, 0.15 slip ratio), more load sensitivity, 0.65 of the sideways weight on the
@@ -42,6 +49,38 @@ project, the box car on the Drift pad from the Chase cam, and the button control
 Pedals eased in by the Driver, Reset, a "turn your phone" notice). On a phone the first touch goes
 full screen and locks to landscape; the launcher turns the phone sideways itself (GWS-175).
 
+**DSM-13 done on its branch, 2026-12-01 (f2efda7), awaiting merge:** `stepSim` caps a frame at 0.1 s
+(`MAX_FRAME`), so a long pause slows the game rather than running hundreds of substeps.
+
+**DSM-20 done, 2026-12-01 (29bde17, merged into `main` with b8af235 and 2b5cdf3), card in review,
+not pushed:** the figure-8 track replaces the Drift pad: centreline paths with widths, inner tracks,
+curbs, painted lines, shaded grass, sky and sun, all in code. `car.ts` changed only in the road check
+(`onRoad`). The physics tests run on their own square 120 × 80 m pad. Gabriel's three phone checks
+are on the card. Cones are off the track. The glossary's Drift pad is now Track.
+
+**Reverse steering fixed on its branch, 2026-12-01 (346a381), awaiting merge:** the speed limit on
+steering now holds in reverse (decision 0004's addendum). No card.
+
+**DSM-19 done on its branch, 2026-12-01 (abc5f99), in review, awaiting merge:** the downshift
+throttle blip's 500 rpm is now `driver.blipRpm` in the Tuning (still 500; smaller blips harder). The
+Burnout dump's 500 is a different knob and stays in code.
+
+**DSM-14 done on its branch, 2026-12-01 (206a8df), in review, awaiting merge:** Drift Lab's tyre
+(one curve on the combined slip, plateau at 0.86 of peak, rear at 0.94 of the front, no load
+sensitivity). `steerSlipDeg` dropped from 6 to 3 to keep normal driving from spinning; DSM-16 and
+DSM-17 may raise it. The window to catch a slide is narrow until they land. Phone test not run.
+
+**DSM-17 done on its branch, 2026-12-01 (793bd38), in review:** the Driver's helps, each a 0–1 knob in
+`driver.helps`: self-aligning steer 0.6 (`selfAlign()`, for DSM-7 to extend), spin guard 0.3 past 45°,
+wheelspin limit 1 (off). The Driver's return is now 10 locks a second, so counter-steer reaches the
+2× rate (DSM-16's leftover). Gabriel's three phone checks are on the card
+([decision 0006](decisions/0006-self-align-knob-is-strength.md)).
+
+**DSM-15 done on its branch, 2026-12-01 (44eba15, merge 0b08a16), in review, awaiting merge:** the
+low-speed clamp (`car.tyre.clampSpeed` 3, `clampShare` 0.5) stops a tyre's side force flipping sign
+every substep below 3 m/s; fades out by 3 m/s, so drifts are unchanged. A guard for sharper tyres
+more than a fix today.
+
 Next: DSM-12, Gabriel's feel test, then plan DSM-P2; DSM-7 after it; DSM-5 (Chase cam views) and
 DSM-6 (Recordings) can run beside them.
 
@@ -51,4 +90,12 @@ DSM-6 (Recordings) can run beside them.
 
 ## Open
 
-- Nothing: the drift model's splits were decided 2026-12-01 (research/consensus.md).
+- **The screen layout and controls, settled 2026-12-01 ([decision 0007](decisions/0007-screen-layout-and-controls.md)),
+  not yet on the board.** Gabriel wants the screen layout hooked up to the design system first, so he
+  can see and edit what is on the phone; then these cards, one branch each, under one plan: (1) layout
+  A: the Gauges as one cluster bottom middle, the Drift meter top middle, Reset and the cog as icons;
+  (2) the Clutch kick slide; (3) the Gear flick in place of ▲ ▼; (4) Mirror; (5) mph or km/h (mph by
+  default) and Button size in Settings; (6) the Chase cam views, picked in Settings (DSM-5 may already
+  be this card); (7) the Steering choice (slider and tilt), last. The references and both mockups are in
+  [research/layout-design.html](research/layout-design.html).
+- An idea, no card: a clutch the Player works, for old cars, once cars with Quirks arrive.

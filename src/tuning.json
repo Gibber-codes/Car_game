@@ -10,9 +10,10 @@
     "cgHeight": 0.5,
     "wheelRadius": 0.33,
     "wheelInertia": 1.2,
-    "steerLockDeg": 32,
+    "steerLockDeg": 52,
+    "steerSpeedDeg": 260,
     "steerFullLockSpeed": 3,
-    "steerSlipDeg": 6,
+    "steerSlipDeg": 3,
     "brakeNm": 3400,
     "brakeBias": 0.7,
     "handbrakeNm": 1500,
@@ -29,21 +30,18 @@
     "rollingResistance": 0.015,
     "crawlSpeed": 0.3,
     "tyre": {
-      "muLong": 1.1,
-      "muLat": 1.2,
-      "bLong": 12,
-      "bLat": 12,
-      "cLong": 1.65,
-      "cLat": 1.45,
-      "eLong": 0.5,
-      "eLat": 0.3,
-      "refLoad": 4000,
-      "loadSensitivity": 0.2
+      "grip": 1.05,
+      "rearGrip": 0.94,
+      "peakSlipDeg": 8,
+      "slideGrip": 0.86,
+      "clampSpeed": 3,
+      "clampShare": 0.5,
+      "concreteGrip": 0.9
     }
   },
   "driver": {
-    "steerWindPerSecond": 2.5,
-    "steerReturnPerSecond": 4,
+    "steerWindPerSecond": 5,
+    "steerReturnPerSecond": 10,
     "pedalInPerSecond": 4,
     "pedalOutPerSecond": 8,
     "clutchOffRpm": 1100,
@@ -54,7 +52,20 @@
     "reverseHoldSeconds": 0.5,
     "settleSeconds": 0.5,
     "clutchInPerSecond": 6,
-    "burnoutRpm": 4000
+    "burnoutRpm": 4000,
+    "blipRpm": 500,
+    "helps": {
+      "selfAlign": 0.6,
+      "spinGuard": 0.3,
+      "spinGuardDeg": 45,
+      "wheelspinLimit": 1
+    }
+  },
+  "wall": {
+    "note": "The tyre wall: a soft spring and damper on each of the car's corners, and the scrape along it.",
+    "stiffness": 600000,
+    "damping": 30000,
+    "friction": 0.4
   },
   "meter": {
     "minSpeed": 3,

@@ -230,3 +230,70 @@ test("held upright, the game asks you to turn your phone", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("turn-phone")).toBeVisible();
 });
+
+/** Counts the AudioContexts the page makes. */
+const countAudio = (page: Page) =>
+  page.addInitScript(() => {
+    const w = window as unknown as { audioMade: number; AudioContext: typeof AudioContext };
+    w.audioMade = 0;
+    const Real = w.AudioContext;
+    w.AudioContext = class extends Real {
+      constructor(...args: ConstructorParameters<typeof AudioContext>) {
+        super(...args);
+        w.audioMade++;
+      }
+    };
+  });
+const audioMade = (page: Page) => page.evaluate(() => (window as unknown as { audioMade: number }).audioMade);
+
+test("on a fresh phone Sound is off, and tapping about makes no sound", async ({ page }) => {
+  await countAudio(page);
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await touch.lift(1);
+  await touch.press(1, "settings");
+  await touch.lift(1);
+  await expect(page.getByTestId("sound")).not.toBeChecked();
+  expect(await audioMade(page)).toBe(0);
+});
+
+test("Sound turned on starts on a tap and is remembered after a reload", async ({ page }) => {
+  await countAudio(page);
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "settings");
+  await touch.lift(1);
+  await page.getByTestId("sound").check();
+  await page.getByTestId("close-settings").click();
+  await touch.press(1, "throttle");
+  await touch.lift(1);
+  await expect.poll(() => audioMade(page)).toBe(1);
+  await page.reload();
+  await expect(page.getByTestId("sound")).toBeChecked();
+  expect(await audioMade(page)).toBe(0);
+});
+
+test("with Sound remembered on, one tap after a reload starts it, as strict as an iPhone", async ({ page }) => {
+  // Like iPhone Safari: the AudioContext starts suspended and resumes only inside a lift or a click, never a touch-down.
+  await page.addInitScript(() => {
+    const w = window as unknown as { audioRunning: boolean; AudioContext: typeof AudioContext };
+    w.audioRunning = false;
+    const Real = w.AudioContext;
+    w.AudioContext = class extends Real {
+      override get state() {
+        return w.audioRunning ? "running" : "suspended";
+      }
+      override resume() {
+        if (["pointerup", "touchend", "click", "keydown"].includes(window.event?.type ?? "")) w.audioRunning = true;
+        return Promise.resolve();
+      }
+    } as typeof AudioContext;
+    localStorage.setItem("drift-sim.sound", "on");
+  });
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await touch.lift(1);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { audioRunning: boolean }).audioRunning)).toBe(true);
+});
