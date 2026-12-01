@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), not in `main`
+**The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), promoted to `main`, not pushed
 ([decision 0009](decisions/0009-clutch-kick-is-a-fast-clutch.md)):** a button just above Throttle
 (the old layout; DSM-26's layout A will move it) and the C key. Hold it, then slide onto Throttle (or
 hold W) and let go: the clutch snaps in and the rears break loose. It matters most in third and up.
@@ -15,11 +15,16 @@ Not felt on a phone. C stays the Clutch kick (Gabriel, 2026-12-01, DSM-34); the 
 (DSM-5) need another key.
 This is much of DSM-27, so DSM-7's Clutch kick is now surely the Player's.
 
-**Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), not in `main`:** the
+**Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), promoted to `main`, not pushed:** the
 cam settles behind where the car is going, up to 45° off the nose, once the car goes forwards past
 2 m/s (fully by 6 m/s), so a Drift is filmed down the road with the car sideways. Its numbers are in
 `src/tuning.json` under `chase`. Not yet tried on a phone; at about 90° sideways it swings back behind
 the nose. DSM-5's views (behind, bumper, high) are still to come.
+
+**Parts, 2026-12-01 (DSM-32, DSM-33, in `main`, in review):** map, car and HUD are folders under
+`src/parts/`, each with its own `CLAUDE.md` and page; more parts are added as needed. Next: run
+`/proj-control drift-sim` with a job per part; fold `brain/inbox/` and `brain/reports/` into the notes; add
+"part" to the glossary.
 
 **DSM-25 the design page done, 2026-12-01 (7a59a54, merged into `main` as 612a628, not pushed), card
 in review:** `/design.html` shows the track from above (drawn from `src/place.ts`, sizes in metres)
