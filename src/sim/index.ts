@@ -2,6 +2,7 @@ import type { Place } from "../place";
 import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear } from "./driver";
 import { RPM } from "./engine";
+import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
 
 /** One engine: its revs, flywheel, friction, and torque curve as [rpm, Nm] points. */
 export interface Engine {
@@ -78,7 +79,21 @@ export interface Tuning {
     /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
     burnoutRpm: number;
   };
-  meter: Record<string, unknown>;
+  meter: {
+    /** Below this speed, m/s, there is no Drift angle. */
+    minSpeed: number;
+    /** A Drift starts past these, carries on past the lower carry-on ones, degrees and m/s. */
+    startAngleDeg: number;
+    startSpeed: number;
+    carryAngleDeg: number;
+    carrySpeed: number;
+    /** How long the angle may dip below carrying on before the Drift ends, seconds. */
+    graceSeconds: number;
+    /** Past this Drift angle it is a spin, and the Drift ends, degrees. */
+    spinLimitDeg: number;
+    /** Points a second for each degree of Drift angle at each m/s. */
+    scoreRate: number;
+  };
   engines: Record<string, Engine>;
 }
 
@@ -119,6 +134,8 @@ export interface Spawn {
   y: number;
   yaw: number;
   speed?: number;
+  /** Which way it is travelling, radians, if not where it points: a car spawned already sliding. */
+  travel?: number;
 }
 
 export interface Sim {
@@ -128,6 +145,7 @@ export interface Sim {
   /** The body one substep ago, so the view can draw between substeps. */
   readonly previous: Body;
   readonly driven: Driven;
+  readonly meter: MeterState;
   /** Seconds of frame time not yet simulated, always less than one substep. */
   readonly carry: number;
 }
@@ -143,6 +161,8 @@ export interface Snapshot {
   driven: Driven;
   wheels: Record<WheelName, Wheel>;
   engine: { rpm: number; gear: number; clutch: number; lineLock: boolean };
+  /** The Drift meter: whether a Drift is on, its Drift angle (radians, + travelling left of where it points), speed (m/s) and score. */
+  meter: { active: boolean; angle: number; speed: number; score: number };
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
 }
@@ -157,19 +177,21 @@ const engineOf = (t: Tuning) => {
 };
 
 export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
+  for (const [name, value] of Object.entries(spawn))
+    if (!Number.isFinite(value)) throw new Error(`The spawn's ${name} is ${value}, not a number`);
   if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
   const speed = spawn.speed ?? 0;
   const gear = startingGear(tuning.car, tuning.driver, speed);
-  const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed);
+  const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false,
   };
-  return { tuning, place, body, previous: body, driven, carry: 0 };
+  return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0 };
 };
 
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
-  let { body, previous, driven } = sim;
+  let { body, previous, driven, meter } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
   let carry = sim.carry + dt;
   while (carry >= SUBSTEP - 1e-9) {
@@ -178,22 +200,27 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
     const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
     driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, { forward, speed: Math.hypot(body.vx, body.vy), engineSpin: body.engineSpin }, SUBSTEP);
     body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP);
+    const c = Math.cos(body.yaw), s = Math.sin(body.yaw);
+    meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP);
     carry -= SUBSTEP;
   }
-  return { ...sim, body, previous, driven, carry: Math.max(0, carry) };
+  return { ...sim, body, previous, driven, meter, carry: Math.max(0, carry) };
 };
 
 export const readSim = (sim: Sim): Snapshot => {
   const { body: b, previous: p } = sim;
   const a = sim.carry / SUBSTEP;
+  const forward = b.vx * Math.cos(b.yaw) + b.vy * Math.sin(b.yaw);
+  const left = -b.vx * Math.sin(b.yaw) + b.vy * Math.cos(b.yaw);
   return {
     position: { x: b.x, y: b.y },
     yaw: b.yaw,
     yawRate: b.yawRate,
     speed: Math.hypot(b.vx, b.vy),
-    velocity: { forward: b.vx * Math.cos(b.yaw) + b.vy * Math.sin(b.yaw), left: -b.vx * Math.sin(b.yaw) + b.vy * Math.cos(b.yaw) },
+    velocity: { forward, left },
     driven: { ...sim.driven },
     wheels: b.wheels,
+    meter: { active: sim.meter.active, angle: driftAngle(forward, left, sim.tuning.meter), speed: Math.hypot(forward, left), score: sim.meter.score },
     engine: { rpm: b.engineSpin * RPM, gear: sim.driven.gear, clutch: sim.driven.clutch, lineLock: sim.driven.lineLock },
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };

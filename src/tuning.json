@@ -53,7 +53,16 @@
     "clutchInPerSecond": 6,
     "burnoutRpm": 4000
   },
-  "meter": {},
+  "meter": {
+    "minSpeed": 3,
+    "startAngleDeg": 12,
+    "startSpeed": 6,
+    "carryAngleDeg": 7,
+    "carrySpeed": 4,
+    "graceSeconds": 0.6,
+    "spinLimitDeg": 120,
+    "scoreRate": 1
+  },
   "engines": {
     "2.0T_4cyl": {
       "idleRpm": 900,

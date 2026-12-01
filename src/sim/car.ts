@@ -45,13 +45,14 @@ const LOAD_LAG = 0.05;
 
 const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, surface: "tarmac" };
 
-export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: number, y: number, yaw: number, speed: number): Body => {
-  const spin = speed / car.wheelRadius;
+/** A car at a place, travelling at `speed` in the direction `travel` (radians), its wheels rolling with it. */
+export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: number, y: number, yaw: number, speed: number, travel = yaw): Body => {
+  const spin = (speed * Math.cos(travel - yaw)) / car.wheelRadius;
   const shaft = spin * ratio(car.gearbox, gear);
   return {
     x, y, yaw,
-    vx: speed * Math.cos(yaw),
-    vy: speed * Math.sin(yaw),
+    vx: speed * Math.cos(travel),
+    vy: speed * Math.sin(travel),
     yawRate: 0,
     spin: { frontLeft: spin, frontRight: spin, rearLeft: spin, rearRight: spin },
     engineSpin: Math.max(engine.idleRpm / RPM, shaft),

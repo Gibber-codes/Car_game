@@ -16,7 +16,11 @@ export const settleSpin = (was: number, drive: number, hold: number, inertia: nu
   const balance = (spin: number) => k * (spin - was) - drive + radius * tyreFx(spin) + dir * hold;
   let near = 0;
   let far = dir * (Math.abs(was) + 10);
-  while (Math.sign(balance(far)) !== dir) far *= 2;
+  // A balance is always found within a few doublings; one that never comes means a number went bad.
+  for (let tries = 0; Math.sign(balance(far)) !== dir; tries++) {
+    if (tries > 60 || !Number.isFinite(far)) throw new Error(`A wheel's spin can't be solved: it was ${was}`);
+    far *= 2;
+  }
   for (let i = 0; i < 40; i++) {
     const mid = (near + far) / 2;
     if (Math.sign(balance(mid)) === dir) far = mid;
