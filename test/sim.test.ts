@@ -1072,6 +1072,24 @@ describe("the Clutch kick", () => {
     expect(Math.max(...after.map((s) => Math.abs(rearSlip(s))))).toBeLessThan(1);
   });
 
+  it("let go without Throttle and braked to a stop, the clutch stops waiting: Brake held on, the car reverses", () => {
+    // Stopped, the road turns the engine slower than idle, so the revs never fall to the road's.
+    const run = script((t) => (t < KICK ? { clutchKick: true } : { brake: 1 }), 4, 8);
+    const last = run.at(-1)!;
+    expect(last.engine.gear).toBe(-1);
+    expect(last.engine.clutch).toBeGreaterThan(0.5);
+    expect(last.velocity.forward).toBeLessThan(-1);
+  });
+
+  it("in the Driver's reverse it does nothing, so sliding onto Throttle never snaps the clutch in at redline", () => {
+    // Brake held at a standstill puts it in reverse; then the kick, then Throttle (the brake, in reverse).
+    const reverse = (kicked: boolean) =>
+      script((t) => (t < 1.5 ? { brake: 1 } : t < 2.5 ? { clutchKick: kicked } : { throttle: 1 }), 3.5, 0);
+    const kicked = reverse(true);
+    expect(kicked[at(1.5)]!.engine.gear).toBe(-1);
+    expect(kicked).toEqual(reverse(false));
+  });
+
   it("from a standstill it revs in first with the car still, and the snap launches it with the rears spinning", () => {
     const run = script((t) => (t < 1 ? { clutchKick: true } : { throttle: 1 }), 2, 0);
     const held = run[at(1) - 1]!;

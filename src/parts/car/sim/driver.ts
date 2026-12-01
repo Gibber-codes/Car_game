@@ -108,8 +108,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const swapped = gear < 0 && !c.manualGears;
   // Past the spin guard's angle it eases the throttle and steers toward the slide, on the Player's inputs.
   const guard = spinGuard(d.helps, car, seen, gear);
-  // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it.
-  const wantThrottle = (c.clutchKick ? 1 : swapped ? c.brake : c.throttle) * (1 - guard);
+  // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it. In the
+  // Driver's reverse it does nothing, since there Throttle is the brake and a snap would dump redline into reverse.
+  const kick = c.clutchKick && !swapped;
+  const wantThrottle = (kick ? 1 : swapped ? c.brake : c.throttle) * (1 - guard);
   const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
   const wantBrake = swapped ? c.throttle : c.brake;
 
@@ -130,11 +132,14 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // without Throttle it waits for the revs to fall and comes back in gently, as after a shift.
   const bite = clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm));
   const dump = clamp01((rpm - d.burnoutRpm + 500) / 1000);
-  const letGo = !c.clutchKick && was.kickHeld;
-  // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in with no jolt.
-  const settling = !c.clutchKick && c.throttle < 0.5 && (letGo || was.settling) && rpm > roadRpm(gear) + d.blipRpm;
-  const target = c.clutchKick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
-  const snapping = !c.clutchKick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
+  const letGo = !kick && was.kickHeld;
+  // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in
+  // with no jolt; or to idle, where the road turns the engine slower than it idles and they fall no further;
+  // or until the pedal that drives is pressed (Brake, once the Driver has put it in reverse).
+  const drivePedal = swapped ? c.brake : c.throttle;
+  const settling = !kick && drivePedal < 0.5 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
+  const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
+  const snapping = !kick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
   const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? d.kickInPerSecond : d.clutchInPerSecond) * h);
 
   return {
@@ -152,7 +157,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     stillFor,
     upHeld: c.shiftUp,
     downHeld: c.shiftDown,
-    kickHeld: c.clutchKick,
+    kickHeld: kick,
     snapping,
     settling,
   };

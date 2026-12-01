@@ -315,6 +315,19 @@ test("the Clutch kick button: held, it dips the clutch and revs; slid down onto 
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 0 });
 });
 
+test("a finger slid from the Clutch kick keeps Throttle looking pressed when another finger lifts off Throttle", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "clutch-kick");
+  await touch.slide(1, "throttle");
+  await touch.press(2, "throttle");
+  await touch.lift(2);
+  await expect.poll(async () => (await game(page)).controls.throttle).toBe(1);
+  await expect(page.getByTestId("throttle")).toHaveClass(/\bdown\b/);
+  await touch.lift(1);
+  await expect(page.getByTestId("throttle")).not.toHaveClass(/\bdown\b/);
+});
+
 test("lifted off the Clutch kick button without the slide, the kick ends and no Throttle is held", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);
