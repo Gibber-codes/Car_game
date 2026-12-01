@@ -1,4 +1,4 @@
-import { onRoad, type Place } from "../place";
+import { surfaceAt, wallReach, type Place, type Surface } from "../place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -27,6 +27,8 @@ export interface Body {
   ax: number;
   ay: number;
   wheels: Record<WheelName, Wheel>;
+  /** Whether a corner is in the tyre wall, and the fastest a corner was moving into it, m/s, before it pushed back. */
+  wall: { touching: boolean; into: number };
 }
 
 export interface Wheel {
@@ -38,7 +40,7 @@ export interface Wheel {
   /** The tyre's force on the car in the chassis frame (forward, left), newtons. */
   fx: number;
   fy: number;
-  surface: "tarmac" | "grass";
+  surface: Surface;
 }
 
 const G = 9.81;
@@ -62,6 +64,7 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
     clutchLocked: shaft * RPM > engine.idleRpm,
     ax: 0, ay: 0,
     wheels: { frontLeft: { ...still, spin }, frontRight: { ...still, spin }, rearLeft: { ...still, spin }, rearRight: { ...still, spin } },
+    wall: { touching: false, into: 0 },
   };
 };
 
@@ -117,7 +120,7 @@ export const turnWheels = (car: Tuning["car"], was: number, want: number, forwar
 
 
 /** One substep of the car: loads, the engine and clutch, tyres and wheel spin, and the body, in that order. */
-export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Place, c: Driven, h: number): Body => {
+export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Place, c: Driven, h: number, wall?: Tuning["wall"]): Body => {
   const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
   const forward = b.vx * cos + b.vy * sin;
   const left = -b.vx * sin + b.vy * cos;
@@ -149,7 +152,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const r = car.wheelRadius;
 
   // Each tyre's place on the ground and how fast it moves along and across itself.
-  const tyres = {} as Record<WheelName, { along: number; across: number; dc: number; ds: number; grass: boolean; hold: number; fx: (s: number) => number }>;
+  const tyres = {} as Record<WheelName, { along: number; across: number; dc: number; ds: number; surface: Surface; grip: number; hold: number; fx: (s: number) => number }>;
   for (const name of WHEELS) {
     const [px, py] = at[name];
     const isFront = name.startsWith("front");
@@ -159,15 +162,15 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const dc = Math.cos(delta), ds = Math.sin(delta);
     const along = vx * dc + vy * ds;
     const across = -vx * ds + vy * dc;
-    const grass = !onRoad(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
-    const surface = grass ? place.grassGrip : 1;
+    const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
+    const grip = surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip;
     // With the Line lock all the braking is on the fronts, so the rears are free to spin.
     const service = c.lineLock
       ? isFront ? (c.brake * car.brakeNm) / 2 : 0
       : (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;
     const hold = service + hand + car.rollingResistance * load[name] * r;
-    tyres[name] = { along, across, dc, ds, grass, hold, fx: (s) => tyreForce(car.tyre, load[name], along, across, s, r, surface, !isFront).fx };
+    tyres[name] = { along, across, dc, ds, surface, grip, hold, fx: (s) => tyreForce(car.tyre, load[name], along, across, s, r, grip, !isFront).fx };
   }
 
   // The engine, through the clutch and gearbox, to the rear wheels.
@@ -246,7 +249,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const [px, py] = at[name];
     const t = tyres[name];
     // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
-    const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grass ? place.grassGrip : 1, name.startsWith("rear"));
+    const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grip, name.startsWith("rear"));
     let side = tyre.fy;
     if (clamp > 0) {
       // The force across the tyre that would stop its sideways slide in one substep: its share of the
@@ -261,7 +264,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     fx += cx;
     fy += cy;
     mz += px * cy - py * cx;
-    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: t.grass ? "grass" : "tarmac" };
+    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: t.surface };
   }
 
   fx -= car.airDrag * forward * speed;
@@ -271,6 +274,11 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   let vx = b.vx + (ax * cos - ay * sin) * h;
   let vy = b.vy + (ax * sin + ay * cos) * h;
   let yawRate = b.yawRate + (mz / car.yawInertia) * h;
+
+  const hit = place.wall && wall ? pushOff(b, car, place.wall, wall) : { fx: 0, fy: 0, mz: 0, touching: false, into: 0 };
+  vx += (hit.fx / car.mass) * h;
+  vy += (hit.fy / car.mass) * h;
+  yawRate += (hit.mz / car.yawInertia) * h;
 
   // At a crawl with no throttle the car rests: held still, wheels and all.
   if (Math.hypot(vx, vy) < car.crawlSpeed && c.throttle < 0.05) {
@@ -294,5 +302,45 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     ax: b.ax + (ax - b.ax) * lag,
     ay: b.ay + (ay - b.ay) * lag,
     wheels,
+    wall: { touching: hit.touching, into: hit.into },
   };
+};
+
+/**
+ * The tyre wall's push on the car, world frame: each corner of the body that is past the wall's face
+ * is pushed back square to it by a spring and a damper that only ever pushes, so a hit soaks up most
+ * of the speed and gives a little back, and is dragged along the face by the scrape.
+ */
+const pushOff = (b: Body, car: Tuning["car"], face: NonNullable<Place["wall"]>, wall: Tuning["wall"]) => {
+  // The body's corners from the centre of mass: the bumpers 0.8 m past each axle, the sides at the track.
+  const front = car.wheelbase * (1 - car.frontWeight) + 0.8;
+  const back = -(car.wheelbase * car.frontWeight + 0.8);
+  const half = car.trackWidth / 2;
+  const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
+  let fx = 0, fy = 0, mz = 0, into = 0, touching = false;
+  for (const [cx, cy] of [[front, half], [front, -half], [back, half], [back, -half]] as const) {
+    const rx = cx * cos - cy * sin, ry = cx * sin + cy * cos;
+    const x = b.x + rx, y = b.y + ry;
+    const f = wallReach(face, x, y);
+    if (f < 1) continue;
+    // How far past the face, from the ellipse's slope there, and the way back out (inwards).
+    const gx = (2 * (x - face.x)) / (face.rx * face.rx), gy = (2 * (y - face.y)) / (face.ry * face.ry);
+    const g = Math.hypot(gx, gy);
+    const depth = (f - 1) / g;
+    const nx = -gx / g, ny = -gy / g;
+    const vx = b.vx - b.yawRate * ry, vy = b.vy + b.yawRate * rx;
+    const toward = -(vx * nx + vy * ny);
+    touching = true;
+    into = Math.max(into, toward);
+    const push = Math.max(0, wall.stiffness * depth + wall.damping * toward);
+    // The scrape, against the corner's slide along the face.
+    const tx = vx + toward * nx, ty = vy + toward * ny;
+    const slide = Math.hypot(tx, ty);
+    const scrape = slide > 0.05 ? (wall.friction * push) / slide : 0;
+    const px = push * nx - scrape * tx, py = push * ny - scrape * ty;
+    fx += px;
+    fy += py;
+    mz += rx * py - ry * px;
+  }
+  return { fx, fy, mz, touching, into };
 };

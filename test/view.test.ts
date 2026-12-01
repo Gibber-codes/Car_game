@@ -1,9 +1,10 @@
-import { Vector3 } from "three";
+import { InstancedMesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { figureEight } from "../src/place";
 import { createSim, readSim } from "../src/sim";
 import tuning from "../src/tuning.json";
 import { createScene } from "../src/view/scene";
+import { TYRE_STACK, tyreStacks } from "../src/view/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
 const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, figureEight, { x, y, yaw, speed: 10 }));
@@ -39,6 +40,28 @@ describe("the 3D view", () => {
     const before = view.camera.position.clone();
     view.update(at(0, 0, -3.1), 1 / 60);
     expect(view.camera.position.distanceTo(before)).toBeLessThan(0.5);
+  });
+});
+
+describe("the tyre wall", () => {
+  it("is drawn as one instanced mesh of stacked tyres, the stacks all round the oval just outside its face", () => {
+    const view = createScene(figureEight, 16 / 9);
+    const walls: InstancedMesh[] = [];
+    view.scene.traverse((o) => o instanceof InstancedMesh && walls.push(o));
+    expect(walls).toHaveLength(1);
+    const wall = figureEight.wall!;
+    const stacks = tyreStacks(wall);
+    expect(walls[0]!.count).toBe(stacks.length * TYRE_STACK);
+    for (const [x, y] of stacks) {
+      const out = Math.hypot((x - wall.x) / wall.rx, (y - wall.y) / wall.ry);
+      expect(out).toBeGreaterThan(1);
+      expect(out).toBeLessThan(1.01);
+    }
+    // No gap wider than two tyres anywhere round it.
+    for (let i = 0; i < stacks.length; i++) {
+      const [a, b] = [stacks[i]!, stacks[(i + 1) % stacks.length]!];
+      expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeLessThan(1.4);
+    }
   });
 });
 

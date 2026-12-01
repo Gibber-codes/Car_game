@@ -71,6 +71,8 @@ export interface Tuning {
       clampSpeed: number;
       /** The cap, as a share of the side force that would stop the tyre's sideways slide in one substep. */
       clampShare: number;
+      /** How much of the road's grip concrete gives, 0 to 1. */
+      concreteGrip: number;
     };
   };
   driver: {
@@ -107,6 +109,15 @@ export interface Tuning {
       /** The wheelspin limit: the throttle is cut as the rears spin this much faster than the road. 1 is off. */
       wheelspinLimit: number;
     };
+  };
+  /** The tyre wall: each of the car's corners pushed back by a soft spring and damper, and dragged along it. */
+  wall: {
+    /** Newtons for each metre a corner is in the wall. */
+    stiffness: number;
+    /** Newtons for each m/s a corner moves into it; it only ever pushes, so it soaks up most of the hit. */
+    damping: number;
+    /** The scrape along the wall, as a share of its push. */
+    friction: number;
   };
   meter: {
     /** Below this speed, m/s, there is no Drift angle. */
@@ -177,6 +188,16 @@ export interface Sim {
   readonly meter: MeterState;
   /** Seconds of frame time not yet simulated, always less than one substep. */
   readonly carry: number;
+  /** The fastest the car struck the wall in the last step, m/s, 0 if it didn't. */
+  readonly impact: number;
+}
+
+/** The wall as the sound hears it. */
+export interface WallContact {
+  /** Whether a corner of the car is in the wall now. */
+  touching: boolean;
+  /** The speed, m/s, the car struck the wall at, if it struck it this frame; 0 if not. */
+  impact: number;
 }
 
 export interface Snapshot {
@@ -194,6 +215,7 @@ export interface Snapshot {
   engine: { rpm: number; gear: number; clutch: number; lineLock: boolean };
   /** The Drift meter: whether a Drift is on, its Drift angle (radians, + travelling left of where it points), speed (m/s) and score. */
   meter: { active: boolean; angle: number; speed: number; score: number };
+  wall: WallContact;
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
 }
@@ -220,7 +242,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false,
   };
-  return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0 };
+  return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
 
 /** What the Driver sees of the car. */
@@ -246,17 +268,19 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   let { body, previous, driven, meter } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
   let carry = sim.carry + Math.min(dt, MAX_FRAME);
+  let impact = 0;
   while (carry >= SUBSTEP - 1e-9) {
     previous = body;
     const engine = engineOf(sim.tuning);
     const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
     driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, see(body, sim.tuning.car), SUBSTEP);
-    body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP);
+    body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP, sim.tuning.wall);
+    if (body.wall.touching && !previous.wall.touching) impact = Math.max(impact, body.wall.into);
     const c = Math.cos(body.yaw), s = Math.sin(body.yaw);
     meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP);
     carry -= SUBSTEP;
   }
-  return { ...sim, body, previous, driven, meter, carry: Math.max(0, carry) };
+  return { ...sim, body, previous, driven, meter, carry: Math.max(0, carry), impact };
 };
 
 export const readSim = (sim: Sim): Snapshot => {
@@ -275,6 +299,7 @@ export const readSim = (sim: Sim): Snapshot => {
     wheels: b.wheels,
     meter: { active: sim.meter.active, angle: driftAngle(forward, left, sim.tuning.meter), speed: Math.hypot(forward, left), score: sim.meter.score },
     engine: { rpm: b.engineSpin * RPM, gear: sim.driven.gear, clutch: sim.driven.clutch, lineLock: sim.driven.lineLock },
+    wall: { touching: b.wall.touching, impact: sim.impact },
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };
 };
