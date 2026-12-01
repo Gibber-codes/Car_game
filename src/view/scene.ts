@@ -14,12 +14,13 @@ import type { Place } from "../parts/map/place";
 import type { Snapshot } from "../parts/car/sim";
 import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
 import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
+import tuning from "../tuning.json";
 
 /** The most a wheel is drawn turning in one frame, radians: under a quarter turn, so it never seems to roll backwards. */
 export const MAX_TURN_PER_FRAME = 1.2;
 
-// The Chase cam's first numbers, guesses to tune by feel.
-const CHASE = { distance: 6.5, height: 2.6, lookHeight: 1, follow: 4 };
+// The Chase cam's numbers, guesses to tune by feel.
+const CHASE = tuning.chase;
 
 /** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y) becomes (x, 0, -y). */
 const toThree = (o: Object3D, x: number, y: number, yaw: number) => {
@@ -31,6 +32,20 @@ const toThree = (o: Object3D, x: number, y: number, yaw: number) => {
 const turn = (a: number, b: number) => {
   const d = (b - a) % (2 * Math.PI);
   return d > Math.PI ? d - 2 * Math.PI : d <= -Math.PI ? d + 2 * Math.PI : d;
+};
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * The heading the Chase cam settles behind: the nose, swung towards where the car is going while it goes
+ * forwards, so in a Drift it looks down the road with the car sideways in frame. At most travelMaxDeg off
+ * the nose, and none of it in reverse, at a crawl or sliding backwards in a spin.
+ */
+const chaseHeading = (snap: Snapshot) => {
+  const { forward, left } = snap.velocity;
+  const share = clamp((forward - CHASE.travelFromSpeed) / (CHASE.travelFullSpeed - CHASE.travelFromSpeed), 0, 1);
+  const most = (CHASE.travelMaxDeg * Math.PI) / 180;
+  return snap.drawn.yaw + share * clamp(Math.atan2(left, forward), -most, most);
 };
 
 const makeCone = () => {
@@ -73,7 +88,7 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
   const camera = new PerspectiveCamera(60, aspect, 0.1, 1500);
   let camYaw: number | null = null;
 
-  /** Draws a snapshot; `dt` is the frame's seconds, and 0 puts the Chase cam straight behind the car. */
+  /** Draws a snapshot; `dt` is the frame's seconds, and 0 puts the Chase cam straight behind it (see chaseHeading). */
   const update = (snap: Snapshot, dt: number) => {
     const { x, y, yaw } = snap.drawn;
     toThree(car, x, y, yaw);
@@ -86,7 +101,8 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
       const turned = Math.max(-MAX_TURN_PER_FRAME, Math.min(MAX_TURN_PER_FRAME, snap.wheels[name].spin * dt));
       spinner.rotation.z = (spinner.rotation.z - turned) % (2 * Math.PI);
     }
-    camYaw = camYaw === null || dt === 0 ? yaw : camYaw + turn(camYaw, yaw) * (1 - Math.exp(-CHASE.follow * dt));
+    const aim = chaseHeading(snap);
+    camYaw = camYaw === null || dt === 0 ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
     camera.position.set(x - Math.cos(camYaw) * CHASE.distance, CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
     camera.lookAt(x, CHASE.lookHeight, -y);
     sky.position.copy(camera.position);

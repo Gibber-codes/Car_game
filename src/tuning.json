@@ -68,6 +68,16 @@
     "friction": 0.4,
     "give": 0.45
   },
+  "chase": {
+    "note": "The Chase cam: metres behind and above the car, the height it looks at, how fast it swings round (per second), and how far it swings from behind the nose towards where the car is going, once going forwards faster than travelFromSpeed, fully by travelFullSpeed (m/s).",
+    "distance": 6.5,
+    "height": 2.6,
+    "lookHeight": 1,
+    "follow": 4,
+    "travelMaxDeg": 45,
+    "travelFromSpeed": 2,
+    "travelFullSpeed": 6
+  },
   "meter": {
     "minSpeed": 3,
     "startAngleDeg": 12,

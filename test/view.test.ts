@@ -41,6 +41,47 @@ describe("the 3D view", () => {
     view.update(at(0, 0, -3.1), 1 / 60);
     expect(view.camera.position.distanceTo(before)).toBeLessThan(0.5);
   });
+
+  /** A car at the origin with its nose at `yaw`, sliding at 15 m/s along heading 0 (east), as in a Drift. */
+  const sliding = (yaw: number, speed = 15) => {
+    const snap = at(0, 0, yaw);
+    return { ...snap, speed, velocity: { forward: speed * Math.cos(yaw), left: -speed * Math.sin(yaw) } };
+  };
+  /** Runs the Chase cam for two seconds at 60 frames a second on one snapshot. */
+  const settle = (view: ReturnType<typeof createScene>, snap: ReturnType<typeof at>) => {
+    view.update(snap, 0);
+    for (let i = 0; i < 120; i++) view.update(snap, 1 / 60);
+  };
+
+  it("in a Drift the Chase cam settles behind where the car is going, not where its nose points, the car still in frame", () => {
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    // Nose 35° left of the way it slides: the camera looks down the road (east), not off to the left.
+    settle(view, sliding(0.6));
+    const behind = view.camera.position;
+    expect(behind.x).toBeLessThan(-5);
+    // Most of the way round to straight behind the travel (z 0); the old cam sat behind the nose, at z +3.7.
+    expect(Math.abs(behind.z)).toBeLessThan(1.2);
+    expect(Math.abs(screenX(view, view.car.getWorldPosition(new Vector3())))).toBeLessThan(0.1);
+    // So the nose, angled into the turn, is drawn left of the car.
+    expect(screenX(view, view.car.localToWorld(new Vector3(2, 0, 0)))).toBeLessThan(-0.05);
+  });
+
+  it("the Chase cam swings at most part way round in a spin, and stays behind the nose in reverse and at a crawl", () => {
+    const behindNose = (snap: ReturnType<typeof at>, yaw: number) => {
+      const view = createScene(figureEight, 16 / 9, tuning.car);
+      settle(view, snap);
+      const p = view.camera.position;
+      // The camera's bearing off straight behind the nose (three.js -z is the sim's +y), in (-π, π].
+      const off = Math.atan2(p.z, -p.x) - yaw;
+      return Math.atan2(Math.sin(off), Math.cos(off));
+    };
+    // A car sliding backwards (nose 150° off its travel) is not filmed from in front.
+    expect(Math.abs(behindNose(sliding(2.6), 2.6))).toBeLessThan(1.1);
+    // Reversing, and creeping sideways, the camera stays behind the nose.
+    const reversing = { ...at(0, 0, 0), speed: 3, velocity: { forward: -3, left: 0 } };
+    expect(Math.abs(behindNose(reversing, 0))).toBeLessThan(0.05);
+    expect(Math.abs(behindNose(sliding(0.6, 1), 0.6))).toBeLessThan(0.05);
+  });
 });
 
 describe("the tyre wall", () => {
