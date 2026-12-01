@@ -4,10 +4,17 @@ import type { Place } from "../src/place";
 import tuning from "../src/tuning.json";
 import { steerAngle, turnWheels } from "../src/sim/car";
 
-/** The tests' own open pad of tarmac, 120 m by 80, grass beyond, so the physics is tested away from any track. */
+/**
+ * The tests' own open pad of tarmac, the old Drift pad's rectangle (|x| ≤ 60, |y| ≤ 40), grass beyond,
+ * so the physics is tested away from any track. Laid as 1 m strips, so its ends are square, as the
+ * old pad's were: a long run at speed leaves it at x = 60 just as it did.
+ */
 const PAD_HALF_WIDTH = 40;
 const pad: Place = {
-  paths: [{ name: "pad", points: [[-60, 0], [60, 0]], closed: false, width: PAD_HALF_WIDTH * 2, curb: 0 }],
+  paths: Array.from({ length: PAD_HALF_WIDTH * 2 }, (_, k) => {
+    const y = -PAD_HALF_WIDTH + 0.5 + k;
+    return { name: `pad strip ${k}`, points: [[-59.5, y], [59.5, y]], closed: false, width: 1, curb: 0 };
+  }),
   grassGrip: 0.55,
   cones: [],
   spawn: { x: 0, y: 0, yaw: 0 },
@@ -819,7 +826,7 @@ describe("the Driver's helps", () => {
 
   /** A run from a car spawned sliding, its nose `slipDeg` left of where it travels (it slides right), with controls a function of time. */
   const slide = (t: typeof tuning, slipDeg: number, at: (t: number) => Partial<Controls>, seconds: number, speed = 15) => {
-    let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: -slipDeg * deg });
+    let sim = createSim(t, pad, { x: 0, y: 0, yaw: 0, speed, travel: -slipDeg * deg });
     const out = [];
     for (let i = 0; i < seconds * 120; i++) {
       sim = stepSim(sim, { ...idle, ...at(i / 120) }, 1 / 120);
@@ -869,7 +876,7 @@ describe("the Driver's helps", () => {
 
   it("in the game, counter-steer from full lock reaches centre and on into the slide at twice the wheels' steering rate", () => {
     // Full left lock, the car sliding right at 40 degrees; then the Player steers right, past centre to 35 degrees of counter-steer.
-    let sim = createSim(withHelps({ selfAlign: 0 }), driftPad, { x: 0, y: 0, yaw: 0, speed: 15, travel: -40 * deg });
+    let sim = createSim(withHelps({ selfAlign: 0 }), pad, { x: 0, y: 0, yaw: 0, speed: 15, travel: -40 * deg });
     sim = { ...sim, body: { ...sim.body, steer: lock }, previous: { ...sim.body, steer: lock }, driven: { ...sim.driven, steer: 1 } };
     let t = 0;
     while (readSim(sim).steerAngle > -35 * deg && t < 1) {
