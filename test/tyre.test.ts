@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import tuning from "../src/tuning.json";
-import { tyreForce } from "../src/sim/tyre";
+import { tyreForce } from "../src/parts/car/sim/tyre";
 
 const tyre = tuning.car.tyre;
 const deg = Math.PI / 180;

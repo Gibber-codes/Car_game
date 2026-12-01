@@ -1,8 +1,8 @@
 import { WebGLRenderer } from "three";
-import { figureEight } from "../place";
+import { figureEight } from "../parts/map/place";
 import tuning from "../tuning.json";
-import { makeCarView } from "./carView";
-import { pathFacts, planOf } from "./plan";
+import { makeCarView } from "../parts/car/carView";
+import { pathFacts, planOf } from "../parts/map/plan";
 
 // The design page: styled live from the hub's design system, which the dev server and the preview serve
 // at /design-system/ from the hub's own folder (designSystem.ts). Not there, the links fail and the page is plain.

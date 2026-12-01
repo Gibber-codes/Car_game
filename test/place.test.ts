@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eightTurns, figureEight, insideWall, onRoad, surfaceAt, type Path } from "../src/place";
+import { eightTurns, figureEight, insideWall, onRoad, surfaceAt, type Path } from "../src/parts/map/place";
 
 /** A point `off` metres to the left of a path `share` of the way along it. */
 const beside = (path: Path, off: number, share = 0.15) => {

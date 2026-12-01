@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createSim, readSim, stepSim, type Controls } from "../src/sim";
-import type { Place } from "../src/place";
+import { createSim, readSim, stepSim, type Controls } from "../src/parts/car/sim";
+import type { Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
-import { steerAngle, turnWheels } from "../src/sim/car";
+import { steerAngle, turnWheels } from "../src/parts/car/sim/car";
 
 /**
  * The tests' own open pad of tarmac, the old Drift pad's rectangle (|x| ≤ 60, |y| ≤ 40), grass beyond,
