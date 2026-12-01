@@ -104,17 +104,19 @@ export const advance = (b: Body, car: Tuning["car"], place: Place, c: Driven, h:
     const wx = b.x + px * cos - py * sin;
     const wy = b.y + px * sin + py * cos;
     const grass = !onTarmac(place, wx, wy);
-    const tyre = tyreForce(car.tyre, load[name], along, across, b.spin[name], r, grass ? place.grassGrip : 1);
+    const surface = grass ? place.grassGrip : 1;
+    const tyre = tyreForce(car.tyre, load[name], along, across, b.spin[name], r, surface);
 
-    // The wheel's spin: drive first, then the tyre pulls it toward rolling speed but never past it.
-    let w = b.spin[name] + ((isFront ? 0 : drive / 2) / car.wheelInertia) * h;
-    const rolling = along / r;
-    let tyreFx = tyre.fx;
-    const after = w - ((tyreFx * r) / car.wheelInertia) * h;
-    if (Math.sign(w - rolling) !== Math.sign(after - rolling)) {
-      tyreFx = ((w - rolling) * car.wheelInertia) / (r * h);
-      w = rolling;
-    } else w = after;
+    // The wheel's spin, solved against how fast the tyre's force grows with it: a wheel this light
+    // would overshoot and chatter if simply stepped. Past the tyre's peak the force no longer grows,
+    // and the wheel is free to spin up or lock.
+    const nudge = (0.01 * Math.max(Math.abs(along), 1)) / r;
+    const nudged = tyreForce(car.tyre, load[name], along, across, b.spin[name] + nudge, r, surface);
+    const stiffness = Math.max(0, (nudged.fx - tyre.fx) / nudge);
+    const torque = (isFront ? 0 : drive / 2) - tyre.fx * r;
+    const change = torque / (car.wheelInertia / h + r * stiffness);
+    let w = b.spin[name] + change;
+    const tyreFx = tyre.fx + stiffness * change;
     // Brakes and rolling resistance slow the wheel and can stop it, never turn it backwards.
     const service = c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;

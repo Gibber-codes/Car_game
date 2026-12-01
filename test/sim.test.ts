@@ -28,6 +28,22 @@ describe("pedals", () => {
   });
 });
 
+describe("wheel spin", () => {
+  it("pulling away at full throttle, the rear wheels speed up smoothly instead of chattering", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
+    let last = 0;
+    let worstJump = 0;
+    for (let i = 0; i < 3 * 60; i++) {
+      sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 60);
+      const spin = readSim(sim).wheels.rearLeft.spin;
+      if (i > 0) worstJump = Math.max(worstJump, Math.abs(spin - last));
+      last = spin;
+    }
+    // A smooth launch adds well under 1 rad/s a frame; chatter jumps several.
+    expect(worstJump).toBeLessThan(1.5);
+  });
+});
+
 describe("weight transfer", () => {
   it("cornering hard to the left loads the right-hand wheels; driving straight loads both sides alike", () => {
     const turning = drive({ steer: 1 }, 0.6, 1 / 60, 12);
