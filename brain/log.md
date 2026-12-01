@@ -42,3 +42,14 @@ finger is down (now it fires on the touch); a thumb rocked from ◀ to ▶ kept 
 Steer buttons now act as one, steering toward whichever side of their gap the finger is on, latest
 finger winning); and letting go of a pedal had no test. Chrome's test touches: a touchEnd lifts
 exactly the fingers it lists, and a finger left out of a touchMove stays down.
+
+DSM-2, test-first: v1's Magic Formula tyre and weight transfer, ported and fixed (brakes that can
+hold a wheel, the right yaw-moment sign, loads that follow the acceleration, wheels named for where
+they are, no NaN at zero load). Grass grips 0.55 of tarmac; at a crawl with no throttle the car
+rests. A stand-in rear-wheel torque until DSM-3's engine. Each wheel's spin is solved at the end of
+the substep (`src/sim/wheel.ts`): a brake strong enough holds it still, otherwise a bisection finds
+the spin where drive, brake and the tyre balance, and the tyre's force is taken at that spin. Two
+simpler tries chattered: stepping the spin (12 rad/s jumps on a launch), then a linearised solve
+with the brake after it (still chattered on every braked stop below about 5 m/s and at full lock
+with throttle, and the car felt forces from a spin the wheel never ended at). The review found the
+second; its tests now fail on both. Each test was checked against the bug it names.

@@ -1,17 +1,12 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
 import { driftPad } from "../src/place";
-import type { Snapshot } from "../src/sim";
+import { createSim, readSim } from "../src/sim";
+import tuning from "../src/tuning.json";
 import { createScene } from "../src/view/scene";
 
-const at = (x: number, y: number, yaw: number): Snapshot => ({
-  position: { x, y },
-  yaw,
-  yawRate: 0,
-  speed: 10,
-  driven: { steer: 0, throttle: 0, brake: 0, handbrake: 0 },
-  drawn: { x, y, yaw },
-});
+/** A real snapshot of a car standing at (x, y) facing yaw. */
+const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, driftPad, { x, y, yaw, speed: 10 }));
 
 /** Where a point lands across the screen: -1 the left edge, +1 the right. It must be in front of the camera and on screen. */
 const screenX = (view: ReturnType<typeof createScene>, p: Vector3) => {

@@ -1,12 +1,35 @@
 {
   "note": "Every number here is a first guess, to be tuned by feel on a phone. Tuned ones say so in brain/log.md.",
   "car": {
+    "mass": 1200,
+    "yawInertia": 2500,
     "wheelbase": 2.5,
+    "frontWeight": 0.52,
+    "trackWidth": 1.5,
+    "cgHeight": 0.5,
+    "wheelRadius": 0.33,
+    "wheelInertia": 1.2,
     "steerLockDeg": 30,
-    "throttleAccel": 6,
-    "brakeDecel": 9,
-    "rollingDrag": 0.3,
-    "airDrag": 0.0016
+    "brakeNm": 2400,
+    "brakeBias": 0.7,
+    "handbrakeNm": 1500,
+    "driveNm": 1800,
+    "drivePowerW": 150000,
+    "airDrag": 0.4,
+    "rollingResistance": 0.015,
+    "crawlSpeed": 0.3,
+    "tyre": {
+      "muLong": 1.1,
+      "muLat": 1.2,
+      "bLong": 10,
+      "bLat": 9,
+      "cLong": 1.65,
+      "cLat": 1.3,
+      "eLong": 0.97,
+      "eLat": 0.97,
+      "refLoad": 4000,
+      "loadSensitivity": 0.1
+    }
   },
   "driver": {
     "steerWindPerSecond": 2.5,
