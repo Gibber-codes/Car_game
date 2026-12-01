@@ -40,7 +40,7 @@
   },
   "driver": {
     "steerWindPerSecond": 5,
-    "steerReturnPerSecond": 4,
+    "steerReturnPerSecond": 10,
     "pedalInPerSecond": 4,
     "pedalOutPerSecond": 8,
     "clutchOffRpm": 1100,
@@ -52,7 +52,13 @@
     "settleSeconds": 0.5,
     "clutchInPerSecond": 6,
     "burnoutRpm": 4000,
-    "blipRpm": 500
+    "blipRpm": 500,
+    "helps": {
+      "selfAlign": 0.6,
+      "spinGuard": 0.3,
+      "spinGuardDeg": 45,
+      "wheelspinLimit": 1
+    }
   },
   "meter": {
     "minSpeed": 3,

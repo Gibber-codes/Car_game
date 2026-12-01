@@ -1,6 +1,6 @@
 import type { Place } from "../place";
 import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
-import { drive, startingGear } from "./driver";
+import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
 import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
 
@@ -76,7 +76,7 @@ export interface Tuning {
   driver: {
     /** How fast a held Steer button winds the wheel, in full locks per second. */
     steerWindPerSecond: number;
-    /** How fast the wheel springs back when let go, in full locks per second. */
+    /** How fast the wheel springs back when let go or turns toward a slide, in full locks per second: at least twice the wind, so the front wheels' own 2x is felt. */
     steerReturnPerSecond: number;
     pedalInPerSecond: number;
     pedalOutPerSecond: number;
@@ -97,6 +97,16 @@ export interface Tuning {
     burnoutRpm: number;
     /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
     blipRpm: number;
+    /** The Driver's helps (decision 0005), each 0 to 1, acting only at the edge. */
+    helps: {
+      /** Self-aligning steer: let go in a slide, the front wheels line up this much with the way they travel. */
+      selfAlign: number;
+      /** The spin guard: past spinGuardDeg of body slip, how much it eases the throttle and steers toward the slide. */
+      spinGuard: number;
+      spinGuardDeg: number;
+      /** The wheelspin limit: the throttle is cut as the rears spin this much faster than the road. 1 is off. */
+      wheelspinLimit: number;
+    };
   };
   meter: {
     /** Below this speed, m/s, there is no Drift angle. */
@@ -213,6 +223,25 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0 };
 };
 
+/** What the Driver sees of the car. */
+const see = (b: Body, car: Tuning["car"]): Seen => {
+  const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
+  const forward = b.vx * c + b.vy * s;
+  const left = -b.vx * s + b.vy * c;
+  const ahead = Math.abs(forward);
+  const roll = ((b.spin.rearLeft + b.spin.rearRight) / 2) * car.wheelRadius;
+  return {
+    forward,
+    speed: Math.hypot(forward, left),
+    engineSpin: b.engineSpin,
+    frontTravel: Math.atan2(left + b.yawRate * car.wheelbase * (1 - car.frontWeight), ahead),
+    rearTravel: Math.atan2(left - b.yawRate * car.wheelbase * car.frontWeight, ahead),
+    bodySlip: Math.atan2(left, forward),
+    // Against at least the tyre's slip floor, so a launch from rest isn't counted as endless wheelspin.
+    rearSpin: (roll - forward) / Math.max(ahead, 3),
+  };
+};
+
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   let { body, previous, driven, meter } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
@@ -221,7 +250,7 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
     previous = body;
     const engine = engineOf(sim.tuning);
     const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
-    driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, { forward, speed: Math.hypot(body.vx, body.vy), engineSpin: body.engineSpin }, SUBSTEP);
+    driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, see(body, sim.tuning.car), SUBSTEP);
     body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP);
     const c = Math.cos(body.yaw), s = Math.sin(body.yaw);
     meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP);

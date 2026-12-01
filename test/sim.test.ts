@@ -721,7 +721,9 @@ describe("the Drift meter", () => {
   });
 
   it("a spin past the limit ends the Drift at once, and its score goes back to 0", () => {
-    const run = script(overdone, 4, 20);
+    // The Driver's helps catch this one, so it spins with them off.
+    const noHelps = { ...tuning, driver: { ...tuning.driver, helps: { ...tuning.driver.helps, selfAlign: 0, spinGuard: 0 } } };
+    const run = script(overdone, 4, 20, noHelps);
     const end = run.findIndex((s, i) => i > 0 && run[i - 1]!.meter.active && !s.meter.active);
     expect(end).toBeGreaterThan(0);
     // On the very substep it first goes past the limit, not after a grace.
@@ -796,5 +798,103 @@ describe("a long frame", () => {
     expect(after.position).toEqual(capped.position);
     expect(after.speed).toBe(capped.speed);
     expect(long.carry).toBeLessThan(1 / 120);
+  });
+});
+
+describe("the Driver's helps", () => {
+  const deg = Math.PI / 180;
+  const lock = tuning.car.steerLockDeg * deg;
+  type Helps = typeof tuning.driver.helps;
+  const withHelps = (helps: Partial<Helps>) => ({ ...tuning, driver: { ...tuning.driver, helps: { ...tuning.driver.helps, ...helps } } });
+  const bodySlip = (s: ReturnType<typeof readSim>) => Math.atan2(s.velocity.left, s.velocity.forward);
+
+  /** A run from a car spawned sliding, its nose `slipDeg` left of where it travels (it slides right), with controls a function of time. */
+  const slide = (t: typeof tuning, slipDeg: number, at: (t: number) => Partial<Controls>, seconds: number, speed = 15) => {
+    let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: -slipDeg * deg });
+    const out = [];
+    for (let i = 0; i < seconds * 120; i++) {
+      sim = stepSim(sim, { ...idle, ...at(i / 120) }, 1 / 120);
+      out.push(readSim(sim));
+    }
+    return out;
+  };
+  const frontSlip = (s: ReturnType<typeof readSim>) => (Math.abs(s.wheels.frontLeft.slipAngle) + Math.abs(s.wheels.frontRight.slipAngle)) / 2;
+  const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+  it("self-aligning steer: let go in a slide, at 1 the front wheels line up with where they travel; at 0 they go to centre", () => {
+    const aligned = slide(withHelps({ selfAlign: 1 }), 30, () => ({}), 0.6).slice(24);
+    const off = slide(withHelps({ selfAlign: 0 }), 30, () => ({}), 0.6).slice(24);
+    expect(mean(aligned.map(frontSlip)) / deg).toBeLessThan(3);
+    expect(mean(off.map(frontSlip)) / deg).toBeGreaterThan(10);
+    // Lined up with a slide to the right is counter-steer: the wheels point right.
+    expect(aligned[0]!.steerAngle).toBeLessThan(-10 * deg);
+  });
+
+  it("the self-align knob is how strongly they line up: at 0.6 they get there too, just later than at 1", () => {
+    const frontAt = (selfAlign: number) => slide(withHelps({ selfAlign }), 30, () => ({}), 0.6).map(frontSlip);
+    const firstNear = (xs: number[]) => xs.findIndex((x) => x < 2 * deg);
+    const full = frontAt(1), part = frontAt(0.6);
+    expect(firstNear(part)).toBeGreaterThan(firstNear(full));
+    expect(firstNear(part) / 120).toBeLessThan(0.15);
+  });
+
+  it("self-aligning steer is what catches the back on a weave at speed and the swing after a Handbrake flick", () => {
+    // The weave and flick in "grip at normal speeds" and "the Drift meter" stay straight with it on; with it off the back steps out.
+    const weave = (selfAlign: number) => script((t) => ({ steer: t < 0.5 ? 1 : t < 1.2 ? -1 : t < 1.6 ? 1 : 0, throttle: 0.3 }), 4, 25, withHelps({ selfAlign }));
+    const flick = (selfAlign: number) => script((t) => (t < 0.4 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.1 ? { steer: -1, throttle: 0.3 } : { throttle: 0.3 }), 4, 20, withHelps({ selfAlign, spinGuard: 0 }));
+    const worst = (run: ReturnType<typeof script>) => Math.max(...run.map((s) => Math.abs(bodySlip(s)))) / deg;
+    expect(worst(weave(0.6))).toBeLessThan(10);
+    expect(worst(weave(0))).toBeGreaterThan(12);
+    expect(Math.abs(bodySlip(flick(0.6).at(-1)!)) / deg).toBeLessThan(1);
+    expect(worst(flick(0))).toBeGreaterThan(90);
+  });
+
+  it("self-aligning steer only acts at the edge: let go out of a corner the rears hold, the wheel springs back the same", () => {
+    const run = (t: typeof tuning) => script((s) => (s < 1 ? { steer: 1, throttle: 0.3 } : { throttle: 0.3 }), 1.5, 15, t);
+    const on = run(withHelps({ selfAlign: 1 })), off = run(withHelps({ selfAlign: 0 }));
+    // The rear axle's line of travel against where the car points stays within the tyres' peak slip.
+    const rearTravel = (s: ReturnType<typeof readSim>) => Math.atan2(s.velocity.left - s.yawRate * tuning.car.wheelbase * tuning.car.frontWeight, s.velocity.forward);
+    expect(Math.max(...off.map((s) => Math.abs(rearTravel(s)))) / deg).toBeLessThan(tuning.car.steerSlipDeg);
+    expect(on.map((s) => s.steerAngle)).toEqual(off.map((s) => s.steerAngle));
+  });
+
+  it("in the game, counter-steer from full lock reaches centre and on into the slide at twice the wheels' steering rate", () => {
+    // Full left lock, the car sliding right at 40 degrees; then the Player steers right, past centre to 35 degrees of counter-steer.
+    let sim = createSim(withHelps({ selfAlign: 0 }), driftPad, { x: 0, y: 0, yaw: 0, speed: 15, travel: -40 * deg });
+    sim = { ...sim, body: { ...sim.body, steer: lock }, previous: { ...sim.body, steer: lock }, driven: { ...sim.driven, steer: 1 } };
+    let t = 0;
+    while (readSim(sim).steerAngle > -35 * deg && t < 1) {
+      sim = stepSim(sim, { ...idle, steer: -1 }, 1 / 120);
+      t += 1 / 120;
+    }
+    const fast = (lock + 35 * deg) / (2 * tuning.car.steerSpeedDeg * deg);
+    expect(t).toBeCloseTo(fast, 1);
+    expect(t).toBeLessThan(fast * 1.2);
+  });
+
+  it("the spin guard does nothing below 45 degrees of body slip", () => {
+    const drift = (spinGuard: number) => slide(withHelps({ spinGuard, selfAlign: 0 }), 25, (s) => ({ steer: s < 0.3 ? -1 : 0, throttle: 0.6 }), 2);
+    const guarded = drift(1), free = drift(0);
+    expect(Math.max(...free.map((s) => Math.abs(bodySlip(s)))) / deg).toBeLessThan(45);
+    expect(guarded.map((s) => [s.position, s.yaw, s.driven])).toEqual(free.map((s) => [s.position, s.yaw, s.driven]));
+  });
+
+  it("past 45 degrees the spin guard eases the throttle and counter-steers, so the car spins less", () => {
+    const overdone = (spinGuard: number) => slide(withHelps({ spinGuard, selfAlign: 0 }), 70, () => ({ steer: 1, throttle: 1 }), 1, 20);
+    const guarded = overdone(1), free = overdone(0);
+    expect(mean(guarded.slice(0, 60).map((s) => s.driven.throttle))).toBeLessThan(mean(free.slice(0, 60).map((s) => s.driven.throttle)));
+    expect(guarded[12]!.driven.steer).toBeLessThan(free[12]!.driven.steer);
+    expect(Math.abs(bodySlip(guarded.at(-1)!))).toBeLessThan(Math.abs(bodySlip(free.at(-1)!)));
+  });
+
+  it("the wheelspin limit cuts the throttle as the rears spin faster than the road; at 1 it is off", () => {
+    // Full throttle in first from 6 m/s spins the rears; with a limit of 0.2 they stay near it, and the car pulls harder.
+    const launch = (wheelspinLimit: number) => script(() => ({ throttle: 1 }), 2, 6, withHelps({ wheelspinLimit })).slice(60);
+    const rearSpin = (s: ReturnType<typeof readSim>) => (s.wheels.rearLeft.slipRatio + s.wheels.rearRight.slipRatio) / 2;
+    const off = launch(1), limited = launch(0.2);
+    expect(Math.max(...off.map(rearSpin))).toBeGreaterThan(0.5);
+    expect(Math.max(...limited.map(rearSpin))).toBeLessThan(0.3);
+    expect(limited.at(-1)!.speed).toBeGreaterThanOrEqual(off.at(-1)!.speed);
+    expect(off).toEqual(script(() => ({ throttle: 1 }), 2, 6, withHelps({ wheelspinLimit: 5 })).slice(60));
   });
 });

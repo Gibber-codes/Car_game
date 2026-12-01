@@ -3,20 +3,68 @@ import type { Controls, Driven, Engine, Tuning } from "./index";
 
 const toward = (from: number, to: number, step: number) => (from < to ? Math.min(to, from + step) : Math.max(to, from - step));
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const DEG = Math.PI / 180;
+// The spin guard comes in over this much body slip past where it starts, radians, so it never jolts.
+const GUARD_RAMP = 10 * DEG;
+// The wheelspin limit has the throttle all gone by this much slip past the limit.
+const WHEELSPIN_BAND = 0.1;
 
-/** What the Driver can see of the car: its speed along where it points (m/s, forward +), its whole speed, and the engine's spin. */
+/**
+ * What the Driver can see of the car: its speed along where it points (m/s, forward +), its whole
+ * speed and the engine's spin; the line each axle travels along against where the car points and
+ * the car's body slip (radians, + travelling left of where it points); and how much faster the rear
+ * wheels turn than the road (0 rolling, 1 twice as fast).
+ */
 export interface Seen {
   forward: number;
   speed: number;
   engineSpin: number;
+  frontTravel: number;
+  rearTravel: number;
+  bodySlip: number;
+  rearSpin: number;
 }
+
+type Helps = Tuning["driver"]["helps"];
+
+/** Which way the back slides, +1 left, -1 right, or 0 while the rear travels within the tyres' peak slip: as the front wheels' turnWheels sees it. */
+const slideOf = (car: Tuning["car"], seen: Seen) => (seen.forward > 0 && Math.abs(seen.rearTravel) > car.steerSlipDeg * DEG ? Math.sign(seen.rearTravel) : 0);
+
+/**
+ * Self-aligning steer: where the wheel goes when the Player lets go (-1..1), and how fast as a share
+ * of the return rate. Like caster, the front wheels line up with the way the front axle travels, so
+ * the fronts stop pushing the nose away from the slide; in a slide that is counter-steer. They line
+ * up all the way: part way would leave them sliding past their peak, pushing the nose further out.
+ * The `selfAlign` knob is how strongly they are pulled there, so how fast; 0 is off (back to centre).
+ * Only at the edge, above steerFullLockSpeed: it comes in over steerSlipDeg to twice it of rear slip, where the front wheels'
+ * turnWheels counts the car as sliding, so in normal driving the wheel springs back to centre as before.
+ * Drift hold (DSM-7) builds on this: the Driver keeping the counter-steer that holds a Drift in line.
+ */
+export const selfAlign = (helps: Helps, car: Tuning["car"], seen: Seen) => {
+  const peak = car.steerSlipDeg * DEG;
+  const edge = seen.forward > 0 && seen.speed > car.steerFullLockSpeed && helps.selfAlign > 0 ? clamp01((Math.abs(seen.rearTravel) - peak) / peak) : 0;
+  const to = Math.max(-1, Math.min(1, (edge * seen.frontTravel) / (car.steerLockDeg * DEG))) + 0;
+  return { to, rate: 1 - edge * (1 - Math.min(1, helps.selfAlign)) };
+};
+
+/** The spin guard: how much of the Player's steer and throttle it takes over, 0..1, only past spinGuardDeg of body slip. */
+const spinGuard = (helps: Helps, car: Tuning["car"], seen: Seen, gear: number) => {
+  if (gear < 1 || seen.speed <= car.steerFullLockSpeed) return 0;
+  return helps.spinGuard * clamp01((Math.abs(seen.bodySlip) - helps.spinGuardDeg * DEG) / GUARD_RAMP);
+};
+
+/** The wheelspin limit: the most throttle the Driver lets through as the rears spin faster than the road; 1 or more is off. */
+const wheelspinCap = (helps: Helps, seen: Seen) =>
+  helps.wheelspinLimit >= 1 ? 1 : clamp01(1 - (seen.rearSpin - helps.wheelspinLimit) / WHEELSPIN_BAND);
 
 /**
  * The Driver between the Player's buttons and the car. It winds the wheel and eases the pedals; works
  * the clutch (it bites with the revs, so a launch slips and the engine never stalls; dips for each
  * shift, blipping the throttle to match the revs, and for the Handbrake; and comes back in over a moment); chooses gears by the road's speed,
  * never by wheelspin, unless the Player has Manual gears; puts it in reverse when Brake is held at a
- * standstill; and does the Line lock for a Burnout.
+ * standstill; and does the Line lock for a Burnout. Its helps (decision 0005) act only at the edge:
+ * self-aligning steer when the Player lets go in a slide, the spin guard past spinGuardDeg of body
+ * slip, and the wheelspin limit.
  */
 export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning["car"], engine: Engine, seen: Seen, h: number): Driven => {
   const rpm = seen.engineSpin * RPM;
@@ -57,11 +105,20 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
 
   // In the Driver's reverse the Brake button drives backwards and Throttle brakes; in Manual, the pedals stay as they are.
   const swapped = gear < 0 && !c.manualGears;
-  const wantThrottle = swapped ? c.brake : c.throttle;
+  // Past the spin guard's angle it eases the throttle and steers toward the slide, on the Player's inputs.
+  const guard = spinGuard(d.helps, car, seen, gear);
+  const wantThrottle = (swapped ? c.brake : c.throttle) * (1 - guard);
+  const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
   const wantBrake = swapped ? c.throttle : c.brake;
 
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);
-  const returning = c.steer === 0 || Math.sign(c.steer) !== Math.sign(was.steer);
+  // Let go, the wheel goes where self-aligning steer puts it. Back toward centre, or toward the side
+  // the back slides to, it turns at the return rate, quick enough that the front wheels' own 2x is felt.
+  const align = selfAlign(d.helps, car, seen);
+  const steerTo = steerIn === 0 ? align.to : steerIn;
+  const slide = slideOf(car, seen);
+  const fast = steerIn === 0 || Math.sign(steerIn) !== Math.sign(was.steer) || (slide !== 0 && Math.sign(steerTo - was.steer) === slide);
+  const steerRate = steerIn === 0 ? d.steerReturnPerSecond * align.rate : fast ? d.steerReturnPerSecond : d.steerWindPerSecond;
   const shifting = shiftLeft > 0;
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully. For a Burnout
@@ -73,10 +130,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const clutch = target < was.clutch ? target : toward(was.clutch, target, d.clutchInPerSecond * h);
 
   return {
-    steer: toward(was.steer, c.steer, (returning ? d.steerReturnPerSecond : d.steerWindPerSecond) * h),
+    steer: toward(was.steer, steerTo, steerRate * h),
     // Mid-shift, the clutch out, it blips the throttle to bring the revs up to the new gear's, so the
     // clutch bites without the engine dragging the rear wheels: a downshift under braking stays straight.
-    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : pedal(was.throttle, wantThrottle),
+    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : Math.min(pedal(was.throttle, wantThrottle), lineLock ? 1 : wheelspinCap(d.helps, seen)),
     brake: pedal(was.brake, lineLock ? 1 : wantBrake),
     handbrake: c.handbrake,
     gear,
