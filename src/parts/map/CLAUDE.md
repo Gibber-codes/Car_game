@@ -7,8 +7,9 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   `eightTurns`, the 8's two turn arcs. Pure data and maths, no three.js.
 - `track.ts`: its look in three.js (rough asphalt and concrete shaders, curbs, paint, the
   instanced tyre wall, grass, sky, sun), drawn from `place.ts`.
-- `plan.ts`: the track from above as SVG for the design page, sizes in metres, from `place.ts`'s
-  own data.
+- `plan.ts`: the track from above as SVG, sizes in metres, from `place.ts`'s own data.
+- `page.ts`: `showMap`, the map's section: the plan with its figures and each path's facts. The Map
+  page (`/map.html`) and the Style guide both use it.
 
 ## Who reads it
 
@@ -18,9 +19,10 @@ The car's sim reads `place.ts` (`surfaceAt`, `wallReach`) for grip and the wall'
 
 ## Imports
 
-Only `three` and this folder. Never the car, the HUD or `src/main.ts`.
+Only `three` and this folder (and `page.ts`, the design pages' `src/design/styles.ts`). Never the car,
+the HUD or `src/main.ts`.
 
 ## Tests
 
 `npm test`: `test/place.test.ts` (shape and surfaces), `test/view.test.ts` (the tyre stacks),
-`test/design.test.ts` (the plan). `npm run e2e` checks the design page draws it.
+`test/design.test.ts` (the plan). `npm run e2e` checks the Map page and the Style guide draw it (`e2e/parts.spec.ts`).

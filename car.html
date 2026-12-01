@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Drift Sim · car</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main class="level">
+      <div class="measure is-wide" data-part="car"></div>
+    </main>
+    <script type="module">
+      import { useDesignSystem } from "/src/design/styles.ts";
+      import { showCar } from "/src/parts/car/page.ts";
+      useDesignSystem();
+      showCar(document.querySelector('[data-part="car"]'));
+    </script>
+  </body>
+</html>
