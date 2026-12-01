@@ -83,6 +83,46 @@ const chatter = (shots: ReturnType<typeof record>, wheel: (typeof WHEELS)[number
   return flips;
 };
 
+describe("Burnouts, reverse and Manual gears", () => {
+  it("holding Brake and Throttle together at a standstill does a Burnout: the rears spin, the car barely moves", () => {
+    const burnout = record({ brake: 1, throttle: 1 }, 2, 0);
+    const launch = record({ throttle: 1 }, 2, 0);
+    const end = burnout.at(-1)!;
+    expect(end.engine.lineLock).toBe(true);
+    expect(end.wheels.rearLeft.spin).toBeGreaterThan(30);
+    expect(Math.hypot(end.position.x, end.position.y)).toBeLessThan(1);
+    expect(launch.at(-1)!.position.x).toBeGreaterThan(3);
+  });
+
+  it("holding Brake alone at a standstill puts it in reverse and backs the car up; Throttle goes forward again", () => {
+    const back = record({ brake: 1 }, 2.5, 0);
+    expect(back.at(-1)!.engine.gear).toBe(-1);
+    expect(back.at(-1)!.velocity.forward).toBeLessThan(-0.5);
+    // A short tap does not.
+    expect(record({ brake: 1 }, 0.3, 0).at(-1)!.engine.gear).toBe(1);
+
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
+    for (let i = 0; i < 1.5 * 120; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 120);
+    for (let i = 0; i < 0.5 * 120; i++) sim = stepSim(sim, idle, 1 / 120);
+    for (let i = 0; i < 2 * 120; i++) sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 120);
+    const forward = readSim(sim);
+    expect(forward.engine.gear).toBeGreaterThanOrEqual(1);
+    expect(forward.velocity.forward).toBeGreaterThan(1);
+  });
+
+  it("with Manual gears the Driver never shifts; the Player's shift buttons do", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
+    const manual = { ...idle, manualGears: true, throttle: 1 };
+    for (let i = 0; i < 6 * 120; i++) sim = stepSim(sim, manual, 1 / 120);
+    expect(readSim(sim).engine.gear).toBe(1);
+    for (let i = 0; i < 30; i++) sim = stepSim(sim, { ...manual, shiftUp: true }, 1 / 120);
+    expect(readSim(sim).engine.gear).toBe(2);
+    sim = stepSim(sim, manual, 1 / 120);
+    sim = stepSim(sim, { ...manual, shiftDown: true }, 1 / 120);
+    expect(readSim(sim).engine.gear).toBe(1);
+  });
+});
+
 describe("wheel spin", () => {
   it("pulling away at full throttle, the rear wheels speed up smoothly instead of chattering", () => {
     const launch = record({ throttle: 1 }, 3, 0);

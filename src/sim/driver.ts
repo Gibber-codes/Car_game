@@ -52,7 +52,8 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully.
   const bite = clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm));
-  const clutch = shifting || c.handbrake > 0.5 || gear === 0 ? 0 : bite;
+  // For a Burnout it lets the clutch all the way out at once: a gentle bite never breaks the rears loose.
+  const clutch = shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? 1 : bite;
 
   return {
     steer: toward(was.steer, c.steer, (returning ? d.steerReturnPerSecond : d.steerWindPerSecond) * h),
