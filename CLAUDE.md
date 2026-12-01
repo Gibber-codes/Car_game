@@ -33,7 +33,7 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 - `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure.
 - `src/tuning.json`: every number (the Tuning), first guesses until tuned.
 - `src/place.ts`: the Drift pad. `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
-- `src/controls.ts`: keys and touch into the Player's controls. `src/main.ts`: wires them up.
+- `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.
 - `test/`: Vitest, through `sim` and `view` only. `e2e/`: Playwright on a phone-sized screen.
 
 ## Rules

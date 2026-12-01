@@ -22,12 +22,27 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const controls = createControls(byTestId("steer"), byTestId("throttle"), byTestId("brake"));
-const speedo = byTestId("speed");
-
-let sim = createSim(tuning as Tuning, driftPad, { x: -40, y: 0, yaw: 0 });
+const spawn = { x: -40, y: 0, yaw: 0 };
+let sim = createSim(tuning as Tuning, driftPad, spawn);
 let last = performance.now();
 let first = true;
+
+const reset = () => {
+  sim = createSim(tuning as Tuning, driftPad, spawn);
+  first = true;
+};
+const controls = createControls(
+  {
+    steerLeft: byTestId("steer-left"),
+    steerRight: byTestId("steer-right"),
+    throttle: byTestId("throttle"),
+    brake: byTestId("brake"),
+    handbrake: byTestId("handbrake"),
+    reset: byTestId("reset"),
+  },
+  reset,
+);
+const speedo = byTestId("speed");
 
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.

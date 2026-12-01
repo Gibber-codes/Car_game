@@ -7,8 +7,13 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**DSM-8 built on branch `DSM-8-buttons`, 2026-11-30:** buttons instead of the drag area. Steer
+buttons ◀ ▶ (the Driver winds the wheel in and springs it back), Throttle, Brake and Handbrake
+(eased in by the Driver), Reset, and a "turn your phone" notice when upright. The Handbrake does
+nothing to the car until DSM-2.
+
 **DSM-1 merged into `main`, 2026-11-30, not pushed:** the TypeScript, three.js and Vite project; a
-box car you drive round the Drift pad from the Chase cam, with keys and basic touch. On a phone the
+box car you drive round the Drift pad from the Chase cam. On a phone the
 first touch goes full screen and locks to landscape; the launcher turns the phone sideways itself
 (GWS-175). The simulation is a simple kinematic car for now (it turns far too sharply at speed);
 DSM-2 brings real tyres. Next: DSM-2 (grip and brakes); DSM-5 (Chase cam views) and DSM-6

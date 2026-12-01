@@ -29,3 +29,11 @@ it, with a phone test that fails on the old code); `drivingPad` renamed `driftPa
 glossary; the view tests now require the point to be in front of the camera and on screen (a
 Chase cam flipped in front of the car fails them). The phone tests build the game and use
 `vite preview` on 5212, since Vite 8 refuses a second dev server for the folder while the hub's runs.
+
+DSM-8, test-first: Gabriel chose buttons over drag steering. The Steer buttons and Pedals send plain
+on and off; the Driver (`src/sim/driver.ts`) winds the wheel toward full lock (2.5 locks a second),
+springs it back (4), and eases Throttle and Brake in (4 a second in, 8 out), all guesses in Tuning,
+so the keys feel the same and Recordings rerun exactly. A button counts every finger on it, so a
+second finger never cancels it. Reset (button or R) puts the car back on its spawn. Upright, a
+notice asks to turn the phone. The Line lock Burnout (Brake + Throttle), Brake-to-reverse and
+Manual gears' settings went to DSM-3.
