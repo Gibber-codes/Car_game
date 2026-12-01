@@ -21,6 +21,47 @@ const holdable = (el: HTMLElement) => {
 };
 
 /**
+ * The Clutch kick button, and the slide from it onto Throttle (decision 0007). A finger down on it is
+ * the kick held (the Driver dips the clutch and holds full throttle); slid down onto Throttle, that
+ * finger lets the kick go and holds Throttle instead, so the Driver snaps the clutch in. Once on
+ * Throttle it stays Throttle until it lifts: sliding back up never kicks again. Lifted without the
+ * slide, the kick just ends, and the Driver lets the clutch back in gently.
+ */
+const kicking = (kick: HTMLElement, throttle: HTMLElement, throttleHeld: () => number) => {
+  // Each finger that started on the button: whether it has slid onto Throttle.
+  const fingers = new Map<number, boolean>();
+  const onThrottle = (x: number, y: number) => {
+    const r = throttle.getBoundingClientRect();
+    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+  };
+  const kicked = () => [...fingers.values()].some((on) => !on);
+  const slid = () => [...fingers.values()].some((on) => on);
+  const show = () => {
+    kick.classList.toggle("down", kicked());
+    throttle.classList.toggle("down", slid() || throttleHeld() === 1);
+  };
+  kick.addEventListener("pointerdown", (e) => {
+    fingers.set(e.pointerId, false);
+    // The slide's moves keep coming here once the finger leaves the button.
+    try {
+      kick.setPointerCapture(e.pointerId);
+    } catch {}
+    show();
+  });
+  kick.addEventListener("pointermove", (e) => {
+    if (fingers.get(e.pointerId) !== false || !onThrottle(e.clientX, e.clientY)) return;
+    fingers.set(e.pointerId, true);
+    show();
+  });
+  for (const end of ["pointerup", "pointercancel"] as const)
+    kick.addEventListener(end, (e) => {
+      fingers.delete(e.pointerId);
+      show();
+    });
+  return { kick: kicked, throttle: () => (slid() ? 1 : 0) };
+};
+
+/**
  * The two Steer buttons as one: a finger steers toward whichever side of the gap between them it
  * is on, so a thumb rocked from ◀ to ▶ without lifting steers right. The latest finger down wins.
  */
@@ -63,6 +104,7 @@ export interface Buttons {
   steerLeft: HTMLElement;
   steerRight: HTMLElement;
   throttle: HTMLElement;
+  clutchKick: HTMLElement;
   brake: HTMLElement;
   handbrake: HTMLElement;
   reset: HTMLElement;
@@ -79,7 +121,8 @@ const MANUAL_KEY = "drift-sim.manualGears";
 /**
  * The Player's controls from the Steer buttons, the Pedals, the shift buttons and the keys, as plain
  * on and off: the Driver, inside the simulation, winds the wheel and eases the pedals. Steering is
- * +1 left. With Manual gears on, ▲ ▼ (or E and Q) shift.
+ * +1 left. With Manual gears on, ▲ ▼ (or E and Q) shift. C is the Clutch kick: held, it kicks; let
+ * go with W held, that is the slide onto Throttle, the snap.
  */
 export const createControls = (b: Buttons, onReset: () => void) => {
   const keys = new Set<string>();
@@ -121,6 +164,7 @@ export const createControls = (b: Buttons, onReset: () => void) => {
 
   const steer = steering(b.steerLeft, b.steerRight);
   const throttle = holdable(b.throttle);
+  const kick = kicking(b.clutchKick, b.throttle, throttle);
   const brake = holdable(b.brake);
   const handbrake = holdable(b.handbrake);
   const up = holdable(b.shiftUp);
@@ -130,10 +174,10 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   return {
     read: (): Controls => ({
       steer: steer() || key("a", "arrowleft") - key("d", "arrowright"),
-      throttle: Math.max(throttle(), key("w", "arrowup")),
+      throttle: Math.max(throttle(), kick.throttle(), key("w", "arrowup")),
       brake: Math.max(brake(), key("s", "arrowdown")),
       handbrake: Math.max(handbrake(), key(" ")),
-      clutchKick: false,
+      clutchKick: kick.kick() || key("c") === 1,
       manualGears: manual,
       shiftUp: manual && (up() === 1 || key("e") === 1),
       shiftDown: manual && (down() === 1 || key("q") === 1),

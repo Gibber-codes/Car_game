@@ -9,6 +9,9 @@
 .steer.left { left: var(--edge); }
 .steer.right { left: calc(var(--edge) + 16.5vw); }
 .throttle { right: var(--edge); bottom: var(--low); width: 15vw; height: 46vh; background: rgba(70, 200, 90, .3); }
+/* Just above Throttle, so the thumb slides straight down from it onto Throttle for the snap. */
+.kick { right: var(--edge); bottom: calc(var(--low) + 46vh + 1.5vh); width: 15vw; height: 14vh; font-size: 13px;
+  background: rgba(150, 110, 240, .32); }
 .brake { right: calc(var(--edge) + 16.5vw); bottom: var(--low); width: 14vw; height: 30vh; background: rgba(230, 70, 60, .3); }
 .handbrake { right: calc(var(--edge) + 16.5vw); bottom: calc(var(--low) + 30vh + 1.5vh); width: 14vw; height: 14vh;
   background: rgba(240, 180, 40, .3); font-size: 13px; }
