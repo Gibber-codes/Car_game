@@ -7,8 +7,8 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-3 built on branch `DSM-3-engine`, 2026-11-30, not merged:** the 2.0 turbo four through a clutch
-and six-speed box to a locked diff (decision 0002, waiting on Gabriel's yes). The Driver's clutch
+**DSM-3 merged into `main`, 2026-11-30, not pushed:** the 2.0 turbo four through a clutch
+and six-speed box to a locked diff (decision 0002). The Driver's clutch
 bites with the revs (a launch slips, the engine never stalls), dips for shifts and the Handbrake and
 comes back in gently; it shifts by the road's speed, never by wheelspin, and holds the gear in a
 Burnout, under the Handbrake and for half a second after a shift. Brake and Throttle at a standstill
