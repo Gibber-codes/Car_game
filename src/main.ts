@@ -1,11 +1,14 @@
 import { WebGLRenderer } from "three";
 import { createControls } from "./controls";
+import { lockLandscapeOnFirstTouch } from "./landscape";
 import { driftPad } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
 import tuning from "./tuning.json";
 import { createScene } from "./view/scene";
 
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+
+lockLandscapeOnFirstTouch();
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

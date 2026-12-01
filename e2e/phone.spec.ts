@@ -21,6 +21,22 @@ test("the game loads on a phone in landscape with its 3D view and controls", asy
   await expect(page.getByTestId("brake")).toBeVisible();
 });
 
+test("the first touch takes the game full screen and locks it to landscape", async ({ page }) => {
+  // Headless Chrome has no screen to turn, so the lock is watched rather than seen.
+  await page.addInitScript(() => {
+    const w = window as unknown as { locks: string[] };
+    w.locks = [];
+    screen.orientation.lock = ((o: string) => (w.locks.push(o), Promise.resolve())) as typeof screen.orientation.lock;
+  });
+  await page.goto("/");
+  const pedal = await centre(page, "brake");
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: pedal.x, y: pedal.y, id: 3 }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => page.evaluate(() => document.fullscreenElement !== null)).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { locks: string[] }).locks)).toEqual(["landscape"]);
+});
+
 test("pushing the steering area left steers left", async ({ page }) => {
   await page.goto("/");
   const pad = await centre(page, "steer");
