@@ -1,10 +1,10 @@
 import { InstancedMesh, Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { figureEight } from "../src/place";
-import { createSim, readSim } from "../src/sim";
+import { figureEight } from "../src/parts/map/place";
+import { createSim, readSim } from "../src/parts/car/sim";
 import tuning from "../src/tuning.json";
 import { createScene, MAX_TURN_PER_FRAME } from "../src/view/scene";
-import { tyreStacks } from "../src/view/track";
+import { tyreStacks } from "../src/parts/map/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
 const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, figureEight, { x, y, yaw, speed: 10 }));

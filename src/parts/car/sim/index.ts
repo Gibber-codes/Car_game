@@ -1,4 +1,4 @@
-import type { Place } from "../place";
+import type { Place } from "../../map/place";
 import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";

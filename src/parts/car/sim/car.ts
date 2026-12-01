@@ -1,4 +1,4 @@
-import { surfaceAt, wallReach, type Place, type Surface } from "../place";
+import { surfaceAt, wallReach, type Place, type Surface } from "../../map/place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";

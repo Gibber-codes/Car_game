@@ -10,10 +10,10 @@ import {
   Scene,
   type Object3D,
 } from "three";
-import type { Place } from "../place";
-import type { Snapshot } from "../sim";
-import { makeCar, WHEEL_NAMES, type CarShape } from "./car";
-import { makeSky, makeTrack, sunFrom } from "./track";
+import type { Place } from "../parts/map/place";
+import type { Snapshot } from "../parts/car/sim";
+import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
+import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
 
 /** The most a wheel is drawn turning in one frame, radians: under a quarter turn, so it never seems to roll backwards. */
 export const MAX_TURN_PER_FRAME = 1.2;

@@ -1,4 +1,4 @@
-import type { Snapshot } from "./sim";
+import type { Snapshot } from "../car/sim";
 
 export interface GaugeParts {
   speed: HTMLElement;

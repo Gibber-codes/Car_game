@@ -1,9 +1,9 @@
 import { WebGLRenderer } from "three";
-import { createControls } from "./controls";
-import { createGauges } from "./gauges";
+import { createControls } from "./parts/hud/controls";
+import { createGauges } from "./parts/hud/gauges";
 import { lockLandscapeOnFirstTouch } from "./landscape";
-import { figureEight } from "./place";
-import { createSim, readSim, stepSim, type Tuning } from "./sim";
+import { figureEight } from "./parts/map/place";
+import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
 import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { designSystemDir } from "../designSystem";
-import { figureEight } from "../src/place";
+import { figureEight } from "../src/parts/map/place";
 
 test("the design page draws every path of the track and the car", async ({ page }) => {
   const errors: string[] = [];

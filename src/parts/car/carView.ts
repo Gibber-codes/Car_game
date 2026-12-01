@@ -1,5 +1,5 @@
 import { AmbientLight, CircleGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
-import { makeCar, WHEEL_NAMES, type CarShape } from "../view/car";
+import { makeCar, WHEEL_NAMES, type CarShape } from "./model";
 
 /**
  * The game's own car on a turntable, to look at: steer its fronts, roll all four, and turn the camera
