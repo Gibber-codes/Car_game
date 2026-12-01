@@ -1,0 +1,31 @@
+# Log
+
+## 2026-11-30
+
+Grilled the remaster of Car_game (the 2D drift sim) into Drift Sim: 3D, TypeScript, three.js and
+Vite, phone first, a sim for drifting. Tagged the 2D game `v1-2d`, renamed the folder
+`Drift_Game` → `drift-sim`, moved the Godot `drift-game` to `C:\Dev\archive\drift-game-godot`.
+Started this brain: [glossary](glossary.md), [decision 0001](decisions/0001-3d-typescript-rebuild.md).
+
+Wrote the first playable's spec (a Driver, Recordings, Tuning in one file; garage left for plan 2)
+after three agents read the old physics and two checked the spec: 3 wrong citations and 15 glossary
+clashes fixed. The board's first key, `DS`, clashed with the Spider Design System's; Gabriel remade
+it as `DSM`, and the spec went on as plan DSM-P1, then was cut into 11 cards (DSM-1 to DSM-11):
+a tracer bullet, the physics (grip, engine, Drift meter, Driver), the camera, phone controls and
+looks beside it, Recordings and the Rerun tool, and Gabriel's playtest last. Found v1's `src/debug/tests.js` is never run; its
+first test fails.
+
+DSM-1, test-first: v1's files went (the tag keeps them); Vite 8, TypeScript 7, three 0.187, Vitest 4,
+Playwright 1.65. The simulation's seam (`createSim`, `stepSim`, `readSim`) with a fixed 1/120 s
+substep that carries leftover frame time, so frames of 1/30, 1/60 and 1/240 s end in exactly the same
+place (the test fails if partial substeps come back). The car is drawn between substeps. The view
+maps the ISO frame as (x, 0, -y); its tests check a Cone on the car's left is drawn on the screen's
+left and the Chase cam turns the short way past ±180°. The phone test (Pixel 7 landscape) checks
+that dragging the steering area left steers left (v1's slider was reversed). Port 5211, on This hub.
+
+A review (three lenses, each finding checked by another agent) confirmed three of six: a second
+finger on the steering area stole the steering and left the thumb dead (now the first thumb keeps
+it, with a phone test that fails on the old code); `drivingPad` renamed `driftPad` for the
+glossary; the view tests now require the point to be in front of the camera and on screen (a
+Chase cam flipped in front of the car fails them). The phone tests build the game and use
+`vite preview` on 5212, since Vite 8 refuses a second dev server for the folder while the hub's runs.
