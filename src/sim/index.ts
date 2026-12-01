@@ -54,17 +54,16 @@ export interface Tuning {
     rollingResistance: number;
     /** Below this speed, with no throttle, the car rests. */
     crawlSpeed: number;
+    /** Drift Lab's tyre (decision 0005). */
     tyre: {
-      muLong: number;
-      muLat: number;
-      bLong: number;
-      bLat: number;
-      cLong: number;
-      cLat: number;
-      eLong: number;
-      eLat: number;
-      refLoad: number;
-      loadSensitivity: number;
+      /** The peak force as a share of the load, front tyres. */
+      grip: number;
+      /** A rear tyre's grip as a share of a front one's. */
+      rearGrip: number;
+      /** The slip, in degrees of slip angle, where the force peaks. */
+      peakSlipDeg: number;
+      /** Past the peak the force eases down to this share of the peak and holds there. */
+      slideGrip: number;
     };
   };
   driver: {
@@ -89,6 +88,8 @@ export interface Tuning {
     clutchInPerSecond: number;
     /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
     burnoutRpm: number;
+    /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
+    blipRpm: number;
   };
   meter: {
     /** Below this speed, m/s, there is no Drift angle. */

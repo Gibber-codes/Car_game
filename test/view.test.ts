@@ -41,3 +41,43 @@ describe("the 3D view", () => {
     expect(view.camera.position.distanceTo(before)).toBeLessThan(0.5);
   });
 });
+
+describe("the car", () => {
+  /** A snapshot with the Player's wheel turned to `steer` (-1..1, +1 left). */
+  const steered = (steer: number) => {
+    const snap = at(0, 0, 0);
+    return { ...snap, driven: { ...snap.driven, steer } };
+  };
+
+  it("has four wheels, the fronts ahead of the rears and the lefts on its left", () => {
+    const view = createScene(driftPad, 16 / 9);
+    view.update(at(0, 0, 0), 0);
+    const where = (name: keyof typeof view.wheels) => view.car.worldToLocal(view.wheels[name].pivot.getWorldPosition(new Vector3()));
+    expect(Object.keys(view.wheels)).toHaveLength(4);
+    expect(where("frontLeft").x).toBeGreaterThan(where("rearLeft").x);
+    // three.js's -z is the simulation's +y, the car's left.
+    expect(where("frontLeft").z).toBeLessThan(where("frontRight").z);
+    expect(where("rearLeft").z).toBeLessThan(where("rearRight").z);
+  });
+
+  it("turns its front wheels with the steer, left for left, and never the rears", () => {
+    const view = createScene(driftPad, 16 / 9);
+    view.update(steered(1), 1 / 60);
+    expect(view.wheels.frontLeft.pivot.rotation.y).toBeGreaterThan(0.2);
+    expect(view.wheels.frontRight.pivot.rotation.y).toBeGreaterThan(0.2);
+    expect(view.wheels.rearLeft.pivot.rotation.y).toBe(0);
+    view.update(steered(-1), 1 / 60);
+    expect(view.wheels.frontLeft.pivot.rotation.y).toBeLessThan(-0.2);
+  });
+
+  it("spins each wheel by its own spin from the simulation, rolling forward", () => {
+    const view = createScene(driftPad, 16 / 9);
+    const snap = at(0, 0, 0);
+    const before = view.wheels.rearLeft.spinner.rotation.z;
+    view.update(snap, 0.01);
+    const turned = view.wheels.rearLeft.spinner.rotation.z - before;
+    // Forward spin rolls the wheel's top towards the nose (+x), a turn of -z about the axle.
+    expect(turned).toBeCloseTo(-snap.wheels.rearLeft.spin * 0.01, 6);
+    expect(turned).toBeLessThan(0);
+  });
+});

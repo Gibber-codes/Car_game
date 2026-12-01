@@ -1,6 +1,5 @@
 import {
   AmbientLight,
-  BoxGeometry,
   Color,
   ConeGeometry,
   DirectionalLight,
@@ -15,6 +14,8 @@ import {
 } from "three";
 import type { Place } from "../place";
 import type { Snapshot } from "../sim";
+import tuning from "../tuning.json";
+import { makeCar, WHEEL_NAMES, type CarShape } from "./car";
 
 // The Chase cam's first numbers, guesses to tune by feel.
 const CHASE = { distance: 6.5, height: 2.6, lookHeight: 1, follow: 4 };
@@ -31,16 +32,6 @@ const turn = (a: number, b: number) => {
   return d > Math.PI ? d - 2 * Math.PI : d <= -Math.PI ? d + 2 * Math.PI : d;
 };
 
-const makeCar = () => {
-  const car = new Group();
-  const body = new Mesh(new BoxGeometry(4.2, 1.1, 1.8), new MeshStandardMaterial({ color: "#d9452b", roughness: 0.6 }));
-  body.position.y = 0.75;
-  const cabin = new Mesh(new BoxGeometry(2, 0.7, 1.6), new MeshStandardMaterial({ color: "#2a2f3a", roughness: 0.3 }));
-  cabin.position.set(-0.3, 1.6, 0);
-  car.add(body, cabin);
-  return car;
-};
-
 const makeCone = () => {
   const cone = new Mesh(new ConeGeometry(0.25, 0.7, 12), new MeshStandardMaterial({ color: "#ff7a1a" }));
   cone.position.y = 0.35;
@@ -50,7 +41,7 @@ const makeCone = () => {
 };
 
 /** The scene the game draws: the Drift pad, its Cones, the car and the Chase cam. No renderer, so tests can use it. */
-export const createScene = (place: Place, aspect: number) => {
+export const createScene = (place: Place, aspect: number, shape: CarShape & { steerLockDeg: number } = tuning.car) => {
   const scene = new Scene();
   scene.background = new Color("#9fc7e8");
 
@@ -71,8 +62,9 @@ export const createScene = (place: Place, aspect: number) => {
     return cone;
   });
 
-  const car = makeCar();
+  const { car, wheels } = makeCar(shape);
   scene.add(car);
+  const lock = (shape.steerLockDeg * Math.PI) / 180;
 
   const sun = new DirectionalLight("#ffffff", 2.2);
   sun.position.set(30, 60, 20);
@@ -85,6 +77,12 @@ export const createScene = (place: Place, aspect: number) => {
   const update = (snap: Snapshot, dt: number) => {
     const { x, y, yaw } = snap.drawn;
     toThree(car, x, y, yaw);
+    // The fronts show the Player's wheel times full lock (the snapshot has no front wheel angle yet).
+    wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = snap.driven.steer * lock;
+    for (const name of WHEEL_NAMES) {
+      const spinner = wheels[name].spinner;
+      spinner.rotation.z = (spinner.rotation.z - snap.wheels[name].spin * dt) % (2 * Math.PI);
+    }
     camYaw = camYaw === null || dt === 0 ? yaw : camYaw + turn(camYaw, yaw) * (1 - Math.exp(-CHASE.follow * dt));
     camera.position.set(x - Math.cos(camYaw) * CHASE.distance, CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
     camera.lookAt(x, CHASE.lookHeight, -y);
@@ -97,5 +95,5 @@ export const createScene = (place: Place, aspect: number) => {
     camera.updateProjectionMatrix();
   };
 
-  return { scene, camera, car, cones, update, resize };
+  return { scene, camera, car, wheels, cones, update, resize };
 };

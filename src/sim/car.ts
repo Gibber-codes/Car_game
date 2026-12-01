@@ -158,7 +158,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
       : (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;
     const hold = service + hand + car.rollingResistance * load[name] * r;
-    tyres[name] = { along, across, dc, ds, grass, hold, fx: (s) => tyreForce(car.tyre, load[name], along, across, s, r, surface).fx };
+    tyres[name] = { along, across, dc, ds, grass, hold, fx: (s) => tyreForce(car.tyre, load[name], along, across, s, r, surface, !isFront).fx };
   }
 
   // The engine, through the clutch and gearbox, to the rear wheels.
@@ -235,7 +235,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const [px, py] = at[name];
     const t = tyres[name];
     // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
-    const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grass ? place.grassGrip : 1);
+    const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grass ? place.grassGrip : 1, name.startsWith("rear"));
     const cx = tyre.fx * t.dc - tyre.fy * t.ds;
     const cy = tyre.fx * t.ds + tyre.fy * t.dc;
     fx += cx;
