@@ -1,4 +1,4 @@
-import { onRoad, type Place } from "../place";
+import type { Place } from "../place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -115,6 +115,7 @@ export const turnWheels = (car: Tuning["car"], was: number, want: number, forwar
   return Math.abs(gap) <= step ? want : was + way * step;
 };
 
+const onTarmac = (place: Place, x: number, y: number) => Math.abs(x) <= place.tarmac.halfLength && Math.abs(y) <= place.tarmac.halfWidth;
 
 /** One substep of the car: loads, the engine and clutch, tyres and wheel spin, and the body, in that order. */
 export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Place, c: Driven, h: number): Body => {
@@ -159,7 +160,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const dc = Math.cos(delta), ds = Math.sin(delta);
     const along = vx * dc + vy * ds;
     const across = -vx * ds + vy * dc;
-    const grass = !onRoad(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
+    const grass = !onTarmac(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
     const surface = grass ? place.grassGrip : 1;
     // With the Line lock all the braking is on the fronts, so the rears are free to spin.
     const service = c.lineLock

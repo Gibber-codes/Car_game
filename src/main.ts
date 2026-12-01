@@ -2,7 +2,7 @@ import { WebGLRenderer } from "three";
 import { createControls } from "./controls";
 import { createGauges } from "./gauges";
 import { lockLandscapeOnFirstTouch } from "./landscape";
-import { figureEight } from "./place";
+import { driftPad } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
 import tuning from "./tuning.json";
 import { createScene } from "./view/scene";
@@ -15,7 +15,7 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(figureEight, innerWidth / innerHeight);
+const view = createScene(driftPad, innerWidth / innerHeight);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -23,13 +23,13 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const spawn = figureEight.spawn;
-let sim = createSim(tuning as Tuning, figureEight, spawn);
+const spawn = { x: -40, y: 0, yaw: 0 };
+let sim = createSim(tuning as Tuning, driftPad, spawn);
 let last = performance.now();
 let first = true;
 
 const reset = () => {
-  sim = createSim(tuning as Tuning, figureEight, spawn);
+  sim = createSim(tuning as Tuning, driftPad, spawn);
   first = true;
 };
 const controls = createControls(

@@ -1,23 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls } from "../src/sim";
-import type { Place } from "../src/place";
+import { driftPad } from "../src/place";
 import tuning from "../src/tuning.json";
 import { steerAngle, turnWheels } from "../src/sim/car";
-
-/** The tests' own open pad of tarmac, 120 m by 80, grass beyond, so the physics is tested away from any track. */
-const PAD_HALF_WIDTH = 40;
-const pad: Place = {
-  paths: [{ name: "pad", points: [[-60, 0], [60, 0]], closed: false, width: PAD_HALF_WIDTH * 2, curb: 0 }],
-  grassGrip: 0.55,
-  cones: [],
-  spawn: { x: 0, y: 0, yaw: 0 },
-};
 
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
 
 /** Runs the simulation for `seconds` of frames of length `dt`, with the same controls throughout. */
 const drive = (controls: Partial<Controls>, seconds: number, dt = 1 / 60, speed = 15) => {
-  let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed });
+  let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed });
   for (let t = 0; t < seconds - 1e-9; t += dt) sim = stepSim(sim, { ...idle, ...controls }, dt);
   return readSim(sim);
 };
@@ -40,7 +31,7 @@ describe("pedals", () => {
 
 describe("the engine and gears", () => {
   it("as the car speeds up the Driver shifts up through the gears, the revs never past redline or below idle", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
     const engine = tuning.engines[tuning.car.engine as keyof typeof tuning.engines];
     const gears = new Set<number>();
     let lowest = Infinity, highest = 0;
@@ -58,7 +49,7 @@ describe("the engine and gears", () => {
   });
 
   it("standing still the engine idles in first, and it never stalls when the car is braked to a stop", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 20 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 20 });
     for (let i = 0; i < 6 * 60 && readSim(sim).speed > 0; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 60);
     for (let i = 0; i < 60; i++) sim = stepSim(sim, idle, 1 / 60);
     const stopped = readSim(sim);
@@ -73,7 +64,7 @@ const WHEELS = ["frontLeft", "frontRight", "rearLeft", "rearRight"] as const;
 
 /** Every substep's snapshot of a drive, frames of exactly one substep so nothing is skipped. */
 const record = (controls: Partial<Controls>, seconds: number, speed: number, yaw = 0) => {
-  let sim = createSim(tuning, pad, { x: 0, y: 0, yaw, speed });
+  let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw, speed });
   const out = [];
   for (let i = 0; i < seconds * 120; i++) {
     sim = stepSim(sim, { ...idle, ...controls }, 1 / 120);
@@ -101,7 +92,7 @@ const roadRpm = (forward: number, gear: number) =>
 
 /** Runs a script of controls, a function of time, recording every substep. */
 const script = (at: (t: number) => Partial<Controls>, seconds: number, speed: number, t: typeof tuning = tuning) => {
-  let sim = createSim(t, pad, { x: 0, y: 0, yaw: 0, speed });
+  let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed });
   const out = [];
   for (let i = 0; i < seconds * 120; i++) {
     sim = stepSim(sim, { ...idle, ...at(i / 120) }, 1 / 120);
@@ -185,7 +176,7 @@ describe("reverse", () => {
   });
 
   it("sliding sideways is not standing still: Brake held while sliding never puts it in reverse", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: Math.PI / 2, speed: 0 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: Math.PI / 2, speed: 0 });
     sim = { ...sim, body: { ...sim.body, vx: 10, vy: 0 } };
     for (let i = 0; i < 0.7 * 120; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 120);
     expect(readSim(sim).speed).toBeGreaterThan(tuning.car.crawlSpeed);
@@ -195,20 +186,20 @@ describe("reverse", () => {
 
 describe("the Tuning", () => {
   it("a spawn that isn't a number is refused at once, never left to hang the game", () => {
-    expect(() => createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: Number.NaN })).toThrow(/spawn/);
-    expect(() => createSim(tuning, pad, { x: 0, y: Number.POSITIVE_INFINITY, yaw: 0 })).toThrow(/spawn/);
+    expect(() => createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: Number.NaN })).toThrow(/spawn/);
+    expect(() => createSim(tuning, driftPad, { x: 0, y: Number.POSITIVE_INFINITY, yaw: 0 })).toThrow(/spawn/);
   });
 
   it("a diff the simulation doesn't know is refused, not quietly made open", () => {
     const bad = { ...tuning, car: { ...tuning.car, diff: "limited" } };
-    expect(() => createSim(bad, pad, { x: 0, y: 0, yaw: 0 })).toThrow(/diff/);
+    expect(() => createSim(bad, driftPad, { x: 0, y: 0, yaw: 0 })).toThrow(/diff/);
   });
 });
 
 describe("Manual gears", () => {
   const manual = { manualGears: true };
   it("the Driver never shifts; the Player's shift buttons do", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
     const flat = { ...idle, ...manual, throttle: 1 };
     for (let i = 0; i < 6 * 120; i++) sim = stepSim(sim, flat, 1 / 120);
     expect(readSim(sim).engine.gear).toBe(1);
@@ -311,7 +302,7 @@ describe("the low-speed clamp", () => {
   const tuned = (tyre: Tyre) => ({ ...tuning, car: { ...tuning.car, tyre: { ...tuning.car.tyre, ...tyre } } });
   /** Every substep for `seconds`, the car spawned at `speed` travelling `travelDeg` off where it points. */
   const run = (tyre: Tyre, controls: Partial<Controls>, seconds: number, speed: number, travelDeg: number) => {
-    let sim = createSim(tuned(tyre), pad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg });
+    let sim = createSim(tuned(tyre), driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg });
     const out = [];
     for (let i = 0; i < seconds * 120; i++) {
       sim = stepSim(sim, { ...idle, ...controls }, 1 / 120);
@@ -448,12 +439,12 @@ describe("weight transfer", () => {
 describe("grass", () => {
   it("past the tarmac the wheels are on grass, and the same drive ends differently there", () => {
     const run = (y: number) => {
-      let sim = createSim(tuning, pad, { x: 0, y, yaw: 0, speed: 15 });
+      let sim = createSim(tuning, driftPad, { x: 0, y, yaw: 0, speed: 15 });
       for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
       return readSim(sim);
     };
     const onTarmac = run(0);
-    const onGrass = run(PAD_HALF_WIDTH + 20);
+    const onGrass = run(driftPad.tarmac.halfWidth + 20);
     expect(onTarmac.wheels.frontLeft.surface).toBe("tarmac");
     expect(onGrass.wheels.frontLeft.surface).toBe("grass");
     // Less grip on grass: the same full lock turns the car less sharply.
@@ -461,7 +452,7 @@ describe("grass", () => {
   });
 
   it("each wheel finds its own surface: a car on the edge has its left wheels on grass, its right on tarmac", () => {
-    const sim = stepSim(createSim(tuning, pad, { x: 0, y: PAD_HALF_WIDTH, yaw: 0, speed: 10 }), idle, 1 / 60);
+    const sim = stepSim(createSim(tuning, driftPad, { x: 0, y: driftPad.tarmac.halfWidth, yaw: 0, speed: 10 }), idle, 1 / 60);
     const w = readSim(sim).wheels;
     expect([w.frontLeft.surface, w.rearLeft.surface]).toEqual(["grass", "grass"]);
     expect([w.frontRight.surface, w.rearRight.surface]).toEqual(["tarmac", "tarmac"]);
@@ -476,7 +467,7 @@ describe("at rest", () => {
   });
 
   it("once a braked, turning car has stopped, it stays exactly where it stopped", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
     const held = { ...idle, brake: 1, steer: 1 };
     for (let i = 0; i < 6 * 60 && readSim(sim).speed > 0; i++) sim = stepSim(sim, held, 1 / 60);
     const stopped = readSim(sim);
@@ -519,7 +510,7 @@ describe("the handbrake", () => {
 
 describe("frame rate", () => {
   it("between substeps the car is drawn part way along, so a fast screen moves smoothly", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
     for (let i = 0; i < 3; i++) sim = stepSim(sim, idle, 1 / 240);
     const snap = readSim(sim);
     expect(snap.position.x).toBeGreaterThan(0);
@@ -530,7 +521,7 @@ describe("frame rate", () => {
   it("a slow phone and a fast one drive the same: frames of 1/30, 1/60 and 1/240 s end in the same place", () => {
     // The steering changes at 1.5 s, which every one of these frame lengths lands on exactly.
     const run = (dt: number) => {
-      let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0 });
+      let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
       const frames = Math.round(3 / dt);
       for (let i = 0; i < frames; i++) sim = stepSim(sim, { ...idle, throttle: 1, steer: i < frames / 2 ? 0.4 : -0.6 }, dt);
       return readSim(sim);
@@ -563,7 +554,7 @@ describe("steering", () => {
   });
 
   it("letting go of a Steer button springs the wheel back to centre", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
     for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
     const held = readSim(sim).driven.steer;
     sim = stepSim(sim, idle, 1 / 60);
@@ -620,7 +611,7 @@ describe("steering", () => {
   });
 
   it("in the game the front wheels follow the wheel at a rate, never jumping to it", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 2 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 2 });
     sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
     const s = readSim(sim);
     expect(s.steerAngle).toBeGreaterThan(0);
@@ -644,7 +635,7 @@ describe("pedals ease in", () => {
   });
 
   it("letting go of a pedal eases it off quickly, and then the car stops pulling", () => {
-    let sim = createSim(tuning, pad, { x: 0, y: 0, yaw: 0 });
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
     for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 60);
     sim = stepSim(sim, idle, 1 / 60);
     const justLetGo = readSim(sim);
@@ -661,7 +652,7 @@ describe("pedals ease in", () => {
 describe("the Drift meter", () => {
   const deg = Math.PI / 180;
   /** A car at rest-free speed, pointing along x but travelling at an angle to it (+ is to its left). */
-  const sliding = (speed: number, travelDeg: number) => readSim(createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }));
+  const sliding = (speed: number, travelDeg: number) => readSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }));
 
   it("reads the Drift angle: a car travelling 30 degrees to the left of where it points reads +30, to the right -30", () => {
     expect(sliding(15, 30).meter.angle / deg).toBeCloseTo(30, 5);
@@ -675,7 +666,7 @@ describe("the Drift meter", () => {
 
   const m = tuning.meter;
   /** A car spawned sliding, after one substep. */
-  const slid = (speed: number, travelDeg: number) => readSim(stepSim(createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }), idle, 1 / 120));
+  const slid = (speed: number, travelDeg: number) => readSim(stepSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }), idle, 1 / 120));
   /** A handbrake flick into a left turn at 20 m/s, a moment's counter-steer and a little power, then straightening out. */
   const flick = (t: number): Partial<Controls> =>
     t < 0.4 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.1 ? { steer: -1, throttle: 0.3 } : { throttle: 0.3 };
@@ -752,7 +743,7 @@ describe("the Drift meter", () => {
   /** A car spawned sliding at 30 degrees and 8 m/s with some of the meter's numbers changed, every substep. */
   const slowing = (meter: Partial<typeof tuning.meter>, brake = 0) => {
     const t = { ...tuning, meter: { ...tuning.meter, ...meter } };
-    let sim = createSim(t, pad, { x: 0, y: 0, yaw: 0, speed: 8, travel: 30 * deg });
+    let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed: 8, travel: 30 * deg });
     const out = [];
     for (let i = 0; i < 3 * 120; i++) {
       sim = stepSim(sim, { ...idle, brake }, 1 / 120);
@@ -786,7 +777,7 @@ describe("the Drift meter", () => {
   it("a bigger, faster Drift scores faster", () => {
     /** The points a Drift scores over its next tenth of a second, once it has started. */
     const after = (speed: number, angle: number) => {
-      let sim = stepSim(createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed, travel: angle * deg }), idle, 1 / 120);
+      let sim = stepSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: angle * deg }), idle, 1 / 120);
       const started = readSim(sim).meter.score;
       for (let i = 0; i < 12; i++) sim = stepSim(sim, idle, 1 / 120);
       return readSim(sim).meter.score - started;
@@ -799,7 +790,7 @@ describe("the Drift meter", () => {
 
 describe("a long frame", () => {
   it("a 5 s frame, as after a tab back, runs no more than a 0.1 s one: the game slows instead", () => {
-    const start = createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    const start = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
     const held = { ...idle, throttle: 1 };
     const long = stepSim(start, held, 5);
     const capped = readSim(stepSim(start, held, 0.1));

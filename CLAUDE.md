@@ -32,7 +32,7 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 
 - `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure. Inside: `car.ts` (loads, tyres and the body each substep), `tyre.ts` (Drift Lab's tyre: one curve on the combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts` (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver: steering, pedals, clutch, gears, reverse, Line lock, and its helps: self-aligning steer, the spin guard, the wheelspin limit).
 - `src/tuning.json`: every number (the Tuning), first guesses until tuned.
-- `src/place.ts`: the figure-8 track as centreline paths with widths and curbs, and `onRoad` (grass beyond). `src/view/track.ts`: its look (road, curbs, paint, grass, sky, sun). `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
+- `src/place.ts`: the Drift pad. `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
 - `src/view/car.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no outside asset or licence; Kenney's CC0 Car Kit was the other choice). Its fronts show the Player's wheel times full lock, all four spin with the simulation's wheel spin.
 - `src/gauges.ts`: the Gauges and the Drift meter on screen.
 - `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.

@@ -1,12 +1,12 @@
 import { Vector3 } from "three";
 import { describe, expect, it } from "vitest";
-import { figureEight } from "../src/place";
+import { driftPad } from "../src/place";
 import { createSim, readSim } from "../src/sim";
 import tuning from "../src/tuning.json";
 import { createScene } from "../src/view/scene";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
-const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, figureEight, { x, y, yaw, speed: 10 }));
+const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, driftPad, { x, y, yaw, speed: 10 }));
 
 /** Where a point lands across the screen: -1 the left edge, +1 the right. It must be in front of the camera and on screen. */
 const screenX = (view: ReturnType<typeof createScene>, p: Vector3) => {
@@ -19,14 +19,14 @@ const screenX = (view: ReturnType<typeof createScene>, p: Vector3) => {
 
 describe("the 3D view", () => {
   it("a Cone ahead and to the car's left is drawn on the left of the screen", () => {
-    const view = createScene({ ...figureEight, cones: [{ x: 15, y: 3 }] }, 16 / 9);
+    const view = createScene({ ...driftPad, cones: [{ x: 15, y: 3 }] }, 16 / 9);
     view.update(at(0, 0, 0), 0);
     const cone = view.cones[0]!.getWorldPosition(new Vector3());
     expect(screenX(view, cone)).toBeLessThan(-0.05);
   });
 
   it("a car turning left is drawn with its nose swinging to the left", () => {
-    const view = createScene(figureEight, 16 / 9);
+    const view = createScene(driftPad, 16 / 9);
     view.update(at(0, 0, 0), 0);
     view.update(at(0, 0, 0.4), 1 / 60);
     const nose = view.car.localToWorld(new Vector3(2, 0, 0));
@@ -34,7 +34,7 @@ describe("the 3D view", () => {
   });
 
   it("the Chase cam turns the short way when the car's heading wraps past half a turn", () => {
-    const view = createScene(figureEight, 16 / 9);
+    const view = createScene(driftPad, 16 / 9);
     view.update(at(0, 0, 3.1), 0);
     const before = view.camera.position.clone();
     view.update(at(0, 0, -3.1), 1 / 60);
@@ -50,7 +50,7 @@ describe("the car", () => {
   };
 
   it("has four wheels, the fronts ahead of the rears and the lefts on its left", () => {
-    const view = createScene(figureEight, 16 / 9);
+    const view = createScene(driftPad, 16 / 9);
     view.update(at(0, 0, 0), 0);
     const where = (name: keyof typeof view.wheels) => view.car.worldToLocal(view.wheels[name].pivot.getWorldPosition(new Vector3()));
     expect(Object.keys(view.wheels)).toHaveLength(4);
@@ -61,7 +61,7 @@ describe("the car", () => {
   });
 
   it("turns its front wheels with the steer, left for left, and never the rears", () => {
-    const view = createScene(figureEight, 16 / 9);
+    const view = createScene(driftPad, 16 / 9);
     view.update(steered(1), 1 / 60);
     expect(view.wheels.frontLeft.pivot.rotation.y).toBeGreaterThan(0.2);
     expect(view.wheels.frontRight.pivot.rotation.y).toBeGreaterThan(0.2);
@@ -71,7 +71,7 @@ describe("the car", () => {
   });
 
   it("spins each wheel by its own spin from the simulation, rolling forward", () => {
-    const view = createScene(figureEight, 16 / 9);
+    const view = createScene(driftPad, 16 / 9);
     const snap = at(0, 0, 0);
     const before = view.wheels.rearLeft.spinner.rotation.z;
     view.update(snap, 0.01);
