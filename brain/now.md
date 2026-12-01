@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-8 built on branch `DSM-8-buttons`, 2026-11-30:** buttons instead of the drag area. Steer
+**DSM-8 merged into `main`, 2026-11-30, not pushed:** buttons instead of the drag area. Steer
 buttons ◀ ▶ (the Driver winds the wheel in and springs it back), Throttle, Brake and Handbrake
 (eased in by the Driver), Reset, and a "turn your phone" notice when upright. The Handbrake does
 nothing to the car until DSM-2.
