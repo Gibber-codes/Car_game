@@ -5,7 +5,6 @@ import {
   Float32BufferAttribute,
   Fog,
   CircleGeometry,
-  DoubleSide,
   Group,
   InstancedMesh,
   Matrix4,
@@ -18,10 +17,10 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
+import { distanceTo, stretches, type Path, type Place, type Point, type Wall } from "./place";
 
-// The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
-// tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
+// The look of the place: the road, its curbs and paint, the concrete and grass, the tyre wall, the sky
+// and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
 
 const HORIZON = "#d9e9f5";
 const ZENITH = "#2f6fc4";
@@ -30,7 +29,6 @@ const GRASS_FAR = new Color("#284f1d");
 const RED = new Color("#d6262b");
 const WHITE = new Color("#f2f2f2");
 const RUBBER = new Color("#1c1c1e");
-const YELLOW = new Color("#f2c230");
 
 /** Which way the sun is in three.js's frame (y up): low ahead and left of the car at its spawn, so the road shines. */
 export const sunFrom = (place: Place) => {
@@ -181,14 +179,12 @@ const roughen = <M extends MeshPhongMaterial | MeshLambertMaterial>(material: M,
   return material;
 };
 
-/** Concrete: a lighter grey, laid in slabs. */
-const concrete = () => layer(roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 }), 1);
-
-/** Concrete over the whole inside of the wall, a little past its face so it runs under the tyres. */
+/** The concrete inside the wall: a lighter grey, laid in slabs, a little past the wall's face so it runs under the tyres. */
 const makeConcrete = (wall: Wall) => {
   const geometry = new CircleGeometry(1, 128);
   geometry.rotateX(-Math.PI / 2);
-  const mesh = new Mesh(geometry, concrete());
+  const material = roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 });
+  const mesh = new Mesh(geometry, layer(material, 1));
   mesh.scale.set(wall.rx + 1, 1, wall.ry + 1);
   mesh.position.set(wall.x, 0.01, -wall.y);
   return mesh;
@@ -303,7 +299,7 @@ const makeGrass = (place: Place) => {
     colours.push(c.r, c.g, c.b);
   }
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
-  if (wall && (place.ground ?? "concrete") === "concrete") {
+  if (wall) {
     // No grass drawn under the concrete: the faces wholly inside it go, so the screen is filled once.
     const index = geometry.getIndex()!;
     const inside = (v: number) => Math.hypot((position.getX(v) - wall.x) / (wall.rx + 1), (-position.getZ(v) - wall.y) / (wall.ry + 1)) < 0.98;
@@ -315,37 +311,6 @@ const makeGrass = (place: Place) => {
     geometry.setIndex(kept);
   }
   return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
-};
-
-/** How tall and wide a bumper's kerb is, metres. */
-const BUMPER_HEIGHT = 0.16;
-const BUMPER_WIDTH = 0.5;
-
-/** The bumpers: low kerbs along the aprons' outer edges, in black and white blocks a metre or so long. */
-const makeBumpers = (place: Place) => {
-  const pos: number[] = [];
-  const col: number[] = [];
-  let block = 0;
-  for (const line of bumpers(place))
-    for (let i = 0; i + 1 < line.length; i++) {
-      const [ax, ay] = line[i]!, [bx, by] = line[i + 1]!;
-      const len = Math.hypot(bx - ax, by - ay) || 1;
-      const [lx, ly] = [(-(by - ay) / len) * (BUMPER_WIDTH / 2), ((bx - ax) / len) * (BUMPER_WIDTH / 2)];
-      const at = (x: number, y: number, side: number, h: number) => [x + lx * side, h, -(y + ly * side)];
-      const [a0, a1, b0, b1] = [at(ax, ay, 1, 0), at(ax, ay, -1, 0), at(bx, by, 1, 0), at(bx, by, -1, 0)];
-      const [a2, a3, b2, b3] = [at(ax, ay, 1, BUMPER_HEIGHT), at(ax, ay, -1, BUMPER_HEIGHT), at(bx, by, 1, BUMPER_HEIGHT), at(bx, by, -1, BUMPER_HEIGHT)];
-      // The top and both sides, each two triangles.
-      pos.push(...a2, ...a3, ...b3, ...a2, ...b3, ...b2);
-      pos.push(...a0, ...a2, ...b2, ...a0, ...b2, ...b0);
-      pos.push(...a1, ...b1, ...b3, ...a1, ...b3, ...a3);
-      const { r, g, b } = block++ % 2 ? WHITE : RUBBER;
-      for (let k = 0; k < 18; k++) col.push(r, g, b);
-    }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
-  geometry.computeVertexNormals();
-  return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
 };
 
 /** The start line: a chequered strip across the spawn's straight, just short of the crossing. */
@@ -414,21 +379,11 @@ export const makeSky = (sun: Vector3) => {
   return sky;
 };
 
-/** The whole place: grass, concrete, the tyre wall, aprons and bumpers, roads, grass edges, curbs, painted lines and the start line, plus the fog that matches the sky. */
+/** The whole place: grass, concrete, the tyre wall, roads, grass edges, curbs, painted lines and the start line, plus the fog that matches the sky. */
 export const makeTrack = (place: Place) => {
   const group = new Group();
   group.add(makeGrass(place));
-  if (place.wall) {
-    if ((place.ground ?? "concrete") === "concrete") group.add(makeConcrete(place.wall));
-    group.add(makeTyreWall(place.wall));
-  }
-  const aprons = place.paths
-    .filter((p) => p.apron)
-    .map((p) => {
-      const out = p.width / 2 + p.curb + p.grass + p.apron!;
-      return ribbon(p, { from: -out, to: out }, 0.01);
-    });
-  if (aprons.length) group.add(new Mesh(merge(aprons), concrete()), makeBumpers(place));
+  if (place.wall) group.add(makeConcrete(place.wall), makeTyreWall(place.wall));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
   const edges = place.paths
@@ -463,12 +418,6 @@ export const makeTrack = (place: Place) => {
     ];
   });
   group.add(new Mesh(merge(paint), layer(new MeshLambertMaterial({ color: "#eeeeee" }), 4)));
-
-  // Yellow dashes carrying the main road's edges across each crossing and join, a metre on, a metre off.
-  const marks = junctionMarks(place).map((points) =>
-    ribbon({ name: "junction", points, closed: false, width: 0, curb: 0, grass: 0 }, { from: -0.12, to: 0.12, keep: (i) => i % 2 === 0 }, 0.03),
-  );
-  if (marks.length) group.add(new Mesh(merge(marks), layer(new MeshLambertMaterial({ color: YELLOW }), 4)));
 
   const eight = place.paths[0];
   if (eight) group.add(makeStartLine(place, eight.width));
