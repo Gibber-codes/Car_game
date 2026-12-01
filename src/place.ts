@@ -5,7 +5,7 @@ export interface Place {
   cones: { x: number; y: number }[];
 }
 
-export const drivingPad: Place = {
+export const driftPad: Place = {
   tarmac: { halfLength: 60, halfWidth: 40 },
   cones: [
     { x: -25, y: 0 },

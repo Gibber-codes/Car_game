@@ -34,6 +34,24 @@ test("pushing the steering area left steers left", async ({ page }) => {
   await expect.poll(async () => (await game(page)).controls.steer).toBe(0);
 });
 
+test("a second finger landing on the steering area never takes the steering from the thumb", async ({ page }) => {
+  await page.goto("/");
+  const pad = await centre(page, "steer");
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", points: { x: number; id: number }[]) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points.map((p) => ({ ...p, y: pad.y })) });
+  const thumb = { x: pad.x, id: 1 };
+  await send("touchStart", [thumb]);
+  await send("touchMove", [{ ...thumb, x: pad.x - pad.width / 3 }]);
+  await send("touchStart", [{ ...thumb, x: pad.x - pad.width / 3 }, { x: pad.x + 40, id: 2 }]);
+  await send("touchMove", [{ ...thumb, x: pad.x - pad.width / 3 }, { x: pad.x + 60, id: 2 }]);
+  await expect.poll(async () => (await game(page)).controls.steer).toBeGreaterThan(0.9);
+  // The second finger lifts by being left out: Chrome's touchEnd would end every finger.
+  await send("touchMove", [{ ...thumb, x: pad.x - pad.width / 6 }]);
+  await expect.poll(async () => (await game(page)).controls.steer).toBeGreaterThan(0.3);
+  await send("touchEnd", []);
+});
+
 test("holding the throttle drives the car forward", async ({ page }) => {
   await page.goto("/");
   const start = (await game(page)).snapshot.position.x;

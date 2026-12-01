@@ -1,6 +1,6 @@
 import { WebGLRenderer } from "three";
 import { createControls } from "./controls";
-import { drivingPad } from "./place";
+import { driftPad } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
 import tuning from "./tuning.json";
 import { createScene } from "./view/scene";
@@ -11,7 +11,7 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(drivingPad, innerWidth / innerHeight);
+const view = createScene(driftPad, innerWidth / innerHeight);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -22,7 +22,7 @@ fit();
 const controls = createControls(byTestId("steer"), byTestId("throttle"), byTestId("brake"));
 const speedo = byTestId("speed");
 
-let sim = createSim(tuning as Tuning, drivingPad, { x: -40, y: 0, yaw: 0 });
+let sim = createSim(tuning as Tuning, driftPad, { x: -40, y: 0, yaw: 0 });
 let last = performance.now();
 let first = true;
 

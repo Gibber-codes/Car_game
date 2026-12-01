@@ -22,3 +22,10 @@ place (the test fails if partial substeps come back). The car is drawn between s
 maps the ISO frame as (x, 0, -y); its tests check a Cone on the car's left is drawn on the screen's
 left and the Chase cam turns the short way past ±180°. The phone test (Pixel 7 landscape) checks
 that dragging the steering area left steers left (v1's slider was reversed). Port 5211, on This hub.
+
+A review (three lenses, each finding checked by another agent) confirmed three of six: a second
+finger on the steering area stole the steering and left the thumb dead (now the first thumb keeps
+it, with a phone test that fails on the old code); `drivingPad` renamed `driftPad` for the
+glossary; the view tests now require the point to be in front of the camera and on screen (a
+Chase cam flipped in front of the car fails them). The phone tests build the game and use
+`vite preview` on 5212, since Vite 8 refuses a second dev server for the folder while the hub's runs.

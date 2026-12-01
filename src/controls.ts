@@ -18,6 +18,8 @@ export const createControls = (steerPad: HTMLElement, throttle: HTMLElement, bra
   let touchSteer = 0;
   let steerTouch: { id: number; originX: number } | null = null;
   steerPad.addEventListener("pointerdown", (e) => {
+    // The first thumb down keeps the steering; a stray finger or palm landing later is ignored.
+    if (steerTouch) return;
     steerPad.setPointerCapture(e.pointerId);
     steerTouch = { id: e.pointerId, originX: e.clientX };
   });
