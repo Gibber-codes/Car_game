@@ -1,7 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-// The built game on its own port: Vite refuses a second dev server for this folder while This hub's runs on 5211.
-const PORT = 5212;
+// The built game on its own port (5212, or E2E_PORT when another job is using it): Vite refuses a second dev server for this folder while This hub's runs on 5211.
+const PORT = Number(process.env.E2E_PORT ?? 5212);
 
 export default defineConfig({
   testDir: "e2e",
