@@ -1,6 +1,7 @@
 import type { Place } from "../place";
+import { drive } from "./driver";
 
-/** Every number that sets how the car behaves; see src/tuning.json. */
+/** Every number that sets how the car and the Driver behave; see src/tuning.json. */
 export interface Tuning {
   car: {
     wheelbase: number;
@@ -10,11 +11,18 @@ export interface Tuning {
     rollingDrag: number;
     airDrag: number;
   };
-  driver: Record<string, unknown>;
+  driver: {
+    /** How fast a held Steer button winds the wheel, in full locks per second. */
+    steerWindPerSecond: number;
+    /** How fast the wheel springs back when let go, in full locks per second. */
+    steerReturnPerSecond: number;
+    pedalInPerSecond: number;
+    pedalOutPerSecond: number;
+  };
   meter: Record<string, unknown>;
 }
 
-/** The Player's controls for one frame. steer is -1..1 with +1 left; pedals are 0..1. */
+/** The Player's controls for one frame: steer -1, 0 or +1 (+1 left), each pedal 0 or 1. */
 export interface Controls {
   steer: number;
   throttle: number;
@@ -24,6 +32,14 @@ export interface Controls {
   manualGears: boolean;
   shiftUp: boolean;
   shiftDown: boolean;
+}
+
+/** The controls as the car feels them, after the Driver: the wheel -1..1 (+1 left) and each pedal 0..1. */
+export interface Driven {
+  steer: number;
+  throttle: number;
+  brake: number;
+  handbrake: number;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -48,6 +64,7 @@ export interface Sim {
   readonly body: Body;
   /** The body one substep ago, so the view can draw between substeps. */
   readonly previous: Body;
+  readonly driven: Driven;
   /** Seconds of frame time not yet simulated, always less than one substep. */
   readonly carry: number;
 }
@@ -57,6 +74,7 @@ export interface Snapshot {
   yaw: number;
   yawRate: number;
   speed: number;
+  driven: Driven;
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
 }
@@ -64,12 +82,14 @@ export interface Snapshot {
 // The fixed substep keeps the result the same whatever the frame rate.
 const SUBSTEP = 1 / 120;
 
+const atRest: Driven = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
+
 export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const body = { x: spawn.x, y: spawn.y, yaw: spawn.yaw, speed: spawn.speed ?? 0, yawRate: 0 };
-  return { tuning, place, body, previous: body, carry: 0 };
+  return { tuning, place, body, previous: body, driven: atRest, carry: 0 };
 };
 
-const advance = (b: Body, car: Tuning["car"], c: Controls, h: number): Body => {
+const advance = (b: Body, car: Tuning["car"], c: Driven, h: number): Body => {
   const steerAngle = c.steer * (car.steerLockDeg * Math.PI) / 180;
   const yawRate = (b.speed * Math.tan(steerAngle)) / car.wheelbase;
   const yaw = b.yaw + yawRate * h;
@@ -87,16 +107,16 @@ const advance = (b: Body, car: Tuning["car"], c: Controls, h: number): Body => {
 };
 
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
-  let body = sim.body;
-  let previous = sim.previous;
+  let { body, previous, driven } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
   let carry = sim.carry + dt;
   while (carry >= SUBSTEP - 1e-9) {
     previous = body;
-    body = advance(body, sim.tuning.car, controls, SUBSTEP);
+    driven = drive(driven, controls, sim.tuning.driver, SUBSTEP);
+    body = advance(body, sim.tuning.car, driven, SUBSTEP);
     carry -= SUBSTEP;
   }
-  return { ...sim, body, previous, carry: Math.max(0, carry) };
+  return { ...sim, body, previous, driven, carry: Math.max(0, carry) };
 };
 
 export const readSim = (sim: Sim): Snapshot => {
@@ -107,6 +127,7 @@ export const readSim = (sim: Sim): Snapshot => {
     yaw: b.yaw,
     yawRate: b.yawRate,
     speed: b.speed,
+    driven: { ...sim.driven },
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };
 };

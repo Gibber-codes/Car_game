@@ -64,4 +64,40 @@ describe("steering", () => {
     expect(straight.yawRate).toBe(0);
     expect(Math.abs(straight.position.y)).toBeLessThan(1e-9);
   });
+
+  it("holding a Steer button winds the wheel toward full lock over a moment, not at once", () => {
+    const early = drive({ steer: 1 }, 0.05);
+    expect(early.driven.steer).toBeGreaterThan(0);
+    expect(early.driven.steer).toBeLessThan(0.5);
+    expect(drive({ steer: 1 }, 1).driven.steer).toBe(1);
+    expect(drive({ steer: -1 }, 1).driven.steer).toBe(-1);
+  });
+
+  it("letting go of a Steer button springs the wheel back to centre", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
+    const held = readSim(sim).driven.steer;
+    sim = stepSim(sim, idle, 1 / 60);
+    const justLetGo = readSim(sim).driven.steer;
+    for (let i = 0; i < 60; i++) sim = stepSim(sim, idle, 1 / 60);
+    expect(justLetGo).toBeLessThan(held);
+    expect(justLetGo).toBeGreaterThan(0);
+    expect(readSim(sim).driven.steer).toBe(0);
+  });
+});
+
+describe("pedals ease in", () => {
+  it("a held Throttle builds up over a fraction of a second instead of slamming on", () => {
+    const early = drive({ throttle: 1 }, 0.05, 1 / 60, 0);
+    expect(early.driven.throttle).toBeGreaterThan(0);
+    expect(early.driven.throttle).toBeLessThan(0.5);
+    expect(drive({ throttle: 1 }, 1, 1 / 60, 0).driven.throttle).toBe(1);
+  });
+
+  it("a held Brake builds up the same way", () => {
+    const early = drive({ brake: 1 }, 0.05);
+    expect(early.driven.brake).toBeGreaterThan(0);
+    expect(early.driven.brake).toBeLessThan(0.5);
+    expect(drive({ brake: 1 }, 0.5).driven.brake).toBe(1);
+  });
 });

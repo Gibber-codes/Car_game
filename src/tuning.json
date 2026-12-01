@@ -8,6 +8,11 @@
     "rollingDrag": 0.3,
     "airDrag": 0.0016
   },
-  "driver": {},
+  "driver": {
+    "steerWindPerSecond": 2.5,
+    "steerReturnPerSecond": 4,
+    "pedalInPerSecond": 4,
+    "pedalOutPerSecond": 8
+  },
   "meter": {}
 }
