@@ -184,6 +184,11 @@ describe("reverse", () => {
 });
 
 describe("the Tuning", () => {
+  it("a spawn that isn't a number is refused at once, never left to hang the game", () => {
+    expect(() => createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: Number.NaN })).toThrow(/spawn/);
+    expect(() => createSim(tuning, driftPad, { x: 0, y: Number.POSITIVE_INFINITY, yaw: 0 })).toThrow(/spawn/);
+  });
+
   it("a diff the simulation doesn't know is refused, not quietly made open", () => {
     const bad = { ...tuning, car: { ...tuning.car, diff: "limited" } };
     expect(() => createSim(bad, driftPad, { x: 0, y: 0, yaw: 0 })).toThrow(/diff/);
@@ -453,5 +458,142 @@ describe("pedals ease in", () => {
     expect(off.driven.throttle).toBe(0);
     for (let i = 0; i < 60; i++) sim = stepSim(sim, idle, 1 / 60);
     expect(readSim(sim).speed).toBeLessThan(off.speed);
+  });
+});
+
+describe("the Drift meter", () => {
+  const deg = Math.PI / 180;
+  /** A car at rest-free speed, pointing along x but travelling at an angle to it (+ is to its left). */
+  const sliding = (speed: number, travelDeg: number) => readSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }));
+
+  it("reads the Drift angle: a car travelling 30 degrees to the left of where it points reads +30, to the right -30", () => {
+    expect(sliding(15, 30).meter.angle / deg).toBeCloseTo(30, 5);
+    expect(sliding(15, -30).meter.angle / deg).toBeCloseTo(-30, 5);
+    expect(sliding(15, 0).meter.angle).toBe(0);
+  });
+
+  it("below a walking pace there is no Drift angle at all", () => {
+    expect(sliding(1, 60).meter.angle).toBe(0);
+  });
+
+  const m = tuning.meter;
+  /** A car spawned sliding, after one substep. */
+  const slid = (speed: number, travelDeg: number) => readSim(stepSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }), idle, 1 / 120));
+  /** A handbrake flick into a left turn at 20 m/s, a moment's counter-steer and power, then straightening out. */
+  const flick = (t: number): Partial<Controls> =>
+    t < 0.8 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.5 ? { steer: -1, throttle: 1 } : { throttle: 0.3 };
+  /** The same flick with full counter-steer held too long: it swings through and spins. */
+  const overdone = (t: number): Partial<Controls> =>
+    t < 0.8 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 2.5 ? { steer: -1, throttle: 1 } : { throttle: 0.4 };
+
+  it("a car sliding at 30 degrees and 15 m/s is in a Drift at once", () => {
+    expect(slid(15, 30).meter.active).toBe(true);
+  });
+
+  it("too slow, too straight, or spun past the limit is not a Drift", () => {
+    expect(slid(m.startSpeed - 1, 30).meter.active).toBe(false);
+    expect(slid(15, m.startAngleDeg - 3).meter.active).toBe(false);
+    expect(slid(15, m.spinLimitDeg + 20).meter.active).toBe(false);
+  });
+
+  it("driving straight, however fast, never starts a Drift and the score stays 0", () => {
+    const run = record({ throttle: 1 }, 8, 0);
+    expect(run.some((s) => s.meter.active)).toBe(false);
+    expect(Math.max(...run.map((s) => s.meter.score))).toBe(0);
+  });
+
+  it("a handbrake flick at speed starts a Drift where the same turn without it does not, and the score climbs", () => {
+    const pulled = script((t) => (t < 0.8 ? { steer: 1, handbrake: 1 } : t < 1.5 ? { steer: -1 } : {}), 4, 20);
+    const turned = script((t) => (t < 0.8 ? { steer: 1 } : t < 1.5 ? { steer: -1 } : {}), 4, 20);
+    expect(turned.some((s) => s.meter.active)).toBe(false);
+    const drifting = pulled.filter((s) => s.meter.active);
+    expect(drifting.length).toBeGreaterThan(30);
+    expect(drifting.at(-1)!.meter.score).toBeGreaterThan(drifting[0]!.meter.score);
+    // The score climbs on every substep of a Drift, the grace included.
+    for (let i = 1; i < pulled.length; i++)
+      if (pulled[i]!.meter.active && pulled[i - 1]!.meter.active) expect(pulled[i]!.meter.score).toBeGreaterThan(pulled[i - 1]!.meter.score);
+  });
+
+  it("once the angle falls away the Drift lasts the grace time, then ends and its score goes back to 0", () => {
+    const run = script(flick, 6, 20);
+    const lastActive = run.findLastIndex((s) => s.meter.active);
+    expect(lastActive).toBeGreaterThan(0);
+    expect(lastActive).toBeLessThan(run.length - 1);
+    const lastWide = run.slice(0, lastActive + 1).findLastIndex((s) => Math.abs(s.meter.angle) >= m.carryAngleDeg * deg && s.speed >= m.carrySpeed);
+    expect((lastActive - lastWide) / 120).toBeCloseTo(m.graceSeconds, 1);
+    expect(run.slice(lastActive + 1).every((s) => s.meter.score === 0 && !s.meter.active)).toBe(true);
+  });
+
+  it("swinging from one way to the other carries the same Drift on through the grace, score and all", () => {
+    const run = script(overdone, 3.3, 20);
+    const swing = run.findIndex((s, i) => i > 0 && s.meter.active && run[i - 1]!.meter.active && Math.sign(s.meter.angle) !== Math.sign(run[i - 1]!.meter.angle) && s.meter.angle !== 0);
+    expect(swing).toBeGreaterThan(0);
+    expect(run[swing]!.meter.score).toBeGreaterThanOrEqual(run[swing - 1]!.meter.score);
+    expect(run[swing]!.meter.score).toBeGreaterThan(0);
+  });
+
+  it("a spin past the limit ends the Drift at once, and its score goes back to 0", () => {
+    const run = script(overdone, 4, 20);
+    const end = run.findIndex((s, i) => i > 0 && run[i - 1]!.meter.active && !s.meter.active);
+    expect(end).toBeGreaterThan(0);
+    // On the very substep it first goes past the limit, not after a grace.
+    expect(end).toBe(run.findIndex((s) => Math.abs(s.meter.angle) / deg > m.spinLimitDeg));
+    expect(run[end]!.meter.score).toBe(0);
+  });
+
+  it("backing up and swinging round never scores: a Drift only starts going forwards, from driving straight", () => {
+    // Brake held to reverse, then steer: the car swings from going backwards through 120 degrees.
+    const jTurn = script((t) => (t < 4 ? { brake: 1 } : { brake: 1, steer: 1 }), 8, 0);
+    expect(jTurn.some((s) => s.meter.active)).toBe(false);
+    // A car already sliding backwards at speed is no Drift either, though its angle is under the limit.
+    expect(slid(15, 100).meter.active).toBe(false);
+    expect(slid(15, 80).meter.active).toBe(true);
+  });
+
+  /** A car spawned sliding at 30 degrees and 8 m/s with some of the meter's numbers changed, every substep. */
+  const slowing = (meter: Partial<typeof tuning.meter>, brake = 0) => {
+    const t = { ...tuning, meter: { ...tuning.meter, ...meter } };
+    let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed: 8, travel: 30 * deg });
+    const out = [];
+    for (let i = 0; i < 3 * 120; i++) {
+      sim = stepSim(sim, { ...idle, brake }, 1 / 120);
+      out.push(readSim(sim));
+    }
+    return out;
+  };
+
+  it("a Drift carries on below its starting speed while it stays above the carry-on speed", () => {
+    const run = slowing({ startSpeed: 7.5, carrySpeed: 3.5, graceSeconds: 0.01 });
+    // Carrying on until the slide straightens (about 21 substeps), not just the one substep the grace allows.
+    expect(run.filter((s) => s.meter.active && s.speed < 7.5 && s.speed > 3.5).length).toBeGreaterThan(15);
+  });
+
+  it("below the carry-on speed a Drift lasts the grace time, then ends", () => {
+    const slow = slowing({ carrySpeed: 7.9, graceSeconds: 0.3, minSpeed: 1 });
+    const below = slow.findIndex((s) => s.speed < 7.9);
+    const end = slow.findIndex((s) => !s.meter.active);
+    expect(below).toBeGreaterThanOrEqual(0);
+    expect((end - below) / 120).toBeCloseTo(0.3, 1);
+  });
+
+  it("the moment the car is too slow for a Drift angle, the Drift ends and scores nothing more", () => {
+    const run = slowing({ minSpeed: 6, graceSeconds: 5 }, 1);
+    const slow = run.findIndex((s) => s.speed < 6);
+    expect(slow).toBeGreaterThan(0);
+    expect(run[slow - 1]!.meter.active).toBe(true);
+    expect(run[slow]!.meter).toMatchObject({ active: false, score: 0 });
+  });
+
+  it("a bigger, faster Drift scores faster", () => {
+    /** The points a Drift scores over its next tenth of a second, once it has started. */
+    const after = (speed: number, angle: number) => {
+      let sim = stepSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: angle * deg }), idle, 1 / 120);
+      const started = readSim(sim).meter.score;
+      for (let i = 0; i < 12; i++) sim = stepSim(sim, idle, 1 / 120);
+      return readSim(sim).meter.score - started;
+    };
+    // About in proportion: 20 m/s scores about 20/15 of 15 m/s, and 40 degrees about 40/25 of 25.
+    expect(after(20, 35) / after(15, 35)).toBeGreaterThan(1.2);
+    expect(after(15, 40) / after(15, 25)).toBeGreaterThan(1.4);
   });
 });

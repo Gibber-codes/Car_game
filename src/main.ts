@@ -49,7 +49,18 @@ const controls = createControls(
   },
   reset,
 );
-const gauges = createGauges(byTestId("speed"), byTestId("rpm"), byTestId("gear"), (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
+const gauges = createGauges(
+  {
+    speed: byTestId("speed"),
+    revs: byTestId("rpm"),
+    gear: byTestId("gear"),
+    meter: byTestId("drift-meter"),
+    driftAngle: byTestId("drift-angle"),
+    driftScore: byTestId("drift-score"),
+    driftSpeed: byTestId("drift-speed"),
+  },
+  (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
+);
 
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.

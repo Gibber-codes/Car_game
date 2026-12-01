@@ -75,3 +75,20 @@ holds the gear in a Line lock, under the Handbrake and for 0.5 s after a shift, 
 back in. "Stopped" uses the whole speed, not just forward. In Manual gears the Player chooses
 reverse and Throttle drives in R. Blocked phone storage no longer stops the game; an unknown diff is
 refused.
+
+DSM-4, test-first: the Drift meter (`src/sim/meter.ts`), stepped each substep after the car, and its
+display. A spawn can now start a car already sliding (`travel`), which the meter's tests use. A test
+run hung once: with the meter's settings not yet written a spawn got NaN, and the wheel solve's
+search doubled forever; now a spawn that isn't a number is refused and the search has a limit. The
+first flick script held full counter-steer too long and spun past 120°, so its Drift ended on the
+spin rule, not the grace: it became the spin test, and a recovering flick the grace test. Each meter
+rule's test fails when the rule is broken (the score test needed tightening to catch a score that
+ignored speed).
+The review confirmed all 9 of its findings, each fixed with a test that fails first: backing up and
+swinging round scored (a Drift now starts only going forwards, from driving straight since the last
+spin or reverse; travelling backwards only blocks a start, so the 120° spin limit still ends a
+Drift); the score froze in the grace (it grows through it now, as the card says); the meter covered
+the speed on most landscape phones and part of Settings on a small one (now below the top row, taps
+pass through, and a phone test checks it on this phone and at 667 px); and several tests were too
+weak or had no control run. The real-Drift phone test is reliable one at a time (10 of 10); five
+copies at once on this computer starve each other's frames.
