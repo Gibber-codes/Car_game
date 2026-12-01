@@ -216,3 +216,10 @@ table and Balanced preset read from its page) and the friend's Roblox `DriftCont
 read in Studio). Gabriel asked for the car to drift like Drift Lab: decision 0005 takes its tyre,
 steering and help calls on this car's four wheels, replacing the morning's consensus where they
 differ. DSM-14 to DSM-18 rewritten to match; a new card moves the shift blip's 500 rpm to the Tuning.
+Designed the screen layout (Gabriel's "HUD", now the glossary's Screen layout): App Store shots of
+Hashiriya Drifter, Torque Drift, FR Legends, CarX Drift Racing 2 and Absolute Drift, and two mockups
+in [research/layout-design.html](research/layout-design.html). A grill settled layout A, the Steer
+buttons for now, a Clutch kick the Player slides (button above Throttle, down onto Throttle), a Gear
+flick on the Steer buttons, Mirror, mph by default, Button size and Chase cam views in Settings
+([decision 0007](decisions/0007-screen-layout-and-controls.md)). The cards wait: Gabriel wants the
+design system hooked up first so he can edit the phone screen himself.

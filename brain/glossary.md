@@ -31,11 +31,12 @@ The **Driver** keeping a little counter-steer when the **Player** lets go of the
 _Avoid_: auto-countersteer, steering assist
 
 **Auto clutch**:
-The **Driver** working the clutch, always on: there is no clutch pedal.
+The **Driver** working the clutch, always on: there is no clutch pedal. The one time the
+**Player** has the clutch is a **Clutch kick**.
 _Avoid_: automatic
 
 **Manual gears**:
-A setting: the **Player** changes gear instead of the **Driver**.
+A setting: the **Player** changes gear instead of the **Driver**, with a **Gear flick**.
 _Avoid_: stick, paddle mode, auto gears
 
 **Line lock**:
@@ -46,13 +47,40 @@ standstill, so the rear tyres spin into a **Burnout**.
 
 **Steer buttons**:
 The ◀ and ▶ buttons under the left thumb. Holding one winds the wheel toward full lock; letting go
-springs it back to centre, or hands it to **Drift hold** during a **Drift**.
+springs it back to centre, or hands it to **Drift hold** during a **Drift**. The only way to steer
+for now; a **Steering choice** comes later.
 _Avoid_: steering pad, slider, wheel
+
+**Steering choice**:
+A setting, planned for later: the **Steer buttons**, a **Steer slider** (the thumb's place along it
+is the wheel's angle) or tilting the phone.
+_Avoid_: control scheme, input mode
 
 **Pedals**:
 The Throttle, Brake and Handbrake buttons under the right thumb. Throttle and Brake ease in rather
 than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
+
+**Clutch kick button**:
+The button just above Throttle where a **Clutch kick** starts.
+
+**Gear flick**:
+With **Manual gears** on, a quick flick up on the **Steer buttons** shifts up and a flick down shifts
+down; rocking sideways still steers. There are no ▲ ▼ buttons.
+_Avoid_: swipe, paddles, shift buttons
+
+**Mirror**:
+A setting for left-handed play: the **Steer buttons** and the **Pedals** swap sides; the **Gauges**
+and the **Drift meter** stay put.
+_Avoid_: left-handed mode, flip
+
+**Button size**:
+A setting: Small, Medium (the default) or Large, every button growing or shrinking from its corner.
+
+**Settings**:
+The sheet the **Player** opens from the cog: **Manual gears**, Sound, **Mirror**, the **Chase cam**
+view, speed in mph (the default) or km/h, and **Button size**. Never the car: that is the **Garage**.
+_Avoid_: options, menu, preferences
 
 ## Driving
 
@@ -67,13 +95,22 @@ _Avoid_: slip angle (that is one tyre's), yaw
 
 **Clutch kick**:
 Dipping and snapping the clutch back at high revs to break the rear tyres loose and start a
-**Drift**. One button; the **Driver** does the dip and snap.
+**Drift**. The **Player** does it with one thumb: touching the **Clutch kick button** dips the clutch
+with full throttle, so the revs climb; sliding the thumb down onto Throttle snaps it back in. Lifting
+off without the slide lets the clutch back in gently.
+_Avoid_: clutch dump, kick button
 
 **Burnout**:
 The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
 and Throttle together and the **Line lock** does the rest.
 
 ## On screen
+
+**Screen layout**:
+Everything drawn over the road: the **Gauges**, the **Drift meter**, the buttons, Reset and the cog for
+**Settings**. The **Gauges** sit in one cluster at the bottom middle, the **Drift meter** at the top
+middle, Reset and the cog as icons top left (decision 0007).
+_Avoid_: HUD, overlay, UI
 
 **Drift meter**:
 The rules that decide when a **Drift** starts and ends and what it scores, and what the screen

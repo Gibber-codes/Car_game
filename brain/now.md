@@ -90,4 +90,12 @@ DSM-6 (Recordings) can run beside them.
 
 ## Open
 
-- Nothing: the drift model's splits were decided 2026-12-01 (research/consensus.md).
+- **The screen layout and controls, settled 2026-12-01 ([decision 0007](decisions/0007-screen-layout-and-controls.md)),
+  not yet on the board.** Gabriel wants the screen layout hooked up to the design system first, so he
+  can see and edit what is on the phone; then these cards, one branch each, under one plan: (1) layout
+  A: the Gauges as one cluster bottom middle, the Drift meter top middle, Reset and the cog as icons;
+  (2) the Clutch kick slide; (3) the Gear flick in place of ▲ ▼; (4) Mirror; (5) mph or km/h (mph by
+  default) and Button size in Settings; (6) the Chase cam views, picked in Settings (DSM-5 may already
+  be this card); (7) the Steering choice (slider and tilt), last. The references and both mockups are in
+  [research/layout-design.html](research/layout-design.html).
+- An idea, no card: a clutch the Player works, for old cars, once cars with Quirks arrive.
