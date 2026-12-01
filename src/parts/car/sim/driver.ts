@@ -60,7 +60,8 @@ const wheelspinCap = (helps: Helps, seen: Seen) =>
 /**
  * The Driver between the Player's buttons and the car. It winds the wheel and eases the pedals; works
  * the clutch (it bites with the revs, so a launch slips and the engine never stalls; dips for each
- * shift, blipping the throttle to match the revs, and for the Handbrake; and comes back in over a moment); chooses gears by the road's speed,
+ * shift, blipping the throttle to match the revs, and for the Handbrake; and comes back in over a moment),
+ * but for the Clutch kick, which is the Player's; chooses gears by the road's speed,
  * never by wheelspin, unless the Player has Manual gears; puts it in reverse when Brake is held at a
  * standstill; and does the Line lock for a Burnout. Its helps (decision 0005) act only at the edge:
  * self-aligning steer when the Player lets go in a slide, the spin guard past spinGuardDeg of body
@@ -107,7 +108,8 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const swapped = gear < 0 && !c.manualGears;
   // Past the spin guard's angle it eases the throttle and steers toward the slide, on the Player's inputs.
   const guard = spinGuard(d.helps, car, seen, gear);
-  const wantThrottle = (swapped ? c.brake : c.throttle) * (1 - guard);
+  // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it.
+  const wantThrottle = (c.clutchKick ? 1 : swapped ? c.brake : c.throttle) * (1 - guard);
   const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
   const wantBrake = swapped ? c.throttle : c.brake;
 
@@ -123,11 +125,17 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully. For a Burnout
   // it lets the revs build first, then bites hard: from idle it would only bog the engine. Out at
-  // once, back in gently.
+  // once, back in gently. The Clutch kick is the Player's: held, the clutch is out; let go onto
+  // Throttle it snaps in at kickInPerSecond, dumping the flywheel's spin into the rears; let go
+  // without Throttle it waits for the revs to fall and comes back in gently, as after a shift.
   const bite = clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm));
   const dump = clamp01((rpm - d.burnoutRpm + 500) / 1000);
-  const target = shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
-  const clutch = target < was.clutch ? target : toward(was.clutch, target, d.clutchInPerSecond * h);
+  const letGo = !c.clutchKick && was.kickHeld;
+  // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in with no jolt.
+  const settling = !c.clutchKick && c.throttle < 0.5 && (letGo || was.settling) && rpm > roadRpm(gear) + d.blipRpm;
+  const target = c.clutchKick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
+  const snapping = !c.clutchKick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
+  const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? d.kickInPerSecond : d.clutchInPerSecond) * h);
 
   return {
     steer: toward(was.steer, steerTo, steerRate * h),
@@ -144,6 +152,9 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     stillFor,
     upHeld: c.shiftUp,
     downHeld: c.shiftDown,
+    kickHeld: c.clutchKick,
+    snapping,
+    settling,
   };
 };
 

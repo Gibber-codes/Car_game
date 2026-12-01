@@ -95,6 +95,8 @@ export interface Tuning {
     settleSeconds: number;
     /** How fast the clutch comes back in after a shift or the Handbrake, fully in per second. */
     clutchInPerSecond: number;
+    /** How fast the clutch snaps back in when a Clutch kick is let go onto Throttle, fully in per second. */
+    kickInPerSecond: number;
     /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
     burnoutRpm: number;
     /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
@@ -139,7 +141,7 @@ export interface Tuning {
   engines: Record<string, Engine>;
 }
 
-/** The Player's controls for one frame: steer -1, 0 or +1 (+1 left), each pedal 0 or 1. */
+/** The Player's controls for one frame: steer -1, 0 or +1 (+1 left), each pedal 0 or 1, and the Clutch kick held. */
 export interface Controls {
   steer: number;
   throttle: number;
@@ -168,6 +170,10 @@ export interface Driven {
   stillFor: number;
   upHeld: boolean;
   downHeld: boolean;
+  /** The Clutch kick held last substep; the clutch snapping in after one let go onto Throttle, or waiting for the revs to fall after one let go without. */
+  kickHeld: boolean;
+  snapping: boolean;
+  settling: boolean;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -242,7 +248,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
-    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, settling: false,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };

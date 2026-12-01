@@ -8,6 +8,7 @@ const MARKUP = `
   <div class="btn handbrake" data-testid="handbrake">Handbrake</div>
   <div class="btn brake" data-testid="brake">Brake</div>
   <div class="btn throttle" data-testid="throttle">Throttle</div>
+  <div class="btn kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn shift down" data-testid="shift-down" aria-label="Shift down" hidden>▼</div>
   <div class="btn shift up" data-testid="shift-up" aria-label="Shift up" hidden>▲</div>
   <div class="btn reset" data-testid="reset" role="button">Reset car</div>
@@ -38,6 +39,7 @@ export const mountHud = (root: HTMLElement) => {
     steerLeft: el("steer-left"),
     steerRight: el("steer-right"),
     throttle: el("throttle"),
+    clutchKick: el("clutch-kick"),
     brake: el("brake"),
     handbrake: el("handbrake"),
     reset: el("reset"),

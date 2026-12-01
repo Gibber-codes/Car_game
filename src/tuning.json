@@ -52,6 +52,7 @@
     "reverseHoldSeconds": 0.5,
     "settleSeconds": 0.5,
     "clutchInPerSecond": 6,
+    "kickInPerSecond": 40,
     "burnoutRpm": 4000,
     "blipRpm": 500,
     "helps": {

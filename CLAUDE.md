@@ -44,7 +44,7 @@ it is built and tried alone.
   and the turntable for the design page (`carView.ts`). The sim reads the map only through
   `place.ts`.
 - `src/parts/hud/`: what is drawn over the game and pressed: the Gauges and the Drift meter
-  (`gauges.ts`), the Steer buttons, Pedals, Reset and keys (`controls.ts`), and the new layout
+  (`gauges.ts`), the Steer buttons, Pedals, the Clutch kick button, Reset and keys (`controls.ts`), and the new layout
   (A, decision 0007) as data (`layout.ts`), shown on the Style guide and the HUD page.
 
 Shared by every part, in `src/`:

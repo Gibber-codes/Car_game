@@ -1020,3 +1020,63 @@ describe("the Driver's helps", () => {
     expect(off).toEqual(script(() => ({ throttle: 1 }), 2, 6, withHelps({ wheelspinLimit: 5 })).slice(60));
   });
 });
+
+describe("the Clutch kick", () => {
+  // How much faster the rear wheels' tread moves than the car, m/s: wheelspin.
+  const rearSlip = (s: ReturnType<typeof readSim>) => s.wheels.rearLeft.spin * tuning.car.wheelRadius - s.velocity.forward;
+  const KICK = 0.8;
+  const at = (s: number) => Math.round(s * 120);
+  /** At 26 m/s in third, the Clutch kick held for KICK seconds (or, without `kicked`, a coast), then `after`. */
+  const kick = (after: Partial<Controls>, steer = 0, kicked = true, seconds = 2.5) =>
+    script((t) => (t < KICK ? { steer, clutchKick: kicked } : { steer, ...after }), seconds, 26);
+  const from = (run: ReturnType<typeof kick>, s = 0.6) => run.slice(at(KICK), at(KICK + s));
+
+  it("held, it dips the clutch and holds full throttle, so the revs climb to near redline, never past it, while the car rolls", () => {
+    const run = kick({}, 0, true, KICK);
+    expect(run[0]!.engine.gear).toBe(3);
+    const held = run.slice(at(0.4));
+    for (const s of held) expect(s.engine.clutch).toBe(0);
+    expect(run.at(-1)!.driven.throttle).toBe(1);
+    expect(run.at(-1)!.engine.rpm).toBeGreaterThan(engine.redlineRpm * 0.9);
+    expect(Math.max(...run.map((s) => s.engine.rpm))).toBeLessThanOrEqual(engine.redlineRpm * 1.02);
+    // Nothing reaches the wheels: they roll with the road, and the gear is held.
+    for (const s of held) expect(Math.abs(rearSlip(s))).toBeLessThan(0.5);
+    expect(new Set(run.map((s) => s.engine.gear))).toEqual(new Set([3]));
+  });
+
+  it("let out onto Throttle, the clutch snaps in within a tenth of a second, far faster than the Driver lets it in", () => {
+    const inAt = from(kick({ throttle: 1 })).findIndex((s) => s.engine.clutch >= 0.99);
+    expect(inAt).toBeGreaterThan(0);
+    expect(inAt).toBeLessThanOrEqual(at(0.1));
+    expect(inAt).toBeLessThan(at(1 / tuning.driver.clutchInPerSecond) / 2);
+  });
+
+  it("the snap jolts the rears loose, where the same coast then Throttle without the kick barely spins them", () => {
+    expect(Math.max(...from(kick({ throttle: 1 })).map(rearSlip))).toBeGreaterThan(4);
+    expect(Math.max(...from(kick({ throttle: 1 }, 0, false)).map(rearSlip))).toBeLessThan(2);
+  });
+
+  it("with lock on, the kick swings the back out into a Drift at twice the angle the same turn without it reaches", () => {
+    const angle = (run: ReturnType<typeof kick>) => Math.max(...run.slice(at(KICK)).map((s) => Math.abs(s.meter.angle)));
+    const kicked = kick({ throttle: 1 }, 1), plain = kick({ throttle: 1 }, 1, false);
+    expect(angle(kicked)).toBeGreaterThan(angle(plain) * 2);
+    expect(kicked.slice(at(KICK)).some((s) => s.meter.active)).toBe(true);
+  });
+
+  it("lifted off without the slide to Throttle, the clutch waits for the revs to fall, then comes back in gently, with no jolt", () => {
+    const after = from(kick({}), 1.7);
+    expect(after[at(0.1)]!.engine.clutch).toBe(0);
+    for (let i = 1; i < after.length; i++)
+      expect(after[i]!.engine.clutch - after[i - 1]!.engine.clutch).toBeLessThanOrEqual(tuning.driver.clutchInPerSecond / 120 + 1e-9);
+    expect(after.at(-1)!.engine.clutch).toBeGreaterThan(0.99);
+    expect(Math.max(...after.map((s) => Math.abs(rearSlip(s))))).toBeLessThan(1);
+  });
+
+  it("from a standstill it revs in first with the car still, and the snap launches it with the rears spinning", () => {
+    const run = script((t) => (t < 1 ? { clutchKick: true } : { throttle: 1 }), 2, 0);
+    const held = run[at(1) - 1]!;
+    expect(Math.hypot(held.position.x, held.position.y)).toBeLessThan(0.05);
+    expect(held.engine.rpm).toBeGreaterThan(engine.redlineRpm * 0.9);
+    expect(Math.max(...run.slice(at(1)).map(rearSlip))).toBeGreaterThan(3);
+  });
+});

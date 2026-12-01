@@ -1,8 +1,11 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 interface Seen {
-  controls: { steer: number; throttle: number; brake: number; handbrake: number; manualGears: boolean };
-  snapshot: { position: { x: number; y: number }; speed: number; driven: { steer: number }; engine: { gear: number; rpm: number }; meter: { active: boolean; score: number } };
+  controls: { steer: number; throttle: number; brake: number; handbrake: number; clutchKick: boolean; manualGears: boolean };
+  snapshot: {
+    position: { x: number; y: number }; speed: number; driven: { steer: number; throttle: number };
+    engine: { gear: number; rpm: number; clutch: number }; meter: { active: boolean; score: number };
+  };
 }
 
 /** The game's read-only window for tests: the Player's controls and the latest snapshot. */
@@ -48,7 +51,7 @@ const fingers = async (page: Page) => {
 test("the game loads on a phone in landscape with its 3D view and buttons", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
-  for (const id of ["steer-left", "steer-right", "throttle", "brake", "handbrake", "reset"]) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ["steer-left", "steer-right", "throttle", "clutch-kick", "brake", "handbrake", "reset"]) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByTestId("turn-phone")).toBeHidden();
 });
 
@@ -296,4 +299,35 @@ test("with Sound remembered on, one tap after a reload starts it, as strict as a
   await touch.press(1, "throttle");
   await touch.lift(1);
   await expect.poll(() => page.evaluate(() => (window as unknown as { audioRunning: boolean }).audioRunning)).toBe(true);
+});
+
+test("the Clutch kick button: held, it dips the clutch and revs; slid down onto Throttle, it snaps in and Throttle stays held", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "clutch-kick");
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: true, throttle: 0 });
+  await expect.poll(async () => (await game(page)).snapshot.engine.clutch).toBe(0);
+  await expect.poll(async () => (await game(page)).snapshot.engine.rpm, { timeout: 5000 }).toBeGreaterThan(5000);
+  await touch.slide(1, "throttle");
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 1 });
+  await expect.poll(async () => (await game(page)).snapshot.engine.clutch).toBeGreaterThan(0.5);
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 0 });
+});
+
+test("lifted off the Clutch kick button without the slide, the kick ends and no Throttle is held", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "clutch-kick");
+  await expect.poll(async () => (await game(page)).controls.clutchKick).toBe(true);
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 0 });
+});
+
+test("on a keyboard, C is the Clutch kick", async ({ page }) => {
+  await page.goto("/");
+  await page.keyboard.down("c");
+  await expect.poll(async () => (await game(page)).controls.clutchKick).toBe(true);
+  await page.keyboard.up("c");
+  await expect.poll(async () => (await game(page)).controls.clutchKick).toBe(false);
 });
