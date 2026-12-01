@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls } from "../src/sim";
 import { driftPad } from "../src/place";
 import tuning from "../src/tuning.json";
+import { steerAngle } from "../src/sim/car";
 
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
 
@@ -502,6 +503,17 @@ describe("steering", () => {
     expect(justLetGo).toBeLessThan(held);
     expect(justLetGo).toBeGreaterThan(0);
     expect(readSim(sim).driven.steer).toBe(0);
+  });
+
+  it("reversing at speed with a Steer button held gives no more lock than going forwards at that speed", () => {
+    // Mirror the sideways speed too: reversing, the front axle's line of travel is flipped end for end.
+    for (const left of [0, 1, -1]) {
+      for (const steer of [1, -1]) {
+        const ahead = steerAngle(tuning.car, steer, 12, left);
+        const back = steerAngle(tuning.car, steer, -12, -left);
+        expect(Math.abs(back)).toBeLessThanOrEqual(Math.abs(ahead) + 1e-12);
+      }
+    }
   });
 });
 

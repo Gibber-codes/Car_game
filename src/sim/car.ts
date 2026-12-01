@@ -76,9 +76,11 @@ const DEG = Math.PI / 180;
 export const steerAngle = (car: Tuning["car"], steer: number, forward: number, left: number) => {
   const lock = car.steerLockDeg * DEG;
   const want = steer * lock;
-  if (want === 0 || forward <= car.steerFullLockSpeed) return want;
-  const travel = Math.atan2(left, forward);
-  const allow = Math.max(car.steerSlipDeg * DEG, lock * (car.steerFullLockSpeed / forward) ** 2);
+  const speed = Math.abs(forward);
+  if (want === 0 || speed <= car.steerFullLockSpeed) return want;
+  // Reversing, the front axle's line of travel is measured end for end, so the same limit holds.
+  const travel = Math.atan2(forward < 0 ? -left : left, speed);
+  const allow = Math.max(car.steerSlipDeg * DEG, lock * (car.steerFullLockSpeed / speed) ** 2);
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 
