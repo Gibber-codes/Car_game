@@ -28,6 +28,19 @@ describe("pedals", () => {
   });
 });
 
+describe("the handbrake", () => {
+  it("a full handbrake at 15 m/s locks the rear wheels and slows the car clearly", () => {
+    const pulled = drive({ handbrake: 1 }, 1);
+    const coasting = drive({}, 1);
+    expect(Math.abs(pulled.wheels.rearLeft.spin)).toBeLessThan(0.5);
+    expect(Math.abs(pulled.wheels.rearRight.spin)).toBeLessThan(0.5);
+    expect(coasting.wheels.rearLeft.spin).toBeGreaterThan(30);
+    expect(pulled.speed).toBeLessThan(coasting.speed - 2.5);
+    // The fronts keep rolling: only the rears are braked.
+    expect(pulled.wheels.frontLeft.spin).toBeGreaterThan(20);
+  });
+});
+
 describe("frame rate", () => {
   it("between substeps the car is drawn part way along, so a fast screen moves smoothly", () => {
     let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });

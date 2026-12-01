@@ -1,15 +1,44 @@
 import type { Place } from "../place";
+import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive } from "./driver";
 
 /** Every number that sets how the car and the Driver behave; see src/tuning.json. */
 export interface Tuning {
   car: {
+    mass: number;
+    yawInertia: number;
     wheelbase: number;
+    /** The share of the car's weight on the front wheels, 0 to 1. */
+    frontWeight: number;
+    trackWidth: number;
+    cgHeight: number;
+    wheelRadius: number;
+    wheelInertia: number;
     steerLockDeg: number;
-    throttleAccel: number;
-    brakeDecel: number;
-    rollingDrag: number;
+    /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
+    brakeNm: number;
+    brakeBias: number;
+    /** Each rear wheel's handbrake, Nm. */
+    handbrakeNm: number;
+    /** The throttle's torque at the rear wheels until DSM-3's engine, and the power that caps it. */
+    driveNm: number;
+    drivePowerW: number;
     airDrag: number;
+    rollingResistance: number;
+    /** Below this speed, with no throttle, the car rests. */
+    crawlSpeed: number;
+    tyre: {
+      muLong: number;
+      muLat: number;
+      bLong: number;
+      bLat: number;
+      cLong: number;
+      cLat: number;
+      eLong: number;
+      eLat: number;
+      refLoad: number;
+      loadSensitivity: number;
+    };
   };
   driver: {
     /** How fast a held Steer button winds the wheel, in full locks per second. */
@@ -50,14 +79,6 @@ export interface Spawn {
   speed?: number;
 }
 
-interface Body {
-  x: number;
-  y: number;
-  yaw: number;
-  speed: number;
-  yawRate: number;
-}
-
 export interface Sim {
   readonly tuning: Tuning;
   readonly place: Place;
@@ -73,8 +94,12 @@ export interface Snapshot {
   position: { x: number; y: number };
   yaw: number;
   yawRate: number;
+  /** How fast the car is going, m/s, whichever way. */
   speed: number;
+  /** Its speed along where it points (forward +) and across it (left +), m/s. */
+  velocity: { forward: number; left: number };
   driven: Driven;
+  wheels: Record<WheelName, Wheel>;
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
 }
@@ -85,25 +110,8 @@ const SUBSTEP = 1 / 120;
 const atRest: Driven = { steer: 0, throttle: 0, brake: 0, handbrake: 0 };
 
 export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
-  const body = { x: spawn.x, y: spawn.y, yaw: spawn.yaw, speed: spawn.speed ?? 0, yawRate: 0 };
+  const body = spawnBody(tuning.car, spawn.x, spawn.y, spawn.yaw, spawn.speed ?? 0);
   return { tuning, place, body, previous: body, driven: atRest, carry: 0 };
-};
-
-const advance = (b: Body, car: Tuning["car"], c: Driven, h: number): Body => {
-  const steerAngle = c.steer * (car.steerLockDeg * Math.PI) / 180;
-  const yawRate = (b.speed * Math.tan(steerAngle)) / car.wheelbase;
-  const yaw = b.yaw + yawRate * h;
-  // Forward only until DSM-3 brings gears and reverse; the brake and drag stop at rest, never past it.
-  const push = c.throttle * car.throttleAccel;
-  const hold = c.brake * car.brakeDecel + car.rollingDrag + car.airDrag * b.speed * b.speed;
-  const speed = Math.max(0, b.speed + (push - hold) * h);
-  return {
-    x: b.x + speed * Math.cos(yaw) * h,
-    y: b.y + speed * Math.sin(yaw) * h,
-    yaw,
-    speed,
-    yawRate,
-  };
 };
 
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
@@ -113,7 +121,7 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   while (carry >= SUBSTEP - 1e-9) {
     previous = body;
     driven = drive(driven, controls, sim.tuning.driver, SUBSTEP);
-    body = advance(body, sim.tuning.car, driven, SUBSTEP);
+    body = advance(body, sim.tuning.car, sim.place, driven, SUBSTEP);
     carry -= SUBSTEP;
   }
   return { ...sim, body, previous, driven, carry: Math.max(0, carry) };
@@ -126,8 +134,10 @@ export const readSim = (sim: Sim): Snapshot => {
     position: { x: b.x, y: b.y },
     yaw: b.yaw,
     yawRate: b.yawRate,
-    speed: b.speed,
+    speed: Math.hypot(b.vx, b.vy),
+    velocity: { forward: b.vx * Math.cos(b.yaw) + b.vy * Math.sin(b.yaw), left: -b.vx * Math.sin(b.yaw) + b.vy * Math.cos(b.yaw) },
     driven: { ...sim.driven },
+    wheels: b.wheels,
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };
 };
