@@ -91,8 +91,8 @@ const roadRpm = (forward: number, gear: number) =>
   gear === 0 ? 0 : (Math.abs(forward) / tuning.car.wheelRadius) * Math.abs(gear < 0 ? box.reverse : box.ratios[gear - 1]!) * box.finalDrive * (60 / (2 * Math.PI));
 
 /** Runs a script of controls, a function of time, recording every substep. */
-const script = (at: (t: number) => Partial<Controls>, seconds: number, speed: number) => {
-  let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed });
+const script = (at: (t: number) => Partial<Controls>, seconds: number, speed: number, t: typeof tuning = tuning) => {
+  let sim = createSim(t, driftPad, { x: 0, y: 0, yaw: 0, speed });
   const out = [];
   for (let i = 0; i < seconds * 120; i++) {
     sim = stepSim(sim, { ...idle, ...at(i / 120) }, 1 / 120);
@@ -232,6 +232,21 @@ describe("Manual gears", () => {
     expect(Math.max(...run.map((s) => s.engine.rpm))).toBeLessThanOrEqual(engine.redlineRpm * 1.02);
     // Even second would be 7,790 rpm at 30 m/s, so both taps are refused.
     expect(run.at(-1)!.engine.gear).toBe(3);
+  });
+
+  it("the Driver's blip on a downshift follows the Tuning's blipRpm: a smaller one blips harder", () => {
+    // At 25.5 m/s it starts in third; a tap down to second (about 6,600 rpm) leaves the revs well short.
+    const blip = (blipRpm: number) => {
+      const t = { ...tuning, driver: { ...tuning.driver, blipRpm } };
+      const run = script((s) => ({ ...manual, shiftDown: s > 0.5 && s < 0.53 }), 0.8, 25.5, t);
+      expect(run.at(-1)!.engine.gear).toBe(2);
+      return Math.max(...run.slice(Math.round(0.5 * 120)).map((s) => s.driven.throttle));
+    };
+    const gentle = blip(20000);
+    const hard = blip(100);
+    expect(gentle).toBeGreaterThan(0);
+    expect(gentle).toBeLessThan(0.5);
+    expect(hard).toBe(1);
   });
 });
 

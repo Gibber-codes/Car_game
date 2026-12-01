@@ -76,7 +76,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     steer: toward(was.steer, c.steer, (returning ? d.steerReturnPerSecond : d.steerWindPerSecond) * h),
     // Mid-shift, the clutch out, it blips the throttle to bring the revs up to the new gear's, so the
     // clutch bites without the engine dragging the rear wheels: a downshift under braking stays straight.
-    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / 500) : pedal(was.throttle, wantThrottle),
+    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : pedal(was.throttle, wantThrottle),
     brake: pedal(was.brake, lineLock ? 1 : wantBrake),
     handbrake: c.handbrake,
     gear,

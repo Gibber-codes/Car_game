@@ -87,6 +87,8 @@ export interface Tuning {
     clutchInPerSecond: number;
     /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
     burnoutRpm: number;
+    /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
+    blipRpm: number;
   };
   meter: {
     /** Below this speed, m/s, there is no Drift angle. */

@@ -54,7 +54,8 @@
     "reverseHoldSeconds": 0.5,
     "settleSeconds": 0.5,
     "clutchInPerSecond": 6,
-    "burnoutRpm": 4000
+    "burnoutRpm": 4000,
+    "blipRpm": 500
   },
   "meter": {
     "minSpeed": 3,
