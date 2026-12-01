@@ -296,6 +296,46 @@ describe("wheel spin", () => {
   });
 });
 
+describe("the low-speed clamp", () => {
+  const deg = Math.PI / 180;
+  type Tyre = Partial<typeof tuning.car.tyre>;
+  const tuned = (tyre: Tyre) => ({ ...tuning, car: { ...tuning.car, tyre: { ...tuning.car.tyre, ...tyre } } });
+  /** Every substep for `seconds`, the car spawned at `speed` travelling `travelDeg` off where it points. */
+  const run = (tyre: Tyre, controls: Partial<Controls>, seconds: number, speed: number, travelDeg: number) => {
+    let sim = createSim(tuned(tyre), driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg });
+    const out = [];
+    for (let i = 0; i < seconds * 120; i++) {
+      sim = stepSim(sim, { ...idle, ...controls }, 1 / 120);
+      out.push(readSim(sim));
+    }
+    return out;
+  };
+
+  it("rolling sideways at 1 m/s, no wheel's side force changes sign between substeps, even on a sharp tyre", () => {
+    // A touch of throttle keeps it from resting; a tyre peaking at 2° is stiff enough to overshoot without the clamp.
+    for (const peakSlipDeg of [tuning.car.tyre.peakSlipDeg, 4, 2]) {
+      const shots = run({ peakSlipDeg }, { throttle: 0.1 }, 1, 1, 90);
+      for (const w of WHEELS) {
+        let flips = 0;
+        for (let i = 1; i < shots.length; i++) {
+          const was = shots[i - 1]!.wheels[w].fy, now = shots[i]!.wheels[w].fy;
+          if (Math.abs(was) > 1 && Math.abs(now) > 1 && Math.sign(was) !== Math.sign(now)) flips++;
+        }
+        expect(flips, `${w}, peak ${peakSlipDeg}°`).toBe(0);
+      }
+    }
+  });
+
+  it("a drift at speed is exactly the same with the clamp on as with it off", () => {
+    const on = run({}, { steer: -1, throttle: 1 }, 1.5, 20, 30);
+    const off = run({ clampSpeed: 0 }, { steer: -1, throttle: 1 }, 1.5, 20, 30);
+    expect(Math.min(...on.map((s) => s.speed))).toBeGreaterThan(tuning.car.tyre.clampSpeed);
+    expect(Math.max(...on.map((s) => Math.abs(s.meter.angle)))).toBeGreaterThan(20 * deg);
+    expect(on.at(-1)!.position).toEqual(off.at(-1)!.position);
+    expect(on.at(-1)!.yaw).toBe(off.at(-1)!.yaw);
+  });
+});
+
 describe("grip at normal speeds", () => {
   const deg = Math.PI / 180;
   /** How far the car is travelling off where it points, radians: its body slip. */

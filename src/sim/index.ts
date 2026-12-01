@@ -62,6 +62,13 @@ export interface Tuning {
       peakSlipDeg: number;
       /** Past the peak the force eases down to this share of the peak and holds there. */
       slideGrip: number;
+      /**
+       * Below this speed, m/s, each tyre's side force is capped so it can't overshoot and flip every
+       * substep: full below half of it, fading out by it, so a drift never feels it. 0 turns it off.
+       */
+      clampSpeed: number;
+      /** The cap, as a share of the side force that would stop the tyre's sideways slide in one substep. */
+      clampShare: number;
     };
   };
   driver: {

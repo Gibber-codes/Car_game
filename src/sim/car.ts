@@ -84,6 +84,16 @@ export const steerAngle = (car: Tuning["car"], steer: number, forward: number, l
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 
+/**
+ * How much of the low-speed clamp is on at this speed (decision 0005, from Drift Lab): all of it below
+ * half the Tuning's clampSpeed, easing to none by clampSpeed, so a drift never feels it.
+ */
+const lowSpeedClamp = (tyre: Tuning["car"]["tyre"], speed: number) => {
+  if (speed >= tyre.clampSpeed) return 0;
+  const u = Math.max(0, (speed - tyre.clampSpeed / 2) / (tyre.clampSpeed / 2));
+  return 1 - u * u * (3 - 2 * u);
+};
+
 const onTarmac = (place: Place, x: number, y: number) => Math.abs(x) <= place.tarmac.halfLength && Math.abs(y) <= place.tarmac.halfWidth;
 
 /** One substep of the car: loads, the engine and clutch, tyres and wheel spin, and the body, in that order. */
@@ -208,6 +218,8 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   }
   const clutchLocked = locked;
 
+  const speed = Math.hypot(forward, left);
+  const clamp = lowSpeedClamp(car.tyre, speed);
   let fx = 0, fy = 0, mz = 0;
   const wheels = {} as Record<WheelName, Wheel>;
   for (const name of WHEELS) {
@@ -215,15 +227,23 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const t = tyres[name];
     // The tyre's grip at the spin the wheel ends at, so the car feels what the wheel does.
     const tyre = tyreForce(car.tyre, load[name], t.along, t.across, spin[name], r, t.grass ? place.grassGrip : 1, name.startsWith("rear"));
-    const cx = tyre.fx * t.dc - tyre.fy * t.ds;
-    const cy = tyre.fx * t.ds + tyre.fy * t.dc;
+    let side = tyre.fy;
+    if (clamp > 0) {
+      // The force across the tyre that would stop its sideways slide in one substep: its share of the
+      // car's mass, pushed both straight and round the centre of mass (the yaw it gives slows it too).
+      const arm = px * t.dc + py * t.ds;
+      const mass = (load[name] / weight) / (1 / car.mass + (arm * arm) / car.yawInertia);
+      const cap = (car.tyre.clampShare * mass * Math.abs(t.across)) / h;
+      side += (Math.max(-cap, Math.min(cap, side)) - side) * clamp;
+    }
+    const cx = tyre.fx * t.dc - side * t.ds;
+    const cy = tyre.fx * t.ds + side * t.dc;
     fx += cx;
     fy += cy;
     mz += px * cy - py * cx;
     wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: t.grass ? "grass" : "tarmac" };
   }
 
-  const speed = Math.hypot(forward, left);
   fx -= car.airDrag * forward * speed;
   fy -= car.airDrag * left * speed;
   const ax = fx / car.mass, ay = fy / car.mass;

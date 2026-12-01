@@ -32,7 +32,9 @@
       "grip": 1.05,
       "rearGrip": 0.94,
       "peakSlipDeg": 8,
-      "slideGrip": 0.86
+      "slideGrip": 0.86,
+      "clampSpeed": 3,
+      "clampShare": 0.5
     }
   },
   "driver": {
