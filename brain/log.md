@@ -21,6 +21,23 @@ The camera-view job (`claude/camera-view-43243a`, 444e84b) merged into `dev`: th
 down the car's travel, up to 45° off the nose (`chaseHeading` in `src/view/scene.ts`; `chase` in the
 Tuning, three new knobs, all guesses). Two tests in `test/view.test.ts`; 144 tests and typecheck pass
 on `dev`. Dev's game runs from This hub as Drift Sim's `dev` worktree (port 5321).
+## 2026-12-01 (parts)
+
+DSM-32 (merged, decision 0008): the code is split into `src/parts/map`, `car` and `hud`, each with a short
+`CLAUDE.md` (what it holds, its tests, what it may import); `landscape.ts`, `main.ts`, `view/scene.ts` and
+`sound.ts` stay shared. DSM-33 (merged): each part has its own page (`/map.html`, `/car.html`, `/hud.html`),
+and the HUD's markup and styles moved into `src/parts/hud/` so the game and its page share them. 134 unit
+tests and 23 phone tests pass. Old job worktrees were removed after checking each branch was in `main`;
+their uncommitted notes were saved to `brain/reports/` and `brain/inbox/dsm-16-steering.md`, not committed,
+for the next wrap-up to fold in. Step 4 (a job per part through `/proj-control`) is open.
+
+## 2026-12-01 (control chat, late)
+
+DSM-25's HUD layout merged into `main` (71d6599, 142 tests). `main` and the brain notes pushed to
+Gibber-codes/Car_game (6265168) at Gabriel's word. In his hub, drift-sim's rail gained Style guide, Map,
+Car and HUD (`server/workspaces.json`, uncommitted there); DSM-33 has a note. A new control chat took over
+with DSM-27 and DSM-5 ready. Open: DSM-7 still has the Driver doing the Clutch kick that DSM-27 gives to
+the player; Gabriel hasn't said whether to drop it.
 
 ## 2026-12-01 (DSM-25)
 
