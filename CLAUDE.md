@@ -22,6 +22,20 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 2. Use the words in [`brain/glossary.md`](brain/glossary.md), on screen and in the code.
 3. Check [`brain/decisions/`](brain/decisions/) before undoing something that looks odd.
 
+## Running it
+
+`npm install` once. The page is started from This hub (Drift Sim, port **5211**), never from Bash.
+`npm test` runs the simulation and view tests (Vitest); `npm run e2e` runs the phone test
+(Playwright, on its own port 5212); `npm run typecheck`.
+
+## Where things are
+
+- `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure.
+- `src/tuning.json`: every number (the Tuning), first guesses until tuned.
+- `src/place.ts`: the Drift pad. `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
+- `src/controls.ts`: keys and touch into the Player's controls. `src/main.ts`: wires them up.
+- `test/`: Vitest, through `sim` and `view` only. `e2e/`: Playwright on a phone-sized screen.
+
 ## Rules
 
 - **The physics knows nothing of three.js or the page.** It is tested through its own interface

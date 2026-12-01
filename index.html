@@ -1,197 +1,33 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Drift Sandbox</title>
-  <meta name="theme-color" content="#0f1116" />
-  <link rel="manifest" href="./manifest.webmanifest" />
-  <style>
-    :root { color-scheme: dark; }
-    html, body { margin:0; height:100%; background:#0f1116; color:#e6eaf2; overflow:hidden; }
-    canvas#game { position:fixed; inset:0; width:100%; height:100%; display:block; }
-    /* Debug panel */
-    .panel { position:fixed; top:12px; left:12px; width:360px; background:rgba(18,20,28,.84); border:1px solid rgba(255,255,255,.06); border-radius:10px; padding:10px 12px; backdrop-filter: blur(6px); box-shadow:0 8px 28px rgba(0,0,0,.35); }
-  .row{ display:flex; align-items:center; gap:8px; margin:6px 0; }
-  .row.header{ font:700 13px system-ui,Segoe UI,Roboto; }
-    .row .spacer{ flex:1; }
-    label{ width:96px; color:#b6bfd8; font-size:12px; }
-    label.inline{ width:auto; }
-    .monospace{ font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; }
-    select, input[type="range"], input[type="checkbox"]{ flex:1; accent-color:#6dd6ff; }
-    #help{ opacity:.8; }
-    #dash { position:fixed; right:12px; bottom:12px; width:380px; height:200px; background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); border-radius:8px; }
-  /* pedal bars inside debug */
-  .bars{ display:flex; gap:8px; }
-  .bar{ position:relative; width:64px; height:10px; background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.1); border-radius:6px; overflow:hidden; }
-  .bar>.fill{ position:absolute; left:0; top:0; bottom:0; width:0%; background:linear-gradient(90deg,#53e853,#2fbf2f); }
-  .bar.brk>.fill{ background:linear-gradient(90deg,#ff7878,#ff3b3b); }
-  .bar.cl>.fill{ background:linear-gradient(90deg,#9aa7ff,#6f7dff); }
-  .bar.hb>.fill{ background:linear-gradient(90deg,#ffd24d,#ffb300); }
-  /* extra debug visuals */
-  .bar.centered{ background:linear-gradient(90deg,rgba(255,255,255,.08) 0, rgba(255,255,255,.08) 49%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.08) 51%, rgba(255,255,255,.08) 100%); }
-  .row .label-inline{ color:#b6bfd8; font-size:12px; margin-right:6px; }
-
-  /* Mobile controls */
-  #mobileControls{ position:fixed; inset:auto 0 0 0; height:140px; display:none; pointer-events:auto; }
-  @media (pointer: coarse){ #mobileControls{ display:flex; } }
-  #mobileControls .mc-left{ flex:1; display:flex; flex-direction:column; gap:8px; padding:8px; }
-  #mobileControls .mc-right{ width:45%; display:flex; justify-content:space-around; padding:8px; gap:8px; }
-  #mobileControls .mc-col{ display:flex; flex-direction:column; gap:8px; flex:1; }
-  #mobileControls .mc-btn{ flex:1; font:700 16px system-ui,Segoe UI,Roboto; color:#e6eaf2; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:12px; padding:8px; box-shadow:0 6px 20px rgba(0,0,0,.35); }
-  #mobileControls .mc-btn:active{ transform: translateY(1px); }
-  #mobileControls .mc-btn.thr{ background:linear-gradient(180deg, rgba(83,232,83,.25), rgba(83,232,83,.12)); }
-  #mobileControls .mc-btn.brk{ background:linear-gradient(180deg, rgba(255,59,59,.25), rgba(255,59,59,.12)); }
-  #mobileControls .mc-btn.hb{ background:linear-gradient(180deg, rgba(255,179,0,.25), rgba(255,179,0,.12)); }
-  #mobileControls .mc-btn.cl{ background:linear-gradient(180deg, rgba(111,125,255,.25), rgba(111,125,255,.12)); }
-  #mobileControls .mc-btn.small{ flex:0 0 auto; padding:6px 10px; font-size:14px; }
-  #mobileControls .mc-gears{ display:flex; gap:8px; }
-  #mobileControls input[type="range"]{ width:100%; appearance: none; height: 34px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius: 12px; }
-  #mobileControls input[type="range"]::-webkit-slider-thumb{ -webkit-appearance: none; appearance: none; width: 38px; height: 38px; background: #6dd6ff; border-radius: 50%; box-shadow:0 2px 12px rgba(0,0,0,.35); }
-  #mobileControls input[type="range"]::-moz-range-thumb{ width: 38px; height: 38px; background: #6dd6ff; border-radius: 50%; box-shadow:0 2px 12px rgba(0,0,0,.35); }
-  </style>
-  <style>
-    .btn{ font:600 12px system-ui,Segoe UI,Roboto; color:#e6eaf2; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.15); border-radius:6px; padding:4px 10px; cursor:pointer; }
-    .btn:active{ transform:translateY(1px); }
-    /* QR Modal */
-    #qrModal{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.55); z-index:50; }
-    #qrModal .card{ background:rgba(18,20,28,.96); border:1px solid rgba(255,255,255,.08); border-radius:12px; padding:14px; width:340px; box-shadow:0 18px 60px rgba(0,0,0,.5); }
-    #qrModal .row{ display:flex; align-items:center; gap:8px; margin:8px 0; }
-    #qrImg{ width:220px; height:220px; display:block; margin:8px auto; border-radius:8px; background:rgba(255,255,255,.04); }
-    #qrUrl{ flex:1; font-family: ui-monospace, Menlo, Consolas, monospace; font-size:12px; color:#dfe7ff; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:6px; padding:6px 8px; }
-  </style>
-</head>
-<body>
-  <canvas id="game"></canvas>
-
-  <div id="debug" class="panel">
-    <div class="row header">
-      <span>Debug</span>
-      <span class="spacer"></span>
-      <button id="btnQR" class="btn" title="Show QR for this URL">QR</button>
-      <button id="btnStart" class="btn" title="Start engine (K)">Start</button>
-      <label class="inline"><input type="checkbox" id="dbgVisible" checked /> Visible</label>
-    </div>
-
-    <div class="row">
-      <label>Surface</label>
-      <select id="surface">
-        <option value="asphalt">Asphalt</option>
-        <option value="sport">Sport/Race</option>
-        <option value="grass">Grass</option>
-      </select>
-    </div>
-
-    <div class="row">
-      <label>Engine</label>
-      <select id="engine"></select>
-    </div>
-
-    <div class="row">
-      <label>Vectors</label>
-      <label class="inline"><input type="checkbox" id="showForces" /> Forces</label>
-      <label class="inline"><input type="checkbox" id="showVel" /> Velocity</label>
-    </div>
-
-    <div class="row">
-      <label>Coast Damp</label>
-      <input id="coast" type="range" min="0" max="1.5" step="0.05" value="0.5" />
-      <span class="monospace" id="coastVal">0.50</span>
-    </div>
-
-    <div class="row">
-      <label>Brake Bias</label>
-      <input id="bias" type="range" min="0.3" max="0.9" step="0.01" value="0.70" />
-      <span class="monospace" id="biasVal">0.70</span>
-    </div>
-
-    <div class="row">
-      <label>Stability</label>
-      <label class="inline"><input type="checkbox" id="abs" /> ABS</label>
-    </div>
-
-    <div class="row monospace" id="stats">
-      <div>Speed: <span id="spd">0.0</span> m/s | RPM: <span id="rpm">900</span> | Gear: <span id="gear">N</span></div>
-      <div>Slip Rear: <span id="slipR">0.00</span> | Kappa Rear: <span id="kapR">0.00</span></div>
-    </div>
-
-    <div class="row">
-      <label>Pedals</label>
-      <div class="bars">
-        <div class="bar" id="barThr" title="Throttle"><div class="fill"></div></div>
-        <div class="bar brk" id="barBrk" title="Brake"><div class="fill"></div></div>
-        <div class="bar cl" id="barCl" title="Clutch"><div class="fill"></div></div>
-        <div class="bar hb" id="barHb" title="Handbrake"><div class="fill"></div></div>
-      </div>
-    </div>
-
-    <div class="row">
-      <span class="label-inline">Steer</span>
-      <div class="bar centered" id="barSteer" style="width:170px"><div class="fill" style="background:#6dd6ff"></div></div>
-      <span class="monospace" id="steerDeg">0°</span>
-    </div>
-
-    <div class="row">
-      <label>Driveline</label>
-      <div class="bars" style="flex:1">
-        <div class="bar" id="barTqEng" title="Engine torque"><div class="fill" style="background:#ffb36e"></div></div>
-        <div class="bar" id="barTqCl" title="Clutch torque"><div class="fill" style="background:#ffd54a"></div></div>
-        <div class="bar" id="barTqWL" title="Wheel torque L"><div class="fill" style="background:#65f08a"></div></div>
-        <div class="bar" id="barTqWR" title="Wheel torque R"><div class="fill" style="background:#65f08a"></div></div>
-      </div>
-    </div>
-
-    <div class="row">
-      <canvas id="dbgGraph" width="340" height="110" style="width:100%; height:110px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); border-radius:6px;"></canvas>
-    </div>
-
-    <div class="row">
-      <label>Wheel grip</label>
-      <canvas id="dbgWheels" width="340" height="130" style="width:100%; height:130px; background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); border-radius:6px;"></canvas>
-    </div>
-
-    <div class="row monospace" id="help">
-      W/S throttle/brake · A/D steer · Space handbrake · C clutch · Q/E shift · P pause · O step · F1 panel · R reset · T vectors
-    </div>
-  </div>
-
-  <canvas id="dash" width="380" height="200"></canvas>
-
-  <!-- QR Modal -->
-  <div id="qrModal">
-    <div class="card">
-      <div class="row" style="justify-content:space-between">
-        <div class="monospace" style="opacity:.8">Scan on your phone</div>
-        <button id="qrClose" class="btn">Close</button>
-      </div>
-      <img id="qrImg" alt="QR" />
-      <div class="row">
-        <input id="qrUrl" readonly />
-        <button id="btnCopy" class="btn">Copy</button>
-      </div>
-    </div>
-  </div>
-
-  <script type="module" src="./src/main.js"></script>
-  <script>
-    // Simple QR modal plumbing (uses qrserver.com to render)
-    const qrBtn = document.getElementById('btnQR');
-    const qrModal = document.getElementById('qrModal');
-    const qrImg = document.getElementById('qrImg');
-    const qrUrl = document.getElementById('qrUrl');
-    const qrClose = document.getElementById('qrClose');
-    const btnCopy = document.getElementById('btnCopy');
-    function openQR(){
-      const url = window.location.href;
-      qrUrl.value = url;
-      const enc = encodeURIComponent(url);
-      qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${enc}`;
-      qrModal.style.display = 'flex';
-    }
-    qrBtn?.addEventListener('click', openQR);
-    qrClose?.addEventListener('click', ()=> qrModal.style.display='none');
-    qrModal?.addEventListener('click', (e)=>{ if (e.target===qrModal) qrModal.style.display='none'; });
-    btnCopy?.addEventListener('click', async ()=>{ try { await navigator.clipboard.writeText(qrUrl.value); btnCopy.textContent='Copied'; setTimeout(()=>btnCopy.textContent='Copy', 1200); } catch(e){} });
-  </script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Drift Sim</title>
+    <meta name="theme-color" content="#0f1116" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #0f1116; color: #e6eaf2; font: 600 15px system-ui, sans-serif; }
+      body { touch-action: none; user-select: none; -webkit-user-select: none; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+      .pad, .pedal { position: fixed; bottom: max(14px, env(safe-area-inset-bottom)); display: grid; place-items: center;
+        border: 1px solid rgba(255, 255, 255, .22); background: rgba(15, 17, 22, .28); border-radius: 18px; touch-action: none; }
+      .pad { left: max(14px, env(safe-area-inset-left)); width: 38vw; height: 34vh; }
+      .pad::after { content: ""; width: 2px; height: 60%; background: rgba(255, 255, 255, .3); }
+      .pad span { position: absolute; top: 8px; opacity: .7; }
+      .pedal { width: 15vw; height: 34vh; }
+      .pedal.throttle { right: max(14px, env(safe-area-inset-right)); background: rgba(70, 200, 90, .28); }
+      .pedal.brake { right: calc(max(14px, env(safe-area-inset-right)) + 17vw); background: rgba(230, 70, 60, .28); }
+      .pedal.down { filter: brightness(1.6); }
+      .speed { position: fixed; top: 12px; right: 16px; font: 700 22px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+    </style>
+  </head>
+  <body>
+    <div class="pad" data-testid="steer"><span>Steer</span></div>
+    <div class="pedal brake" data-testid="brake">Brake</div>
+    <div class="pedal throttle" data-testid="throttle">Throttle</div>
+    <div class="speed" data-testid="speed">0 km/h</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
 </html>

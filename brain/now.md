@@ -7,12 +7,16 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**Remaster grilled and decided, 2026-11-30; nothing built yet.** The code in this folder is still
-the 2D game (tag `v1-2d`). The first playable is plan **DSM-P1**: a 3D car on a Drift pad, a
-Driver, the Drift meter, and Recordings for tuning with Claude. It is cut into 11 cards, DSM-1 to
-DSM-11, all in Planned. Next: build **DSM-1** (the tracer bullet) with `/tdd`; DSM-11 is Gabriel's
-playtest, the finish line.
+**DSM-1 built on branch `DSM-1-box-on-pad`, 2026-11-30, not merged:** the TypeScript, three.js and
+Vite project; a box car you drive round the Drift pad from the Chase cam, with keys and basic touch.
+The simulation is a simple kinematic car for now (it turns far too sharply at speed); DSM-2 brings
+real tyres. Plan **DSM-P1** has 11 cards; next after DSM-1: DSM-2 (grip and brakes), and DSM-5 (Chase
+cam views) and DSM-6 (Recordings) can run beside it.
+
+- Port **5211**, started from This hub (`server/workspaces.json` in gibber-hub). Tests: `npm test`,
+  `npm run e2e` (port 5212).
+- The page is on 127.0.0.1 only; a phone on the Wi-Fi can't reach it yet (DSM-6 opens it).
 
 ## Open
 
-- Not yet a workspace on This hub: it has no dev server until the first card sets up Vite.
+- Nothing.

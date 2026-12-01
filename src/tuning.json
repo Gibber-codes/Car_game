@@ -1,0 +1,13 @@
+{
+  "note": "Every number here is a first guess, to be tuned by feel on a phone. Tuned ones say so in brain/log.md.",
+  "car": {
+    "wheelbase": 2.5,
+    "steerLockDeg": 30,
+    "throttleAccel": 6,
+    "brakeDecel": 9,
+    "rollingDrag": 0.3,
+    "airDrag": 0.0016
+  },
+  "driver": {},
+  "meter": {}
+}
