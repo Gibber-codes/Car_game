@@ -1,0 +1,107 @@
+# Drift Sim
+
+A 3D drift sim for the phone: one car, driven by real physics, to be held sideways on purpose.
+
+## Who drives
+
+**Player**:
+The person playing, who steers, works the pedals and presses **Clutch kick**.
+_Avoid_: driver, user
+
+**Driver**:
+The pre-programmed helper that drives alongside the **Player**: it works the clutch, holds a
+**Drift** when the **Player** lets go of the steering, smooths the throttle and chooses gears.
+Each **Driver** has its own feel.
+_Avoid_: assist, co-driver, AI, bot
+
+**Drift hold**:
+The **Driver** keeping a little counter-steer when the **Player** lets go of the steering, so the
+**Drift** stays in line.
+_Avoid_: auto-countersteer, steering assist
+
+**Auto clutch**:
+The **Driver** working the clutch, always on: there is no clutch pedal.
+_Avoid_: automatic
+
+**Manual gears**:
+A setting: the **Player** changes gear instead of the **Driver**.
+_Avoid_: stick, paddle mode, auto gears
+
+## Driving
+
+**Drift**:
+One stretch of the car travelling at an angle to where it points, held on purpose; it starts and
+ends by the **Drift meter**'s rules.
+_Avoid_: slide, skid
+
+**Drift angle**:
+The angle between where the car points and where it is travelling.
+_Avoid_: slip angle (that is one tyre's), yaw
+
+**Clutch kick**:
+Dipping and snapping the clutch back at high revs to break the rear tyres loose and start a
+**Drift**. One button; the **Driver** does the dip and snap.
+
+**Burnout**:
+The rear tyres spinning on the spot, or far faster than the car moves.
+
+## On screen
+
+**Drift meter**:
+The rules that decide when a **Drift** starts and ends and what it scores, and what the screen
+shows of it: the **Drift angle**, the speed and the **Drift score**.
+
+**Drift score**:
+The running score of the current **Drift**, gone when it ends.
+_Avoid_: points, combo
+
+**Gauges**:
+The speed, the revs and the gear, always on screen.
+_Avoid_: HUD, dashboard, telemetry
+
+**Chase cam**:
+The camera that follows the car; the **Player** switches between its views (behind, bumper, high).
+_Avoid_: follow cam
+
+## Places and parts
+
+**Drift pad**:
+A big, flat, open space of tarmac with **Cones**, set in grass, for drifting and tuning; the first
+place to drive.
+_Avoid_: map, level, track
+
+**Track**:
+A place with a course to drive, not yet built; never the **Drift pad**.
+
+**Cone**:
+A marker on the **Drift pad** to drift round; one that is hit tips over.
+
+**Garage**:
+The screen where the **Player** changes the car and picks a **Driver**: tuning, **Engine swaps**,
+**Setups**.
+_Avoid_: tuning menu, debug panel
+
+**Engine swap**:
+Fitting one of the three engines (2.0 turbo four, 5.0 V8, 1.6 four) into the car.
+
+**Setup**:
+One saved set of the car's tuning and engine, in one of three slots. It holds the car only, never
+the **Driver**'s or the **Drift meter**'s numbers.
+_Avoid_: preset, profile, save
+
+## Tuning
+
+**Tuning**:
+Every number that sets how the car, the **Driver** and the **Drift meter** behave, kept in one
+place so Claude changes numbers, not code.
+_Avoid_: config, settings, setup
+
+**Recording**:
+One drive saved with everything that happened in it (the **Player**'s inputs, what the **Driver**
+did, the car's angles and speeds) and the **Tuning** it was driven with.
+_Avoid_: log, telemetry, replay
+
+**Rerun**:
+Feeding a **Recording**'s inputs through the simulation again, perhaps with changed **Tuning**, to
+see what would have happened.
+_Avoid_: replay, playback

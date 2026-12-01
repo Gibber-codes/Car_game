@@ -1,0 +1,16 @@
+# Log
+
+## 2026-11-30
+
+Grilled the remaster of Car_game (the 2D drift sim) into Drift Sim: 3D, TypeScript, three.js and
+Vite, phone first, a sim for drifting. Tagged the 2D game `v1-2d`, renamed the folder
+`Drift_Game` → `drift-sim`, moved the Godot `drift-game` to `C:\Dev\archive\drift-game-godot`.
+Started this brain: [glossary](glossary.md), [decision 0001](decisions/0001-3d-typescript-rebuild.md).
+
+Wrote the first playable's spec (a Driver, Recordings, Tuning in one file; garage left for plan 2)
+after three agents read the old physics and two checked the spec: 3 wrong citations and 15 glossary
+clashes fixed. The board's first key, `DS`, clashed with the Spider Design System's; Gabriel remade
+it as `DSM`, and the spec went on as plan DSM-P1, then was cut into 11 cards (DSM-1 to DSM-11):
+a tracer bullet, the physics (grip, engine, Drift meter, Driver), the camera, phone controls and
+looks beside it, Recordings and the Rerun tool, and Gabriel's playtest last. Found v1's `src/debug/tests.js` is never run; its
+first test fails.
