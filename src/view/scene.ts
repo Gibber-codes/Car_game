@@ -1,5 +1,4 @@
 import {
-  AmbientLight,
   Color,
   ConeGeometry,
   DirectionalLight,
@@ -8,7 +7,6 @@ import {
   Mesh,
   MeshStandardMaterial,
   PerspectiveCamera,
-  PlaneGeometry,
   Scene,
   type Object3D,
 } from "three";
@@ -16,6 +14,7 @@ import type { Place } from "../place";
 import type { Snapshot } from "../sim";
 import tuning from "../tuning.json";
 import { makeCar, WHEEL_NAMES, type CarShape } from "./car";
+import { makeSky, makeTrack, sunFrom } from "./track";
 
 // The Chase cam's first numbers, guesses to tune by feel.
 const CHASE = { distance: 6.5, height: 2.6, lookHeight: 1, follow: 4 };
@@ -40,20 +39,15 @@ const makeCone = () => {
   return holder;
 };
 
-/** The scene the game draws: the Drift pad, its Cones, the car and the Chase cam. No renderer, so tests can use it. */
+/** The scene the game draws: the track, the sky, its Cones, the car and the Chase cam. No renderer, so tests can use it. */
 export const createScene = (place: Place, aspect: number, shape: CarShape & { steerLockDeg: number } = tuning.car) => {
   const scene = new Scene();
-  scene.background = new Color("#9fc7e8");
-
-  const grass = new Mesh(new PlaneGeometry(2000, 2000), new MeshStandardMaterial({ color: "#5d8f3a", roughness: 1 }));
-  grass.rotation.x = -Math.PI / 2;
-  const tarmac = new Mesh(
-    new PlaneGeometry(place.tarmac.halfLength * 2, place.tarmac.halfWidth * 2),
-    new MeshStandardMaterial({ color: "#3b3d42", roughness: 0.9 }),
-  );
-  tarmac.rotation.x = -Math.PI / 2;
-  tarmac.position.y = 0.01;
-  scene.add(grass, tarmac);
+  const track = makeTrack(place);
+  scene.background = new Color(track.horizon);
+  scene.fog = track.fog;
+  const sunDir = sunFrom(place);
+  const sky = makeSky(sunDir);
+  scene.add(sky, track.group);
 
   const cones = place.cones.map((c) => {
     const cone = makeCone();
@@ -66,9 +60,10 @@ export const createScene = (place: Place, aspect: number, shape: CarShape & { st
   scene.add(car);
   const lock = (shape.steerLockDeg * Math.PI) / 180;
 
-  const sun = new DirectionalLight("#ffffff", 2.2);
-  sun.position.set(30, 60, 20);
-  scene.add(sun, new HemisphereLight("#cfe6ff", "#4a6b2a", 0.8), new AmbientLight("#ffffff", 0.2));
+  // The sun lights the scene from where the sky draws it, so the road's sheen sits under it.
+  const sun = new DirectionalLight("#fff3e0", 2.6);
+  sun.position.copy(sunDir).multiplyScalar(100);
+  scene.add(sun, new HemisphereLight("#cfe6ff", "#3d5f26", 0.9));
 
   const camera = new PerspectiveCamera(60, aspect, 0.1, 1500);
   let camYaw: number | null = null;
@@ -86,6 +81,7 @@ export const createScene = (place: Place, aspect: number, shape: CarShape & { st
     camYaw = camYaw === null || dt === 0 ? yaw : camYaw + turn(camYaw, yaw) * (1 - Math.exp(-CHASE.follow * dt));
     camera.position.set(x - Math.cos(camYaw) * CHASE.distance, CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
     camera.lookAt(x, CHASE.lookHeight, -y);
+    sky.position.copy(camera.position);
     camera.updateMatrixWorld();
     scene.updateMatrixWorld();
   };
