@@ -7,6 +7,12 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), not in `main`:** the
+cam settles behind where the car is going, up to 45° off the nose, once the car goes forwards past
+2 m/s (fully by 6 m/s), so a Drift is filmed down the road with the car sideways. Its numbers are in
+`src/tuning.json` under `chase`. Not yet tried on a phone; at about 90° sideways it swings back behind
+the nose. DSM-5's views (behind, bumper, high) are still to come.
+
 **DSM-25 the design page done, 2026-12-01 (7a59a54, merged into `main` as 612a628, not pushed), card
 in review:** `/design.html` shows the track from above (drawn from `src/place.ts`, sizes in metres)
 and the game's car to spin, styled live from the hub's design system through the `designSystem.ts`

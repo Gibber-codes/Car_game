@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-01 (camera view, control chat)
+
+The camera-view job (`claude/camera-view-43243a`, 444e84b) merged into `dev`: the Chase cam looks
+down the car's travel, up to 45° off the nose (`chaseHeading` in `src/view/scene.ts`; `chase` in the
+Tuning, three new knobs, all guesses). Two tests in `test/view.test.ts`; 144 tests and typecheck pass
+on `dev`. Dev's game runs from This hub as Drift Sim's `dev` worktree (port 5321).
+
 ## 2026-12-01 (DSM-25)
 
 DSM-25, on `claude/dsm-25-design-page-59b47a` (7a59a54, merged into `main` as 612a628, not pushed): a
