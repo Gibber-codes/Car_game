@@ -32,6 +32,8 @@ export interface Tuning {
     wheelInertia: number;
     /** The front wheels' full lock at a crawl, degrees. */
     steerLockDeg: number;
+    /** How fast the front wheels turn toward the wheel, degrees a second; twice that back to centre or toward the slide. */
+    steerSpeedDeg: number;
     /** Up to this speed, m/s, the whole lock is there; above it, it shrinks with the square of the speed. */
     steerFullLockSpeed: number;
     /** At speed the front wheels turn no further than this past the way the front axle is travelling, degrees: about the tyres' peak slip angle. */
@@ -171,6 +173,8 @@ export interface Snapshot {
   position: { x: number; y: number };
   yaw: number;
   yawRate: number;
+  /** The front wheels' angle, radians (+ left). */
+  steerAngle: number;
   /** How fast the car is going, m/s, whichever way. */
   speed: number;
   /** Its speed along where it points (forward +) and across it (left +), m/s. */
@@ -235,6 +239,7 @@ export const readSim = (sim: Sim): Snapshot => {
     position: { x: b.x, y: b.y },
     yaw: b.yaw,
     yawRate: b.yawRate,
+    steerAngle: b.steer,
     speed: Math.hypot(b.vx, b.vy),
     velocity: { forward, left },
     driven: { ...sim.driven },

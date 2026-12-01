@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls } from "../src/sim";
 import { driftPad } from "../src/place";
 import tuning from "../src/tuning.json";
-import { steerAngle } from "../src/sim/car";
+import { steerAngle, turnWheels } from "../src/sim/car";
 
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
 
@@ -574,6 +574,48 @@ describe("steering", () => {
         expect(Math.abs(back)).toBeLessThanOrEqual(Math.abs(ahead) + 1e-12);
       }
     }
+  });
+
+  it("full lock at a crawl is 52 degrees", () => {
+    expect(steerAngle(tuning.car, 1, 1, 0)).toBeCloseTo((52 * Math.PI) / 180, 9);
+    expect(steerAngle(tuning.car, -1, 1, 0)).toBeCloseTo((-52 * Math.PI) / 180, 9);
+  });
+
+  /** Seconds for the front wheels to turn from `from` to `to` (radians) toward `want`, the car sliding sideways at `slide` m/s. */
+  const timeToTurn = (from: number, to: number, want: number, slide: number, forward = 10) => {
+    const h = 1 / 120;
+    let angle = from, t = 0;
+    while (Math.sign(to - angle) === Math.sign(to - from) && to !== angle && t < 5) {
+      angle = turnWheels(tuning.car, angle, want, forward, slide, h);
+      t += h;
+    }
+    return t;
+  };
+  const lock = (52 * Math.PI) / 180;
+
+  it("from full left, steering right reaches centre in half the time when the car slides right", () => {
+    const counter = timeToTurn(lock, 0, -lock, -3);
+    const against = timeToTurn(lock, 0, -lock, 3);
+    expect(against).toBeCloseTo(lock / ((260 * Math.PI) / 180), 1);
+    expect(counter).toBeCloseTo(against / 2, 1);
+  });
+
+  it("let go, the wheels come back to centre twice as fast as they wind on", () => {
+    const back = timeToTurn(lock, 0, 0, 0);
+    const on = timeToTurn(0, lock, lock, 0);
+    expect(back).toBeCloseTo(on / 2, 1);
+  });
+
+  it("reversing, the slide is measured end for end: counter-steer is still the fast way", () => {
+    expect(timeToTurn(lock, 0, -lock, 3, -5)).toBeCloseTo(timeToTurn(lock, 0, -lock, -3, 5), 6);
+  });
+
+  it("in the game the front wheels follow the wheel at a rate, never jumping to it", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 2 });
+    sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
+    const s = readSim(sim);
+    expect(s.steerAngle).toBeGreaterThan(0);
+    expect(s.steerAngle).toBeLessThanOrEqual(((260 * Math.PI) / 180) / 60 + 1e-9);
   });
 });
 
