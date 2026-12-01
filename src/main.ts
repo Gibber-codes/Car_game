@@ -15,7 +15,7 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(driftPad, innerWidth / innerHeight);
+const view = createScene(driftPad, innerWidth / innerHeight, (tuning as Tuning).car);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
