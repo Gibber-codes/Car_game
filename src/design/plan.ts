@@ -1,0 +1,115 @@
+import { stretches, type Path, type Place } from "../place";
+
+/**
+ * The place from above, as SVG markup drawn from its own data: the ground, every path's grass edge,
+ * curb, road and centreline, the tyre wall, and its sizes in metres. One SVG unit is a metre; the
+ * place's +y (left) is up the page. Pure, so it is tested without a page.
+ */
+
+const TARMAC = "#3b3c40";
+const CONCRETE = "#9d9c97";
+const GRASS = "#5d8f3a";
+const RED = "#d6262b";
+const WHITE = "#f2f2f2";
+const RUBBER = "#1c1c1e";
+/** The tyre wall's depth outside its inner face, metres (as the game draws it, about one tyre). */
+const WALL_DEPTH = 1.4;
+/** Text on the drawing, in metres tall. */
+const TEXT = 4;
+const INK = "var(--on, #e6eaf2)";
+const QUIET = "var(--dim, #9aa1ad)";
+
+const n = (v: number) => +v.toFixed(2);
+const metres = (v: number) => `${n(v)} m`;
+
+/** A path's centreline as an SVG path, closed where the path is. */
+const line = (path: Path) => {
+  const d = path.points.map(([x, y], i) => `${i ? "L" : "M"}${n(x)},${n(-y)}`).join("");
+  return path.closed ? `${d}Z` : d;
+};
+
+const stroke = (path: Path, attr: string, width: number, colour: string, extra = "") =>
+  `<path ${attr}="${path.name}" d="${line(path)}" fill="none" stroke="${colour}" stroke-width="${n(width)}" stroke-linejoin="round" stroke-linecap="${path.closed ? "butt" : "round"}"${extra}/>`;
+
+/** How long a path's centreline is, metres. */
+const lengthOf = (path: Path) => stretches(path).reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
+
+/** Each path's sizes, for the table beside the drawing. */
+export const pathFacts = (place: Place) =>
+  place.paths.map((p) => ({ name: p.name, width: p.width, curb: p.curb, grass: p.grass, length: Math.round(lengthOf(p)), closed: p.closed }));
+
+/** What the drawing covers: the wall, or every path with its edges, and room round it for the labels. */
+const boundsOf = (place: Place) => {
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  const take = (x: number, y: number, r = 0) => {
+    x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r);
+  };
+  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass);
+  if (place.wall) {
+    const { x, y, rx, ry } = place.wall;
+    take(x - rx - WALL_DEPTH, y - ry - WALL_DEPTH);
+    take(x + rx + WALL_DEPTH, y + ry + WALL_DEPTH);
+  }
+  return { x0, x1, y0, y1 };
+};
+
+/** A dimension line from a to b (SVG units), its ticks and its label at the middle. */
+const dimension = (ax: number, ay: number, bx: number, by: number, label: string, upright = false) => {
+  const [mx, my] = [(ax + bx) / 2, (ay + by) / 2];
+  const tick = (x: number, y: number) =>
+    upright ? `M${n(x - 2)},${n(y)}H${n(x + 2)}` : `M${n(x)},${n(y - 2)}V${n(y + 2)}`;
+  const text = upright
+    ? `<text x="${n(mx)}" y="${n(my)}" transform="rotate(-90 ${n(mx)} ${n(my)})" dy="-1.5" text-anchor="middle">${label}</text>`
+    : `<text x="${n(mx)}" y="${n(my)}" dy="-1.5" text-anchor="middle">${label}</text>`;
+  return `<g data-dimension stroke="${QUIET}" stroke-width="0.4" fill="${INK}"><path d="M${n(ax)},${n(ay)}L${n(bx)},${n(by)}${tick(ax, ay)}${tick(bx, by)}"/><g stroke="none">${text}</g></g>`;
+};
+
+/** The place from above as one `<svg>`. */
+export const planOf = (place: Place) => {
+  const b = boundsOf(place);
+  const pad = 16;
+  const [vx, vy, vw, vh] = [b.x0 - pad, -b.y1 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad];
+  const parts: string[] = [];
+
+  // The ground: grass everywhere, concrete inside the wall.
+  parts.push(`<rect x="${n(vx)}" y="${n(vy)}" width="${n(vw)}" height="${n(vh)}" fill="${GRASS}" opacity="0.85"/>`);
+  const wall = place.wall;
+  if (wall) parts.push(`<ellipse data-concrete cx="${n(wall.x)}" cy="${n(-wall.y)}" rx="${wall.rx}" ry="${wall.ry}" fill="${CONCRETE}"/>`);
+
+  // Layer by layer across all the paths, so a road crossing another's edge is drawn over it.
+  for (const p of place.paths) if (p.grass > 0) parts.push(stroke(p, "data-grass", p.width + 2 * (p.curb + p.grass), GRASS));
+  for (const p of place.paths)
+    if (p.curb > 0)
+      parts.push(
+        stroke(p, "data-curb", p.width + 2 * p.curb, RED),
+        // The white blocks of the curb, over its red.
+        `<path d="${line(p)}" fill="none" stroke="${WHITE}" stroke-width="${n(p.width + 2 * p.curb)}" stroke-dasharray="1.5 1.5" stroke-linejoin="round"/>`,
+      );
+  for (const p of place.paths) parts.push(stroke(p, "data-road", p.width, TARMAC));
+  for (const p of place.paths) parts.push(stroke(p, "data-centre", 0.3, WHITE, ` stroke-dasharray="3 3" opacity="0.7"`));
+
+  if (wall)
+    parts.push(
+      `<ellipse data-wall cx="${n(wall.x)}" cy="${n(-wall.y)}" rx="${n(wall.rx + WALL_DEPTH / 2)}" ry="${n(wall.ry + WALL_DEPTH / 2)}" fill="none" stroke="${RUBBER}" stroke-width="${WALL_DEPTH}"/>`,
+    );
+
+  // Where the car starts, pointing the way it faces.
+  const s = place.spawn;
+  const [fx, fy] = [Math.cos(s.yaw), -Math.sin(s.yaw)];
+  const tip = [s.x + 5 * fx, -s.y + 5 * fy], l = [s.x - 2 * fx - 2 * fy, -s.y - 2 * fy + 2 * fx], r = [s.x - 2 * fx + 2 * fy, -s.y - 2 * fy - 2 * fx];
+  parts.push(`<path data-spawn d="M${n(tip[0]!)},${n(tip[1]!)}L${n(l[0]!)},${n(l[1]!)}L${n(r[0]!)},${n(r[1]!)}Z" fill="#f2c94c" stroke="${RUBBER}" stroke-width="0.4"/>`);
+
+  // Sizes in metres: the whole thing across and up, and each road's width at its first point.
+  const [top, left] = [-b.y1 - 6, b.x0 - 6];
+  parts.push(dimension(b.x0, top, b.x1, top, wall ? metres(2 * wall.rx) : metres(b.x1 - b.x0)));
+  parts.push(dimension(left, -b.y1, left, -b.y0, wall ? metres(2 * wall.ry) : metres(b.y1 - b.y0), true));
+  for (const p of place.paths) {
+    const [x, y] = p.points[0]!;
+    parts.push(`<text data-label="${p.name}" x="${n(x)}" y="${n(-y)}" dy="1.4" text-anchor="middle" fill="${WHITE}" stroke="${RUBBER}" stroke-width="0.6" paint-order="stroke">${p.width} m</text>`);
+  }
+  // A 20 m bar at the foot, so any length can be judged.
+  const [bx, by] = [b.x1 - 20, -b.y0 + 9];
+  parts.push(dimension(bx, by, bx + 20, by, "20 m"));
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" font-size="${TEXT}" font-family="var(--font, system-ui, sans-serif)" role="img" aria-label="The track from above, in metres">${parts.join("")}</svg>`;
+};

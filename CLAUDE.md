@@ -37,6 +37,7 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 - `src/gauges.ts`: the Gauges and the Drift meter on screen.
 - `src/sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30 Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car hits the tyre wall (the snapshot's `wall.impact`). `soundMix` is the pure part the tests read. Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is on.
 - `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.
+- `design.html` and `src/design/`: the design page at `/design.html`, a second page in the build (the game screen doesn't change). `plan.ts` draws the track from above as SVG from `src/place.ts`'s own data, sizes in metres; `carView.ts` is the game's car on a turntable, steered and rolled. Styled live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never copied; without it the page is plain.
 - `test/`: Vitest, through `sim`, `view` and `sound` only. `e2e/`: Playwright on a phone-sized screen.
 
 ## Rules
