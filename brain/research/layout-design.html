@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Drift Sim: the screen layout</title>
+<style>
+  :root { --bg:#0f1116; --card:#1a1d24; --ink:#e6eaf2; --dim:#9aa3b2; --gold:#ffd24d; --line:rgba(255,255,255,.12); }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.5 system-ui, sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 20px; margin: 44px 0 6px; }
+  h3 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 6px 0; color: var(--dim); max-width: 72ch; }
+  p b, li b { color: var(--ink); }
+  .refs { display:grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 16px; margin-top: 14px; }
+  .ref { background: var(--card); border-radius: 12px; overflow: hidden; }
+  .ref img { width:100%; display:block; aspect-ratio: 643/297; object-fit: cover; background:#000; }
+  .ref div { padding: 10px 12px 12px; }
+  .ref p { font-size: 13.5px; }
+  .ref a { color: #8fb4ff; font-size: 13px; }
+  .tools { display:flex; gap:10px; flex-wrap:wrap; margin: 14px 0 10px; }
+  .tools label { background: var(--card); padding: 8px 12px; border-radius: 10px; cursor: pointer; user-select:none; }
+  .tools input { margin-right: 6px; }
+
+  /* The phone: 844 x 390 points, an iPhone 14 on its side. */
+  .phone { position: relative; width: 100%; max-width: 844px; aspect-ratio: 844/390; border-radius: 34px;
+    border: 10px solid #000; outline: 1px solid #333; overflow: hidden; container-type: size; margin: 10px 0 6px; }
+  .scene { position:absolute; inset:0;
+    background:
+      radial-gradient(ellipse 30% 22% at 50% 64%, rgba(255,255,255,.18), transparent 70%),
+      linear-gradient(180deg, #7fb2e6 0 38%, #5c8f4a 38% 46%, #4b4f57 46% 100%); }
+  .scene::before { content:""; position:absolute; left:20%; right:20%; top:46%; bottom:0;
+    background: repeating-linear-gradient(90deg, transparent 0 46%, rgba(255,255,255,.55) 46% 48%, transparent 48% 100%);
+    clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); opacity:.5; }
+  .car { position:absolute; left:50%; top:58%; width:17cqw; height:13cqh; transform: translate(-50%,-50%) rotate(-14deg);
+    background: linear-gradient(#d33 0 40%, #a11 40%); border-radius: 18% 18% 10% 10%; box-shadow: 0 6px 0 #222; }
+  .smoke { position:absolute; left:30%; top:56%; width:20cqw; height:18cqh; border-radius:50%;
+    background: radial-gradient(rgba(255,255,255,.55), transparent 70%); }
+
+  .ui { position:absolute; inset:0; font-weight: 700; color:#fff; text-shadow: 0 1px 3px #000; }
+  .ui .side { position:absolute; inset:0; }
+  .mirror .ui .side { transform: scaleX(-1); }
+  .mirror .ui .side > * > * { transform: scaleX(-1); }
+  .b { position:absolute; display:grid; place-items:center; text-align:center; border-radius: 4cqh;
+    border: 1px solid rgba(255,255,255,.3); background: rgba(15,17,22,.35); font-size: 3.6cqh; line-height:1.1; }
+  .b.round { border-radius: 50%; }
+  .b.go { background: rgba(70,200,90,.35); }
+  .b.stop { background: rgba(230,70,60,.35); }
+  .b.hb { background: rgba(240,180,40,.35); }
+  .b.kick { background: rgba(160,110,255,.4); }
+  .b.small { font-size: 3.2cqh; border-radius: 3cqh; }
+  .b.ghost { border-style: dashed; background: rgba(15,17,22,.2); opacity:.8; }
+  .b small { display:block; font-size: 2.6cqh; opacity:.8; font-weight:600; }
+  .reach { position:absolute; border-radius:50%; background: rgba(255,210,77,.18); border:2px dashed rgba(255,210,77,.7);
+    display:none; pointer-events:none; }
+  .show-reach .reach { display:block; }
+  .note { position:absolute; font-size: 2.6cqh; color: var(--gold); font-weight: 600; display:none; }
+  .show-notes .note { display:block; }
+
+  /* Gauges as a cluster */
+  .cluster { position:absolute; display:flex; align-items:flex-end; gap: 1.6cqw; padding: 1cqh 2cqw; border-radius: 3cqh;
+    background: rgba(15,17,22,.45); }
+  .cluster .gear { font-size: 9cqh; font-weight: 800; line-height: .9; }
+  .cluster .spd { font-size: 6cqh; line-height: 1; }
+  .cluster .spd small { font-size: 2.6cqh; opacity:.75; }
+  .revs { width: 22cqw; height: 1.8cqh; border-radius: 1cqh; background: rgba(255,255,255,.18); overflow:hidden; margin-bottom: 1cqh; }
+  .revs i { display:block; height:100%; width:78%; background: linear-gradient(90deg,#5fd38a 0 70%,#e8b04b 70% 88%,#e06c6c 88%); }
+  .meter { position:absolute; left:50%; transform:translateX(-50%); display:flex; gap: 3cqw; align-items: baseline;
+    padding: 1cqh 3cqw; border-radius: 3cqh; background: rgba(15,17,22,.45); white-space:nowrap; font-size: 3.6cqh; }
+  .meter .score { font-size: 8cqh; color: var(--gold); font-weight: 800; }
+  .meter small { opacity:.75; font-size: 2.8cqh; }
+  .dial { position:absolute; width: 24cqh; height: 24cqh; border-radius:50%; background: rgba(15,17,22,.5);
+    border: 2px solid rgba(255,255,255,.25); display:grid; place-items:center; }
+  .dial::before { content:""; position:absolute; inset: 1.4cqh; border-radius:50%;
+    background: conic-gradient(from 225deg, #5fd38a 0 150deg, #e8b04b 150deg 200deg, #e06c6c 200deg 270deg, transparent 270deg);
+    mask: radial-gradient(circle, transparent 62%, #000 63%); }
+  .dial .g { font-size: 9cqh; font-weight:800; line-height:1; }
+  .dial .s { position:absolute; bottom: 3.2cqh; font-size: 3.4cqh; }
+  .slider { position:absolute; border-radius: 4cqh; background: rgba(15,17,22,.35); border:1px solid rgba(255,255,255,.3); }
+  .slider i { position:absolute; top: 50%; width: 12cqh; height: 12cqh; border-radius:50%; transform: translate(-50%,-50%);
+    background: rgba(255,255,255,.75); left: 38%; box-shadow: 0 2px 6px #000; }
+  .slider::after { content:"◀  drag  ▶"; position:absolute; inset:0; display:grid; place-items:center; font-size: 3cqh; opacity:.6; }
+
+  ul.diff { margin: 6px 0 0; padding-left: 20px; color: var(--dim); max-width: 80ch; }
+  .pick { display:inline-block; background: var(--gold); color:#000; border-radius: 6px; padding: 0 8px; font-size: 13px; font-weight: 700; }
+  footer { margin-top: 40px; font-size: 13px; color: var(--dim); }
+</style>
+</head>
+<body>
+<main>
+  <h1>The screen layout</h1>
+  <p>Drift Sim on a phone on its side. First what other mobile drift games do, then two layouts for ours. Words as in the
+    glossary: the <b>Gauges</b> (speed, revs, gear), the <b>Drift meter</b>, the <b>Steer buttons</b>, the <b>Pedals</b>
+    (Throttle, Brake, Handbrake) and <b>Clutch kick</b>.</p>
+
+  <h2>1. What others do</h2>
+  <p>App Store screenshots. Most store shots hide the buttons; Hashiriya Drifter's show them.</p>
+  <div class="refs">
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/ab/c7/4e/abc74efc-9e90-334b-ca5e-102cbeffb194/2b442b04-e77a-4e9c-a100-8f1f2db7f6d1_test1_1.png/643x297bb-60.jpg" alt="Hashiriya Drifter" />
+      <div><h3>Hashiriya Drifter</h3><p>Two round ◀ ▶ buttons low on the left. A tall throttle pedal at the right edge and a
+        wide brake pedal beside it. Gear and speed on a small dial top right; the drift score and multiplier in the
+        top middle. <b>The closest to ours.</b></p>
+        <a href="https://apps.apple.com/us/app/id1467291840">App Store</a></div></div>
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/f7/0e/e7/f70ee7e1-b651-864b-9d51-ccae40f31e2e/001ed28c-c8c5-45c9-b72e-4384d8b6abf9_test1_2.png/643x297bb-60.jpg" alt="Hashiriya Drifter, night" />
+      <div><h3>Hashiriya Drifter, mid-drift</h3><p>Everything sits in the corners; the middle third of the screen is all car
+        and road. Buttons are see-through, so the road shows through them.</p>
+        <a href="https://apps.apple.com/us/app/id1467291840">App Store</a></div></div>
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple115/v4/08/85/a9/0885a95e-6448-a1eb-c53b-37653cbe1cfa/2245d724-2672-4043-93d6-b50221d6daaa_IphoneX_6.5Inch_-_Universal_U00232.jpg/643x297bb-60.jpg" alt="Torque Drift" />
+      <div><h3>Torque Drift</h3><p>The gear, a segmented rev bar and the speed in one small cluster at the bottom middle,
+        between the thumbs, where the eye already is. The score sits top middle. Torque Drift also offers an on-screen wheel,
+        a gear lever and a clutch (from play; the shot hides them).</p>
+        <a href="https://apps.apple.com/us/app/id1200357146">App Store</a></div></div>
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource124/v4/56/82/a6/5682a679-4d65-3bc7-9653-ae3c98d58494/a35b6782-c6d3-45f6-ba46-08c7797a7444_WX20201223-025830@2x.png/643x297bb-60.jpg" alt="FR Legends" />
+      <div><h3>FR Legends</h3><p>A round tacho with the gear top right; the drift call (“Mimicking +2.0”) floats in the
+        middle above the car. Its controls (from play): ◀ ▶ bottom left, gas and brake bottom right, the handbrake above them;
+        clutch kick is done by blipping the handbrake with the gas held.</p>
+        <a href="https://apps.apple.com/us/app/id1435740083">App Store</a></div></div>
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/PurpleSource211/v4/4b/a1/47/4ba1476a-8c60-2a05-0c29-e844609637d7/c8507293-9518-4705-9fee-85db8a8d4538_1_ENGL_6.5.jpg/643x297bb-60.jpg" alt="CarX Drift Racing 2" />
+      <div><h3>CarX Drift Racing 2</h3><p>The shot shows no buttons. In the game (from play) you choose the steering in
+        settings: tilt, ◀ ▶ buttons or an on-screen wheel, with the pedals on the right; the layout can be moved.</p>
+        <a href="https://apps.apple.com/us/app/id1198510863">App Store</a></div></div>
+    <div class="ref"><img src="https://is1-ssl.mzstatic.com/image/thumb/Purple116/v4/1f/fc/4c/1ffc4c91-8090-1079-9805-8e0d7e21201c/pr_source.png/643x297bb-60.jpg" alt="Absolute Drift" />
+      <div><h3>Absolute Drift</h3><p>The quietest screen of all: score and time small in the top left, nothing else.
+        A reminder that a drift game can show very little.</p>
+        <a href="https://apps.apple.com/us/app/id1356770278">App Store</a></div></div>
+  </div>
+  <p style="margin-top:14px"><b>What they agree on:</b> steering low on the left, the pedals low on the right with the
+    throttle at the very edge; the score top middle; the gear big and the speed beside it; see-through buttons; nothing in
+    the middle third.</p>
+
+  <h2>2. Two layouts for ours</h2>
+  <div class="tools">
+    <label><input type="checkbox" id="reach" checked /> Show thumb reach</label>
+    <label><input type="checkbox" id="notes" checked /> Show notes</label>
+    <label><input type="checkbox" id="mirror" /> Left-handed (mirror)</label>
+  </div>
+
+  <h3>A · Tidy what we have <span class="pick">recommended</span></h3>
+  <p>The same buttons, moved to where the references put them. The Gauges become one cluster in the bottom middle; the
+    Drift meter takes the top middle; Reset and Settings shrink to icons in the top left. Clutch kick sits above Throttle.</p>
+  <div class="phone layout" id="a">
+    <div class="scene"><div class="smoke"></div><div class="car"></div></div>
+    <div class="ui">
+      <div class="b small" style="left:4cqw; top:4cqh; width:8cqh; height:8cqh">⟲</div>
+      <div class="b small" style="left:calc(4cqw + 10cqh); top:4cqh; width:8cqh; height:8cqh">⚙</div>
+      <div class="meter" style="top:4cqh"><span><small>Angle</small> 38°</span><span class="score">12 480</span><span><small>Speed</small> 72</span></div>
+      <div class="cluster" style="left:50%; bottom:4cqh; transform:translateX(-50%)">
+        <div class="gear">3</div><div><div class="revs"><i></i></div><div class="spd">72 <small>km/h</small></div></div>
+      </div>
+      <div class="side">
+        <div><div class="reach" style="left:-14cqh; bottom:-24cqh; width:80cqh; height:80cqh"></div>
+          <div class="b" style="left:4cqw; bottom:5cqh; width:14cqw; height:30cqh">◀</div>
+          <div class="b" style="left:19.5cqw; bottom:5cqh; width:14cqw; height:30cqh">▶</div>
+          <div class="b ghost small" style="left:4cqw; bottom:38cqh; width:14cqw; height:12cqh">▼<small>Manual gears</small></div>
+          <div class="b ghost small" style="left:19.5cqw; bottom:38cqh; width:14cqw; height:12cqh">▲</div>
+        </div>
+        <div><div class="reach" style="right:-14cqh; bottom:-24cqh; width:80cqh; height:80cqh"></div>
+          <div class="b go" style="right:4cqw; bottom:5cqh; width:14cqw; height:44cqh">Throttle</div>
+          <div class="b kick small" style="right:4cqw; bottom:52cqh; width:14cqw; height:12cqh">Clutch<br>kick</div>
+          <div class="b stop" style="right:19.5cqw; bottom:5cqh; width:14cqw; height:28cqh">Brake</div>
+          <div class="b hb small" style="right:19.5cqw; bottom:36cqh; width:14cqw; height:14cqh">Handbrake</div>
+        </div>
+      </div>
+      <div class="note" style="left:36cqw; bottom:26cqh">Gauges: one glance down<br>between the thumbs</div>
+      <div class="note" style="left:62cqw; top:22cqh">Drift meter only<br>during a Drift</div>
+    </div>
+  </div>
+  <ul class="diff">
+    <li>Moves: the Gauges (top right → bottom middle), Reset and Settings (words → icons). New: Clutch kick.</li>
+    <li>▲ ▼ show only with Manual gears on (dashed here).</li>
+    <li>Throttle stays the biggest and nearest the edge: the thumb lives there in a Drift.</li>
+  </ul>
+
+  <h3 style="margin-top:28px">B · Round, in thumb arcs</h3>
+  <p>Buttons laid on the arc the thumb sweeps from its resting point, like Hashiriya Drifter's. The left thumb gets a
+    steering slider (a drag, like a wheel) in place of ◀ ▶; the Gauges become a round dial top right; Handbrake and Clutch
+    kick sit on the right thumb's arc.</p>
+  <div class="phone layout" id="b">
+    <div class="scene"><div class="smoke"></div><div class="car"></div></div>
+    <div class="ui">
+      <div class="b small" style="left:4cqw; top:4cqh; width:8cqh; height:8cqh">⟲</div>
+      <div class="b small" style="left:calc(4cqw + 10cqh); top:4cqh; width:8cqh; height:8cqh">⚙</div>
+      <div class="meter" style="top:4cqh"><span><small>Angle</small> 38°</span><span class="score">12 480</span><span><small>Speed</small> 72</span></div>
+      <div class="dial" style="right:4cqw; top:4cqh"><div class="g">3</div><div class="s">72</div></div>
+      <div class="side">
+        <div><div class="reach" style="left:-14cqh; bottom:-24cqh; width:80cqh; height:80cqh"></div>
+          <div class="slider" style="left:4cqw; bottom:8cqh; width:32cqw; height:18cqh"><i></i></div>
+        </div>
+        <div><div class="reach" style="right:-14cqh; bottom:-24cqh; width:80cqh; height:80cqh"></div>
+          <div class="b go round" style="right:5cqw; bottom:6cqh; width:26cqh; height:26cqh">Throttle</div>
+          <div class="b stop round" style="right:calc(5cqw + 28cqh); bottom:5cqh; width:20cqh; height:20cqh">Brake</div>
+          <div class="b hb round small" style="right:calc(5cqw + 22cqh); bottom:28cqh; width:17cqh; height:17cqh">Hand<br>brake</div>
+          <div class="b kick round small" style="right:4cqw; bottom:36cqh; width:15cqh; height:15cqh">Clutch<br>kick</div>
+        </div>
+      </div>
+      <div class="note" style="left:8cqw; bottom:30cqh">Slider: the thumb's place<br>is the wheel's angle</div>
+    </div>
+  </div>
+  <ul class="diff">
+    <li>Prettier and closer to the references, but round buttons are smaller targets, and a slider means a new steering
+      model (the thumb sets the angle, not “wind toward full lock”).</li>
+    <li>The dial in the top right asks the eyes to leave the car.</li>
+  </ul>
+
+  <h2>3. Open questions for the grilling</h2>
+  <p>Steering: buttons, tilt or a slider (or a choice in Settings)? · Is Clutch kick its own button, or Handbrake tapped with
+    Throttle held, as FR Legends does? · A clutch button for old cars? · Where ▲ ▼ go with Manual gears · Left-handed:
+    a mirror switch? · What Settings holds.</p>
+
+  <footer>Screenshots are the App Store's, linked rather than copied, for reference only. Mockups made 2026-12-01 for DSM.</footer>
+</main>
+<script>
+  const t = (id, cls) => { const el = document.getElementById(id);
+    const set = () => document.querySelectorAll('.layout').forEach(p => p.classList.toggle(cls, el.checked));
+    el.addEventListener('change', set); set(); };
+  t('reach', 'show-reach'); t('notes', 'show-notes'); t('mirror', 'mirror');
+</script>
+</body>
+</html>

@@ -107,3 +107,11 @@ gave nothing (its search battle hung, its code mode built a game). They agreed o
 and fixing the combined slip (a locked rear keeps about 71% of its side grip today); Gabriel settled
 the six splits. The aim grew into a template to tune here and carry into Roblox. Plan DSM-P2 with
 cards DSM-12 to DSM-18; DSM-7 now waits on DSM-17 and DSM-18.
+
+Designed the screen layout (Gabriel's "HUD", now the glossary's Screen layout): App Store shots of
+Hashiriya Drifter, Torque Drift, FR Legends, CarX Drift Racing 2 and Absolute Drift, and two mockups
+in [research/layout-design.html](research/layout-design.html). A grill settled layout A, the Steer
+buttons for now, a Clutch kick the Player slides (button above Throttle, down onto Throttle), a Gear
+flick on the Steer buttons, Mirror, mph by default, Button size and Chase cam views in Settings
+([decision 0007](decisions/0007-screen-layout-and-controls.md)). The cards wait: Gabriel wants the
+design system hooked up first so he can edit the phone screen himself.
