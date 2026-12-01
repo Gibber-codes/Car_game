@@ -1,5 +1,94 @@
 # Log
 
+## 2026-12-01 (DSM-22)
+
+DSM-22, test-first: the Sound, made in code with Web Audio (`src/sound.ts`, no files): an engine note
+(rpm / 30 Hz, louder with throttle), tyre squeal from slip on tarmac, a clunk per gear change, and a
+wall thump from `wall.impact` (1 m/s or more, louder the harder). Behind a Sound switch in Settings,
+off by default (`SOUND_DEFAULT`) and kept on the phone like Manual gears; the AudioContext is made
+only on a tap once Sound is on. Going live means setting `SOUND_DEFAULT` to true and changing the
+phone test "on a fresh phone Sound is off" (in CLAUDE.md). Review found iPhone Safari never starts
+audio from a touch-down alone: taps now unlock on `pointerup`, click and key, and keep asking until
+the sound runs. The phone test copies iOS (a touch-down alone doesn't count): it fails on the old
+wiring. Older iPhones fall back to `webkitAudioContext`. Commits cca7d8d and 58a6c81 (after merging
+DSM-21's wall). 120 tests, typecheck and 18 e2e pass. Left: Reset in a high gear plays a gear clunk;
+a Line lock burnout at a standstill makes no squeal (it fades with car speed, not wheel spin). Never
+heard on a real phone; every sound number is a first guess.
+
+## 2026-12-01 (DSM-20)
+
+DSM-20, test-first: the figure-8 track replaces the Drift pad. `src/place.ts` is now centreline paths
+with widths and `onRoad` (within half a width, or on a curb; else grass at 0.55); `src/view/track.ts`
+draws road with a sun sheen, red-and-white curbs, edge lines, a dashed centre line, a chequered start
+line before the crossing, grass bright near and dark far, sky gradient and a sun disc (two small
+shaders, no images). `car.ts` changed in the road check only. The car spawns 50 m back on a straight.
+Found by looking: the road ribbon and one curb were wound facing down and culled; flipped. Physics
+tests moved to their own open pad (first rounded, then 1 m strips so its ends are square like the old
+one). `E2E_PORT` sets the e2e port (default 5212). The hub refused a start from outside its page, so
+the look was checked on a build preview on 5233, stopped after. Main had reverted the merge (dd8733f);
+merged main back and reapplied it (b8af235), and moved DSM-17's two helps tests onto the tests' pad
+(2b5cdf3). Finding: DSM-17's weave test with self-align off only passes because the car runs onto grass
+at x = 60 on the square pad; on a longer pad it peaks at 6°, so it measures the grass too. 102 tests,
+typecheck and 15 e2e pass. Phone checks left for Gabriel.
+
+## 2026-12-01 (DSM-17)
+
+DSM-17, test-first: Drift Lab's three helps in the Driver (`src/sim/driver.ts`), knobs under
+`driver.helps` in `src/tuning.json`. Self-aligning steer (`selfAlign()`, 0.6): when the Player lets go
+in a slide the fronts line up with the front axle's line of travel, faded in over `steerSlipDeg` to
+twice that of rear slip, above `steerFullLockSpeed`; named so DSM-7's Drift hold can extend it. Spin
+guard (0.3, `spinGuardDeg` 45): past 45° of body slip, eased over 10°, it cuts the Player's throttle
+and pulls the steer toward the slide; forward gears only. Wheelspin limit (1 = off): caps the throttle
+as the rears pass the road's speed (a launch at 0.2 held wheelspin near 0.23 against 0.68 off); not
+in a Line lock. Also fixed DSM-16's leftover: `steerReturnPerSecond` 4 → 10, and the Driver turns at
+that rate toward a slide too, so counter-steer from full lock to 35° takes about 0.17 s, not 0.41 s.
+The weave test passes unchanged; a new test shows self-align is what keeps it straight (helps off, the
+back steps out to about 17°). The meter's "spin past the limit" test now runs with helps off, as the
+helps catch that script. Choice in [decision 0006](decisions/0006-self-align-knob-is-strength.md).
+Commit 793bd38 on `claude/dsm-17-helps-a50f0e`, card in review; 96 tests, typecheck and 15 e2e pass.
+
+## 2026-12-01 (DSM-15)
+
+DSM-15, test-first: the low-speed clamp in `src/sim/car.ts`. Below `car.tyre.clampSpeed` (3 m/s) each
+wheel's side force is capped at `clampShare` (0.5) of what would stop its sideways slide in one
+substep (the wheel's share of mass, coupled with yaw); full below half the clamp speed, fading out by
+3 m/s, so a drift is untouched. `clampSpeed` 0 turns it off. Tests: rolling sideways at 1 m/s with a
+touch of throttle, no wheel's side force changes sign, for the current tyre and for sharper ones
+(peaks at 4° and 2°); a 20 m/s drift ends the same with the clamp on or off. Finding: with the current
+tyre (8° peak) the car did not shiver at 1 m/s even before, as DSM-14's 3 m/s slip floor already
+softens it; with a 2–4° peak the side force flipped up to 424 times a second. So for now the clamp
+guards later tuning (DSM-16, DSM-17) rather than fixing something visible. The card said the clamp
+replaces a 4 m/s slip floor; DSM-14 had already made it 3, kept. Merge of main clashed with DSM-16's
+`turnWheels` in `car.ts`; both kept. Commits 44eba15 and merge 0b08a16 on
+`claude/dsm-15-low-speed-clamp-9e42de`, card in review; 88 tests, typecheck and e2e pass.
+
+## 2026-12-01 (DSM-14)
+
+DSM-14, test-first: `src/sim/tyre.ts` is now Drift Lab's tyre (decision 0005), replacing the Magic
+Formula. Slip is (vx − ωR, vy) over max(|v|, |ωR|, 3 m/s); one curve on |slip| / peak rises
+1 − (1 − s)³ to the peak, then eases down to a flat plateau at `slideGrip` (0.86), reached at twice
+the peak slip (the card gave no width for the fall, so that was chosen). `tyreForce` takes a new last
+argument, `rear`. Tuning: `grip` 1.05, `rearGrip` 0.94, `peakSlipDeg` 8, `slideGrip` 0.86;
+`loadSensitivity` and the old Magic Formula numbers are gone. New `test/tyre.test.ts`: the force holds
+at 0.86 of peak however far it slides; a locked rear at 3° gives about 5% of peak side force; force
+never falls with wheel spin before the peak (the wheel solve needs it).
+Knock-on changes: `steerSlipDeg` 6 → 3 (the rear, at 0.94 of the front's grip and no load
+sensitivity, lets go first, so 3.5 and up spun in the held-corner tests; costs about 0.8 g in a held
+corner, DSM-16's setting, DSM-16 told, DSM-17's spin guard may let it rise). The Drift meter's flick
+script is now a 0.4 s handbrake at 0.3 throttle with counter-steer (the old 0.8 s flick at full
+throttle always spins now). The handbrake test measures "drags the car back" against each rear
+wheel's own travel, since the car now swings past 90°. Commit 206a8df on
+`claude/dsm-14-drift-lab-tyre-7a3f18`, card in review. The phone test (`npm run e2e`) was not run.
+
+## 2026-12-01 (DSM-19)
+
+DSM-19, test-first: the Driver's downshift blip divided by a hard-coded 500 rpm; it is now
+`driver.blipRpm` in `src/tuning.json` (500, so the feel is the same), typed in `src/sim/index.ts`. The
+test taps down from third to second at 25.5 m/s and checks a small `blipRpm` gives full throttle and a
+large one a gentle blip (the `script` helper takes an optional Tuning). The Burnout dump's 500 is the
+bite's spread round `burnoutRpm`, a different knob, left alone. Commit abc5f99 on
+`claude/dsm-19-shift-blip-c74a63`, card in review.
+
 ## 2026-11-30
 
 Grilled the remaster of Car_game (the 2D drift sim) into Drift Sim: 3D, TypeScript, three.js and
@@ -101,9 +190,29 @@ knobs, drifts on purpose and cheap; then a feel test of both. Recorded 16fa977's
 
 ## 2026-12-01
 
+Reverse steering fix, test-first (commit 346a381 on `claude/reverse-steer-lock-27a592`, not merged or
+pushed; no card): `steerAngle` compared the signed `forward` with `steerFullLockSpeed`, so reversing
+(negative) always gave full lock and a held Steer button whipped the car round at reverse's top speed.
+It now uses `Math.abs(forward)`, and the travel-direction limit measures the front's line of travel
+the other way round in reverse (`atan2(-left, |forward|)`), so reversing gets the same lock as going
+forwards at the same speed. One test under "steering" in `test/sim.test.ts` (12 m/s, full steer both
+ways, sideways 0 and ±1 mirrored) failed first. 69 tests and typecheck pass. The control chat merges it.
+
+DSM-13, test-first (commit f2efda7 on `claude/dsm-13-frame-cap-fda883`, not merged or pushed): `stepSim`
+now caps a frame at `MAX_FRAME` (0.1 s), so a tab back after 5 s slows the game instead of running 600
+substeps. One test under "a long frame" in `test/sim.test.ts`: a 5 s frame leaves the car where a 0.1 s
+one does, with `carry` under a substep; it failed first (x ≈ 118.8 m). 68 tests and typecheck pass.
+The card still needs the control chat: move it on and note the commit.
+
 The research ran: Claude deep research, Opus on the second account (web only) and Gemini (its CLI is
 no longer supported, so gemini.google.com in Chrome) answered brain/research/question.md; LM Arena
 gave nothing (its search battle hung, its code mode built a game). They agreed on keeping the skeleton
 and fixing the combined slip (a locked rear keeps about 71% of its side grip today); Gabriel settled
 the six splits. The aim grew into a template to tune here and carry into Roblox. Plan DSM-P2 with
 cards DSM-12 to DSM-18; DSM-7 now waits on DSM-17 and DSM-18.
+
+Grilled how drifting goes next, comparing three sims: this one, LMA's Drift Lab (its 14-row design
+table and Balanced preset read from its page) and the friend's Roblox `DriftController` (964 lines,
+read in Studio). Gabriel asked for the car to drift like Drift Lab: decision 0005 takes its tyre,
+steering and help calls on this car's four wheels, replacing the morning's consensus where they
+differ. DSM-14 to DSM-18 rewritten to match; a new card moves the shift blip's 500 rpm to the Tuning.

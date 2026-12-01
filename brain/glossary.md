@@ -11,8 +11,19 @@ _Avoid_: driver, user
 **Driver**:
 The pre-programmed helper that drives alongside the **Player**: it works the clutch, holds a
 **Drift** when the **Player** lets go of the steering, smooths the throttle and chooses gears.
-Each **Driver** has its own feel.
+Each **Driver** has its own feel and a skill: the **Player** picks one apart from the car, better
+ones are unlocked as the **Player** goes, and a more skilled **Driver** lets the **Player** control
+a car's **Quirks** well enough to pull off stunts.
 _Avoid_: assist, co-driver, AI, bot
+
+**Quirk**:
+A way one car handles unlike the others, such as an old car that snaps loose or bogs down; harder
+to control, and the stuff stunts are made of.
+_Avoid_: bug, flaw
+
+**The Compensator**:
+The first and nicest car, so forgiving it makes up for what the **Player** can't do yet. The cars
+asking the most skill are old, rough ones with the most **Quirks**.
 
 **Drift hold**:
 The **Driver** keeping a little counter-steer when the **Player** lets go of the steering, so the
@@ -82,16 +93,20 @@ _Avoid_: follow cam
 
 ## Places and parts
 
-**Drift pad**:
-A big, flat, open space of tarmac with **Cones**, set in grass, for drifting and tuning; the first
-place to drive.
-_Avoid_: map, level, track
-
 **Track**:
-A place with a course to drive, not yet built; never the **Drift pad**.
+The place to drive since DSM-20 (2026-12-01): a figure 8 of 12 m road, about 300 m end to end,
+crossing in the middle, with a smaller twisty inner track (8 m) in each loop, set in grass. It is
+centreline paths with widths (`figureEight` in `src/place.ts`); a point is road within half a width
+of a path, else grass. The old **Drift pad** (an open rectangle of tarmac) is gone from the game;
+the physics tests keep a square pad of their own.
+_Avoid_: map, level
+
+**Curb**:
+The red-and-white edge of an inner track, 1 m wide and flat; it grips like road.
 
 **Cone**:
-A marker on the **Drift pad** to drift round; one that is hit tips over.
+A marker to drift round; one that is hit tips over. None on the figure-8 for now (DSM-20 took them
+off), though the game still supports them.
 
 **Garage**:
 The screen where the **Player** changes the car and picks a **Driver**: tuning, **Engine swaps**,
