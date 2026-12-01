@@ -2,7 +2,7 @@ import { expect, test, type CDPSession, type Page } from "@playwright/test";
 
 interface Seen {
   controls: { steer: number; throttle: number; brake: number; handbrake: number; manualGears: boolean };
-  snapshot: { position: { x: number; y: number }; speed: number; driven: { steer: number }; engine: { gear: number; rpm: number } };
+  snapshot: { position: { x: number; y: number }; speed: number; driven: { steer: number }; engine: { gear: number; rpm: number }; meter: { active: boolean; score: number } };
 }
 
 /** The game's read-only window for tests: the Player's controls and the latest snapshot. */
@@ -175,6 +175,24 @@ test("the settings sheet turns Manual gears on, and the shift buttons change gea
   await touch.press(1, "shift-down");
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).snapshot.engine.gear).toBe(1);
+});
+
+test("the Drift meter shows the angle, speed and score during a Drift, and only then", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("drift-meter")).toBeHidden();
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await expect.poll(async () => (await game(page)).snapshot.speed, { timeout: 10000 }).toBeGreaterThan(18);
+  await touch.press(2, "steer-left");
+  await touch.press(3, "handbrake");
+  await expect.poll(async () => (await game(page)).snapshot.meter.active, { timeout: 5000 }).toBe(true);
+  await touch.lift(3);
+  await expect(page.getByTestId("drift-meter")).toBeVisible();
+  await expect(page.getByTestId("drift-angle")).toHaveText(/^\d+°$/);
+  await expect.poll(async () => Number((await page.getByTestId("drift-score").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(0);
+  await touch.lift(2);
+  await touch.lift(1);
+  await expect(page.getByTestId("drift-meter")).toBeHidden({ timeout: 8000 });
 });
 
 test("held upright, the game asks you to turn your phone", async ({ page }) => {

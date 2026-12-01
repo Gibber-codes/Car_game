@@ -34,6 +34,11 @@
       .revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
       .revs > div { height: 100%; width: 0; background: linear-gradient(90deg, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
       .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
+      .drift-meter { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: baseline;
+        padding: 6px 16px; border-radius: 14px; background: rgba(15, 17, 22, .45); text-shadow: 0 1px 3px #000; }
+      .drift-meter[hidden] { display: none; }
+      .drift-score { font: 800 30px system-ui, sans-serif; color: #ffd24d; }
+      .drift-meter small { opacity: .75; font-size: 14px; }
       .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
       .sheet[hidden] { display: none; }
       .sheet > div { background: #1a1d24; border-radius: 16px; padding: 18px 22px; min-width: 260px; display: grid; gap: 14px; }
@@ -59,6 +64,11 @@
       <div class="speed" data-testid="speed">0 km/h</div>
       <div class="revs" data-testid="rpm" data-rpm="0"><div></div></div>
       <div class="gear" data-testid="gear">1</div>
+    </div>
+    <div class="drift-meter" data-testid="drift-meter" hidden>
+      <div><small>Angle</small> <span data-testid="drift-angle">0°</span></div>
+      <div class="drift-score" data-testid="drift-score">0</div>
+      <div><small>Speed</small> <span data-testid="drift-speed">0 km/h</span></div>
     </div>
     <div class="sheet" data-testid="settings-sheet" hidden>
       <div>
