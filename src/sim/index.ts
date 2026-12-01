@@ -11,6 +11,8 @@ export interface Engine {
   inertia: number;
   frictionNm: number;
   frictionPerKrpm: number;
+  /** The extra drag of a closed throttle, Nm per 1,000 rpm, gone at full throttle: engine braking. */
+  pumpingPerKrpm: number;
   curve: number[][];
 }
 
@@ -23,10 +25,17 @@ export interface Tuning {
     /** The share of the car's weight on the front wheels, 0 to 1. */
     frontWeight: number;
     trackWidth: number;
+    /** The front's share of the weight moved sideways in a turn, 0 to 1: above frontWeight, the car understeers. */
+    rollFront: number;
     cgHeight: number;
     wheelRadius: number;
     wheelInertia: number;
+    /** The front wheels' full lock at a crawl, degrees. */
     steerLockDeg: number;
+    /** Up to this speed, m/s, the whole lock is there; above it, it shrinks with the square of the speed. */
+    steerFullLockSpeed: number;
+    /** At speed the front wheels turn no further than this past the way the front axle is travelling, degrees: about the tyres' peak slip angle. */
+    steerSlipDeg: number;
     /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
     brakeNm: number;
     brakeBias: number;

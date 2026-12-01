@@ -14,7 +14,7 @@ export interface Seen {
 /**
  * The Driver between the Player's buttons and the car. It winds the wheel and eases the pedals; works
  * the clutch (it bites with the revs, so a launch slips and the engine never stalls; dips for each
- * shift and for the Handbrake; and comes back in over a moment); chooses gears by the road's speed,
+ * shift, blipping the throttle to match the revs, and for the Handbrake; and comes back in over a moment); chooses gears by the road's speed,
  * never by wheelspin, unless the Player has Manual gears; puts it in reverse when Brake is held at a
  * standstill; and does the Line lock for a Burnout.
  */
@@ -74,7 +74,9 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
 
   return {
     steer: toward(was.steer, c.steer, (returning ? d.steerReturnPerSecond : d.steerWindPerSecond) * h),
-    throttle: shifting ? 0 : pedal(was.throttle, wantThrottle),
+    // Mid-shift, the clutch out, it blips the throttle to bring the revs up to the new gear's, so the
+    // clutch bites without the engine dragging the rear wheels: a downshift under braking stays straight.
+    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / 500) : pedal(was.throttle, wantThrottle),
     brake: pedal(was.brake, lineLock ? 1 : wantBrake),
     handbrake: c.handbrake,
     gear,

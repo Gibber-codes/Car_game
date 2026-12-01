@@ -6,11 +6,14 @@
     "wheelbase": 2.5,
     "frontWeight": 0.52,
     "trackWidth": 1.5,
+    "rollFront": 0.65,
     "cgHeight": 0.5,
     "wheelRadius": 0.33,
     "wheelInertia": 1.2,
-    "steerLockDeg": 30,
-    "brakeNm": 2400,
+    "steerLockDeg": 32,
+    "steerFullLockSpeed": 3,
+    "steerSlipDeg": 6,
+    "brakeNm": 3400,
     "brakeBias": 0.7,
     "handbrakeNm": 1500,
     "engine": "2.0T_4cyl",
@@ -28,14 +31,14 @@
     "tyre": {
       "muLong": 1.1,
       "muLat": 1.2,
-      "bLong": 10,
-      "bLat": 9,
+      "bLong": 12,
+      "bLat": 12,
       "cLong": 1.65,
-      "cLat": 1.3,
-      "eLong": 0.97,
-      "eLat": 0.97,
+      "cLat": 1.45,
+      "eLong": 0.5,
+      "eLat": 0.3,
       "refLoad": 4000,
-      "loadSensitivity": 0.1
+      "loadSensitivity": 0.2
     }
   },
   "driver": {
@@ -70,6 +73,7 @@
       "inertia": 0.2,
       "frictionNm": 15,
       "frictionPerKrpm": 3.1,
+      "pumpingPerKrpm": 6,
       "curve": [
         [1000, 120],
         [1500, 180],
@@ -86,6 +90,7 @@
       "inertia": 0.3,
       "frictionNm": 20,
       "frictionPerKrpm": 3.1,
+      "pumpingPerKrpm": 6,
       "curve": [
         [800, 220],
         [1800, 420],
@@ -100,6 +105,7 @@
       "inertia": 0.16,
       "frictionNm": 12,
       "frictionPerKrpm": 3.1,
+      "pumpingPerKrpm": 6,
       "curve": [
         [1000, 90],
         [3000, 120],

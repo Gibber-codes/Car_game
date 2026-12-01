@@ -275,6 +275,78 @@ describe("wheel spin", () => {
   });
 });
 
+describe("grip at normal speeds", () => {
+  const deg = Math.PI / 180;
+  /** How far the car is travelling off where it points, radians: its body slip. */
+  const bodySlip = (s: ReturnType<typeof readSim>) => Math.atan2(s.velocity.left, Math.max(0.1, s.velocity.forward));
+  const worst = (shots: ReturnType<typeof record>, of: (s: ReturnType<typeof readSim>) => number) => Math.max(...shots.map((s) => Math.abs(of(s))));
+
+  it("a steady corner at moderate speed holds a small slip angle at every tyre and never spins", () => {
+    for (const speed of [15, 25]) {
+      const corner = record({ steer: 1, throttle: 0.3 }, 5, speed);
+      const settled = corner.slice(2 * 120);
+      for (const w of WHEELS) expect(worst(settled, (s) => s.wheels[w].slipAngle) / deg, `${w} at ${speed} m/s`).toBeLessThan(9);
+      expect(worst(corner, bodySlip) / deg, `body slip at ${speed} m/s`).toBeLessThan(8);
+      // Turning left the whole way, at a steady rate, and still going most of the speed it started at.
+      expect(Math.min(...settled.map((s) => s.yawRate)), `${speed} m/s`).toBeGreaterThan(0.1);
+      expect(corner.at(-1)!.speed, `${speed} m/s`).toBeGreaterThan(speed * 0.7);
+    }
+  });
+
+  it("held full over at speed, the steering winds on only what the fronts can use: they never plough on past their grip", () => {
+    const corner = record({ steer: 1 }, 3, 30);
+    expect(worst(corner, (s) => s.wheels.frontLeft.slipAngle) / deg).toBeLessThan(tuning.car.steerSlipDeg + 2);
+    expect(worst(corner, (s) => s.wheels.frontRight.slipAngle) / deg).toBeLessThan(tuning.car.steerSlipDeg + 2);
+    // At a crawl the whole lock is there: a tight turn, the car pointing well round within the second.
+    const slow = record({ steer: 1, throttle: 0.3 }, 2, 4);
+    expect(slow.at(-1)!.yaw).toBeGreaterThan(1.2);
+  });
+
+  it("the faster the car, the wider the turn the same held steer gives", () => {
+    const radius = (speed: number) => {
+      const s = record({ steer: 1, throttle: 0.3 }, 3, speed).at(-1)!;
+      return s.speed / s.yawRate;
+    };
+    const slow = radius(8), mid = radius(15), fast = radius(25);
+    expect(mid).toBeGreaterThan(slow * 1.5);
+    expect(fast).toBeGreaterThan(mid * 1.5);
+  });
+
+  it("braking hard in a straight line stays straight, slows at close to 1 g, and the fronts keep turning", () => {
+    const all = record({ brake: 1 }, 5, 30);
+    const stop = all.slice(0, all.findIndex((s) => s.speed === 0) + 1);
+    const seconds = stop.length / 120;
+    expect(30 / seconds / 9.81).toBeGreaterThan(0.7);
+    expect(30 / seconds / 9.81).toBeLessThan(1.1);
+    expect(Math.abs(stop.at(-1)!.position.y)).toBeLessThan(0.01);
+    expect(Math.abs(stop.at(-1)!.yaw)).toBeLessThan(0.1 * deg);
+    // No wheel locks while there's speed to lock against: the Player can still steer.
+    for (const s of stop.filter((s) => s.speed > 3)) for (const w of WHEELS) expect(Math.abs(s.wheels[w].slipRatio), w).toBeLessThan(0.2);
+  });
+
+  it("lifting off at speed slows the car: engine braking, rolling and the air, but far gentler than the brake", () => {
+    const lift = record({}, 2, 25);
+    const braked = record({ brake: 1 }, 1, 25);
+    const loss = 25 - lift[119]!.speed;
+    expect(loss).toBeGreaterThan(0.6);
+    expect(loss).toBeLessThan(25 - braked.at(-1)!.speed);
+    expect(lift.at(-1)!.speed).toBeLessThan(lift[119]!.speed);
+  });
+
+  it("lifting off mid-corner tightens the line a little but never swings the back out", () => {
+    const run = script((t) => (t < 2 ? { steer: 1, throttle: 0.5 } : { steer: 1 }), 4, 20);
+    expect(worst(run, bodySlip) / deg).toBeLessThan(6);
+    expect(Math.min(...run.slice(120).map((s) => s.yawRate))).toBeGreaterThan(0);
+  });
+
+  it("weaving gently at speed, the car follows its nose and comes back straight", () => {
+    const run = script((t) => ({ steer: t < 0.5 ? 1 : t < 1.2 ? -1 : t < 1.6 ? 1 : 0, throttle: 0.3 }), 4, 25);
+    expect(worst(run, bodySlip) / deg).toBeLessThan(10);
+    expect(Math.abs(bodySlip(run.at(-1)!)) / deg).toBeLessThan(1);
+    expect(Math.abs(run.at(-1)!.yawRate)).toBeLessThan(0.05);
+  });
+});
+
 describe("weight transfer", () => {
   it("cornering hard to the left loads the right-hand wheels; driving straight loads both sides alike", () => {
     const turning = drive({ steer: 1 }, 0.6, 1 / 60, 12);
@@ -360,7 +432,9 @@ describe("the handbrake", () => {
     expect(Math.abs(pulled.wheels.rearLeft.spin)).toBeLessThan(0.5);
     expect(Math.abs(pulled.wheels.rearRight.spin)).toBeLessThan(0.5);
     expect(coasting.wheels.rearLeft.spin).toBeGreaterThan(30);
-    expect(pulled.speed).toBeLessThan(coasting.speed - 2.5);
+    // Coasting has the engine braking it too, so the gap is the locked rears' drag alone.
+    expect(pulled.speed).toBeLessThan(15 - 3);
+    expect(pulled.speed).toBeLessThan(coasting.speed - 1.5);
     // The fronts keep rolling freely: only the rears are braked.
     expect(Math.abs(pulled.wheels.frontLeft.slipRatio)).toBeLessThan(0.01);
     expect(Math.abs(pulled.wheels.frontRight.slipRatio)).toBeLessThan(0.01);

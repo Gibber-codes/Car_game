@@ -62,6 +62,26 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
   };
 };
 
+const DEG = Math.PI / 180;
+
+/**
+ * The front wheels' angle, radians (+ left), for the wheel `steer` (-1..1) with the front axle
+ * travelling at (forward, left) m/s. At a crawl the whole lock is there. At speed a real driver
+ * winds on only as much as the tyres can use, so the lock shrinks with speed and the wheels turn
+ * no further than about the tyres' peak slip angle past the way the front axle is travelling: held
+ * full over, the car corners at the limit of its grip instead of ploughing on with the fronts scrubbing.
+ * The limit only ever takes lock away, never turns the wheels against the Player, and steering
+ * towards the slide (counter-steer) has all of it.
+ */
+export const steerAngle = (car: Tuning["car"], steer: number, forward: number, left: number) => {
+  const lock = car.steerLockDeg * DEG;
+  const want = steer * lock;
+  if (want === 0 || forward <= car.steerFullLockSpeed) return want;
+  const travel = Math.atan2(left, forward);
+  const allow = Math.max(car.steerSlipDeg * DEG, lock * (car.steerFullLockSpeed / forward) ** 2);
+  return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
+};
+
 const onTarmac = (place: Place, x: number, y: number) => Math.abs(x) <= place.tarmac.halfLength && Math.abs(y) <= place.tarmac.halfWidth;
 
 /** One substep of the car: loads, the engine and clutch, tyres and wheel spin, and the body, in that order. */
@@ -84,14 +104,16 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const toRight = (car.mass * b.ay * car.cgHeight) / car.trackWidth;
   const front = weight * car.frontWeight - toBack;
   const rear = weight * (1 - car.frontWeight) + toBack;
+  // The front's share of the sideways shift is set by how stiff its anti-roll bar is against the rear's;
+  // a stiffer front loses grip there first, so the car understeers at the limit rather than spins.
   const load: Record<WheelName, number> = {
-    frontLeft: Math.max(0, front / 2 - toRight * car.frontWeight),
-    frontRight: Math.max(0, front / 2 + toRight * car.frontWeight),
-    rearLeft: Math.max(0, rear / 2 - toRight * (1 - car.frontWeight)),
-    rearRight: Math.max(0, rear / 2 + toRight * (1 - car.frontWeight)),
+    frontLeft: Math.max(0, front / 2 - toRight * car.rollFront),
+    frontRight: Math.max(0, front / 2 + toRight * car.rollFront),
+    rearLeft: Math.max(0, rear / 2 - toRight * (1 - car.rollFront)),
+    rearRight: Math.max(0, rear / 2 + toRight * (1 - car.rollFront)),
   };
 
-  const steer = (c.steer * car.steerLockDeg * Math.PI) / 180;
+  const steer = steerAngle(car, c.steer, forward, left + b.yawRate * toFront);
   const r = car.wheelRadius;
 
   // Each tyre's place on the ground and how fast it moves along and across itself.
