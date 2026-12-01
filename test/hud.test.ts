@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUTTON_SIZES, HUD, hudBoxes, SCREEN, type HudBox, type HudChoices } from "../src/hud/layout";
+import { BUTTON_SIZES, HUD, hudBoxes, SCREEN, type HudBox, type HudChoices } from "../src/parts/hud/layout";
 
 const every: HudChoices[] = [];
 for (const size of BUTTON_SIZES)

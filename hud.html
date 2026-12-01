@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <title>Drift Sim · HUD</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- Only the design system's tokens (colours, fonts), which style nothing by themselves: the bench keeps the game's look. -->
+    <link rel="stylesheet" href="/design-system/css/tokens.css" vite-ignore />
+    <style>
+      /* As the game's screen, with a plain road-grey ground where the 3D scene would be. */
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #3a3d44; color: #e6eaf2; font: 700 15px system-ui, sans-serif; }
+      body { touch-action: none; user-select: none; -webkit-user-select: none; }
+      .hud-bench { position: fixed; top: 110px; bottom: 14px; left: 35vw; right: 35vw; overflow: auto; display: grid; gap: 10px; align-content: start;
+        padding: 12px 14px; border-radius: 14px; background: rgba(15, 17, 22, .7); font-weight: 400; font-size: 13px; touch-action: auto; }
+      .hud-bench label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+      .hud-bench label input[type="range"] { grid-column: 1 / -1; width: 100%; }
+      .hud-bench label.row { display: flex; align-items: center; gap: 8px; }
+      .hud-bench output { color: #9aa1ad; font-variant-numeric: tabular-nums; }
+      .hud-bench pre { margin: 0; padding: 8px; border-radius: 8px; background: #0f1116; min-height: 3.6em; font-size: 12px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <script type="module">
+      import { showHud } from "/src/parts/hud/page.ts";
+      showHud(document.body);
+    </script>
+  </body>
+</html>

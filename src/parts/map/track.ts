@@ -17,7 +17,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { distanceTo, stretches, type Path, type Place, type Point, type Wall } from "../place";
+import { distanceTo, stretches, type Path, type Place, type Point, type Wall } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete and grass, the tyre wall, the sky
 // and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.

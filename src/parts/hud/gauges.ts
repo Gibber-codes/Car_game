@@ -1,4 +1,4 @@
-import type { Snapshot } from "./sim";
+import type { Snapshot } from "../car/sim";
 
 export interface GaugeParts {
   speed: HTMLElement;
@@ -17,7 +17,7 @@ export interface GaugeParts {
 export const createGauges = (p: GaugeParts, redlineRpm: number) => {
   const bar = p.revs.firstElementChild as HTMLElement;
   return {
-    show: (s: Snapshot) => {
+    show: (s: Pick<Snapshot, "speed" | "engine" | "meter">) => {
       const kmh = `${Math.round(s.speed * 3.6)} km/h`;
       p.speed.textContent = kmh;
       p.revs.dataset.rpm = String(Math.round(s.engine.rpm));

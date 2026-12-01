@@ -1,4 +1,4 @@
-import type { Controls } from "./sim";
+import type { Controls } from "../car/sim";
 
 /** A button held by any finger on it: each finger counts until it lifts, so a second one never cancels the first. */
 const holdable = (el: HTMLElement) => {

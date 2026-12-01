@@ -1,4 +1,4 @@
-import type { Place } from "../place";
+import type { Place } from "../../map/place";
 import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
@@ -118,6 +118,8 @@ export interface Tuning {
     damping: number;
     /** The scrape along the wall, as a share of its push. */
     friction: number;
+    /** The most a corner sinks into the tyres, metres, however hard the hit: less than the tyres drawn are deep. */
+    give: number;
   };
   meter: {
     /** Below this speed, m/s, there is no Drift angle. */
@@ -275,7 +277,7 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
     const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
     driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, see(body, sim.tuning.car), SUBSTEP);
     body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP, sim.tuning.wall);
-    if (body.wall.touching && !previous.wall.touching) impact = Math.max(impact, body.wall.into);
+    impact = Math.max(impact, body.wall.hit);
     const c = Math.cos(body.yaw), s = Math.sin(body.yaw);
     meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP);
     carry -= SUBSTEP;

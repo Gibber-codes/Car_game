@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { figureEight, type Place } from "../src/place";
+import { figureEight, type Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
-import { makeCarView } from "../src/design/carView";
-import { pathFacts, planOf } from "../src/design/plan";
+import { makeCarView } from "../src/parts/car/carView";
+import { pathFacts, planOf } from "../src/parts/map/plan";
 
 /** How many times `needle` turns up in `hay`. */
 const count = (hay: string, needle: string) => hay.split(needle).length - 1;

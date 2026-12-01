@@ -1,4 +1,4 @@
-import type { Snapshot } from "./sim";
+import type { Snapshot } from "./parts/car/sim";
 
 /** The phone's saved settings: localStorage, or a stand-in in the tests. */
 export interface Store {

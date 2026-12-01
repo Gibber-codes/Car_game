@@ -30,15 +30,43 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 
 ## Where things are
 
-- `src/sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim`. Pure. Inside: `car.ts` (loads, tyres and the body each substep), `tyre.ts` (Drift Lab's tyre: one curve on the combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts` (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver: steering, pedals, clutch, gears, reverse, Line lock, and its helps: self-aligning steer, the spin guard, the wheelspin limit).
-- `src/tuning.json`: every number (the Tuning), first guesses until tuned.
-- `src/place.ts`: the figure-8 track as centreline paths with widths, curbs and grass edges, inside an oval tyre wall; `surfaceAt` (tarmac, concrete inside the wall, grass edges, grass beyond) and `eightTurns`, the 8's two turn arcs. The wall's push is `pushOff` in `src/sim/car.ts`; `readSim(...).wall` tells the sound a hit's speed. `src/view/track.ts`: its look (rough asphalt and concrete shaders, curbs, paint, the instanced tyre wall, grass, sky, sun). `src/view/scene.ts`: the 3D scene and the Chase cam, no renderer.
-- `src/view/car.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no outside asset or licence; Kenney's CC0 Car Kit was the other choice). Its fronts show the Player's wheel times full lock, all four spin with the simulation's wheel spin.
-- `src/gauges.ts`: the Gauges and the Drift meter on screen.
-- `src/sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30 Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car hits the tyre wall (the snapshot's `wall.impact`). `soundMix` is the pure part the tests read. Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is on.
-- `src/controls.ts`: the Steer buttons, Pedals, Reset and keys into the Player's controls, plain on and off (`src/sim/driver.ts` eases them). `src/main.ts`: wires them up.
-- `design.html` and `src/design/`: the design page at `/design.html`, a second page in the build (the game screen doesn't change). `plan.ts` draws the track from above as SVG from `src/place.ts`'s own data, sizes in metres; `carView.ts` is the game's car on a turntable, steered and rolled. Its first section is the new HUD (layout A, decision 0007) over the game's own view, drawn from `src/hud/layout.ts`: the one place a HUD part's position and size live (points on an 844 × 390 phone, anchored to an edge; Button size, Mirror, Manual gears), for the game to read when the layout's cards are built. Styled live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never copied; without it the page is plain.
-- `test/`: Vitest, through `sim`, `view` and `sound` only. `e2e/`: Playwright on a phone-sized screen.
+The game is split into **parts**, each a folder in `src/parts/` with its own `CLAUDE.md` that
+says what is in it, how to test it and what it may import. Working on one part, read that folder
+and its note; read outside it only what you must. Parts are added as we go (plan GWS-P9).
+
+Each part has a page of its own (`map.html`, `car.html`, `hud.html`, each drawn by its part's
+`page.ts`), opened from Drift Sim's rail in This hub (`server/workspaces.json` in gibber-hub), where
+it is built and tried alone.
+
+- `src/parts/map/`: the track: its shape and surfaces (`place.ts`), its look (`track.ts`) and the
+  plan from above for the design page (`plan.ts`).
+- `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`)
+  and the turntable for the design page (`carView.ts`). The sim reads the map only through
+  `place.ts`.
+- `src/parts/hud/`: what is drawn over the game and pressed: the Gauges and the Drift meter
+  (`gauges.ts`), the Steer buttons, Pedals, Reset and keys (`controls.ts`), and the new layout
+  (A, decision 0007) as data (`layout.ts`), shown on the Style guide and the HUD page.
+
+Shared by every part, in `src/`:
+
+- `main.ts`: wires the parts into the game screen.
+- `view/scene.ts`: the 3D scene and the Chase cam, no renderer; it places the map's track and the
+  car's model.
+- `tuning.json`: every number (the Tuning), first guesses until tuned.
+- `sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30
+  Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car
+  hits the tyre wall (the snapshot's `wall.impact`). `soundMix` is the pure part the tests read.
+  Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is
+  on.
+- `landscape.ts`: locks the phone to landscape on the first touch.
+- `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
+  one page (the HUD's new layout, the map's plan and the car's turntable, from their parts). `src/design/styles.ts`
+  and `pages.css` are what the design pages share. Styled
+  live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at
+  `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never
+  copied; without it the page is plain.
+- `test/`: Vitest, through `sim`, `view` and `sound` only. `e2e/`: Playwright on a phone-sized
+  screen.
 
 ## Rules
 

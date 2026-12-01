@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { figureEight } from "../src/place";
-import { createSim, readSim, type Snapshot } from "../src/sim";
+import { figureEight } from "../src/parts/map/place";
+import { createSim, readSim, type Snapshot } from "../src/parts/car/sim";
 import { createSound, soundMix, type Store } from "../src/sound";
 import tuning from "../src/tuning.json";
 

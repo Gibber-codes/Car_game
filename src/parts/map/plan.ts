@@ -1,4 +1,4 @@
-import { stretches, type Path, type Place } from "../place";
+import { stretches, type Path, type Place } from "./place";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, every path's grass edge,

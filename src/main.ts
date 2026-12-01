@@ -1,22 +1,23 @@
 import { WebGLRenderer } from "three";
-import { createControls } from "./controls";
-import { createGauges } from "./gauges";
+import { createControls } from "./parts/hud/controls";
+import { createGauges } from "./parts/hud/gauges";
+import { mountHud } from "./parts/hud/hud";
 import { lockLandscapeOnFirstTouch } from "./landscape";
-import { figureEight } from "./place";
-import { createSim, readSim, stepSim, type Tuning } from "./sim";
+import { figureEight } from "./parts/map/place";
+import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
 import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
-const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
 
 lockLandscapeOnFirstTouch();
+const hud = mountHud(document.body);
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(figureEight, innerWidth / innerHeight);
+const view = createScene(figureEight, innerWidth / innerHeight, (tuning as Tuning).car);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -33,35 +34,8 @@ const reset = () => {
   sim = createSim(tuning as Tuning, figureEight, spawn);
   first = true;
 };
-const controls = createControls(
-  {
-    steerLeft: byTestId("steer-left"),
-    steerRight: byTestId("steer-right"),
-    throttle: byTestId("throttle"),
-    brake: byTestId("brake"),
-    handbrake: byTestId("handbrake"),
-    reset: byTestId("reset"),
-    shiftUp: byTestId("shift-up"),
-    shiftDown: byTestId("shift-down"),
-    settings: byTestId("settings"),
-    sheet: byTestId("settings-sheet"),
-    manualGears: byTestId("manual-gears") as HTMLInputElement,
-    closeSettings: byTestId("close-settings"),
-  },
-  reset,
-);
-const gauges = createGauges(
-  {
-    speed: byTestId("speed"),
-    revs: byTestId("rpm"),
-    gear: byTestId("gear"),
-    meter: byTestId("drift-meter"),
-    driftAngle: byTestId("drift-angle"),
-    driftScore: byTestId("drift-score"),
-    driftSpeed: byTestId("drift-speed"),
-  },
-  (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
-);
+const controls = createControls(hud.buttons, reset);
+const gauges = createGauges(hud.gauges, (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
 
 // Sound: off until the Player turns it on in Settings, and kept on this phone. A phone blocking saved settings gets none kept.
 const store: Store = (() => {
@@ -79,7 +53,7 @@ const sound = createSound(
   },
   (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
 );
-const soundBox = byTestId("sound") as HTMLInputElement;
+const soundBox = hud.sound;
 soundBox.checked = sound.enabled();
 soundBox.addEventListener("change", () => {
   sound.setEnabled(soundBox.checked);

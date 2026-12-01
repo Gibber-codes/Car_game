@@ -1,4 +1,4 @@
-import { surfaceAt, wallReach, type Place, type Surface } from "../place";
+import { surfaceAt, wallReach, type Place, type Surface } from "../../map/place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -27,8 +27,8 @@ export interface Body {
   ax: number;
   ay: number;
   wheels: Record<WheelName, Wheel>;
-  /** Whether a corner is in the tyre wall, and the fastest a corner was moving into it, m/s, before it pushed back. */
-  wall: { touching: boolean; into: number };
+  /** The tyre wall: whether any corner touches it, which of the four do, and the fastest a corner struck it this substep, m/s (0 if none did). */
+  wall: { touching: boolean; corners: readonly boolean[]; hit: number };
 }
 
 export interface Wheel {
@@ -64,7 +64,7 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
     clutchLocked: shaft * RPM > engine.idleRpm,
     ax: 0, ay: 0,
     wheels: { frontLeft: { ...still, spin }, frontRight: { ...still, spin }, rearLeft: { ...still, spin }, rearRight: { ...still, spin } },
-    wall: { touching: false, into: 0 },
+    wall: { touching: false, corners: [false, false, false, false], hit: 0 },
   };
 };
 
@@ -275,7 +275,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   let vy = b.vy + (ax * sin + ay * cos) * h;
   let yawRate = b.yawRate + (mz / car.yawInertia) * h;
 
-  const hit = place.wall && wall ? pushOff(b, car, place.wall, wall) : { fx: 0, fy: 0, mz: 0, touching: false, into: 0 };
+  const hit = place.wall && wall ? pushOff(b, car, place.wall, wall) : { fx: 0, fy: 0, mz: 0, corners: NO_CORNERS, hit: 0 };
   vx += (hit.fx / car.mass) * h;
   vy += (hit.fy / car.mass) * h;
   yawRate += (hit.mz / car.yawInertia) * h;
@@ -292,46 +292,69 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   }
 
   const yaw = b.yaw + yawRate * h;
+  let x = b.x + vx * h, y = b.y + vy * h;
+  // The tyres' bump stop: however hard the hit, no corner ends deeper in than the wall's give. A corner
+  // past it puts the car back to the give and loses its speed into the wall.
+  if (place.wall && wall)
+    for (const [rx, ry] of cornerOffsets(car, yaw)) {
+      const past = pastFace(place.wall, x + rx, y + ry);
+      if (past.depth <= wall.give) continue;
+      x += (past.depth - wall.give) * past.nx;
+      y += (past.depth - wall.give) * past.ny;
+      const toward = -(vx * past.nx + vy * past.ny);
+      if (toward > 0) {
+        vx += toward * past.nx;
+        vy += toward * past.ny;
+      }
+    }
   const lag = Math.min(1, h / LOAD_LAG);
   return {
-    x: b.x + vx * h,
-    y: b.y + vy * h,
-    yaw,
+    x, y, yaw,
     vx, vy, yawRate, spin, steer,
     engineSpin, clutchLocked,
     ax: b.ax + (ax - b.ax) * lag,
     ay: b.ay + (ay - b.ay) * lag,
     wheels,
-    wall: { touching: hit.touching, into: hit.into },
+    wall: { touching: hit.corners.some(Boolean), corners: hit.corners, hit: hit.hit },
   };
+};
+
+const NO_CORNERS: readonly boolean[] = [false, false, false, false];
+/** A corner that has struck the wall counts as touching it until it is this far clear, metres, so a scrape doesn't thump over and over. */
+const LEAVE_WALL = 0.05;
+
+/** The body's four corners from the centre of mass, world frame, at heading `yaw`: the bumpers 0.8 m past each axle, the sides at the track. */
+const cornerOffsets = (car: Tuning["car"], yaw: number) => {
+  const front = car.wheelbase * (1 - car.frontWeight) + 0.8;
+  const back = -(car.wheelbase * car.frontWeight + 0.8);
+  const half = car.trackWidth / 2;
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  return ([[front, half], [front, -half], [back, half], [back, -half]] as const).map(([cx, cy]) => [cx * cos - cy * sin, cx * sin + cy * cos] as const);
+};
+
+/** How far (x, y) is past the wall's face, metres (negative inside), from the ellipse's slope there, and the way back in. */
+const pastFace = (face: NonNullable<Place["wall"]>, x: number, y: number) => {
+  const gx = (2 * (x - face.x)) / (face.rx * face.rx), gy = (2 * (y - face.y)) / (face.ry * face.ry);
+  const g = Math.hypot(gx, gy) || 1;
+  return { depth: (wallReach(face, x, y) - 1) / g, nx: -gx / g, ny: -gy / g };
 };
 
 /**
  * The tyre wall's push on the car, world frame: each corner of the body that is past the wall's face
  * is pushed back square to it by a spring and a damper that only ever pushes, so a hit soaks up most
- * of the speed and gives a little back, and is dragged along the face by the scrape.
+ * of the speed and gives a little back, and is dragged along the face by the scrape. Each corner is
+ * tracked on its own, so the back striking after the nose is a hit of its own; `hit` is the fastest a
+ * corner struck this substep, m/s, 0 if none did.
  */
 const pushOff = (b: Body, car: Tuning["car"], face: NonNullable<Place["wall"]>, wall: Tuning["wall"]) => {
-  // The body's corners from the centre of mass: the bumpers 0.8 m past each axle, the sides at the track.
-  const front = car.wheelbase * (1 - car.frontWeight) + 0.8;
-  const back = -(car.wheelbase * car.frontWeight + 0.8);
-  const half = car.trackWidth / 2;
-  const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
-  let fx = 0, fy = 0, mz = 0, into = 0, touching = false;
-  for (const [cx, cy] of [[front, half], [front, -half], [back, half], [back, -half]] as const) {
-    const rx = cx * cos - cy * sin, ry = cx * sin + cy * cos;
-    const x = b.x + rx, y = b.y + ry;
-    const f = wallReach(face, x, y);
-    if (f < 1) continue;
-    // How far past the face, from the ellipse's slope there, and the way back out (inwards).
-    const gx = (2 * (x - face.x)) / (face.rx * face.rx), gy = (2 * (y - face.y)) / (face.ry * face.ry);
-    const g = Math.hypot(gx, gy);
-    const depth = (f - 1) / g;
-    const nx = -gx / g, ny = -gy / g;
+  let fx = 0, fy = 0, mz = 0, hit = 0;
+  const corners = cornerOffsets(car, b.yaw).map(([rx, ry], k) => {
+    const { depth, nx, ny } = pastFace(face, b.x + rx, b.y + ry);
+    const was = b.wall.corners[k] ?? false;
     const vx = b.vx - b.yawRate * ry, vy = b.vy + b.yawRate * rx;
     const toward = -(vx * nx + vy * ny);
-    touching = true;
-    into = Math.max(into, toward);
+    if (depth < 0) return was && depth > -LEAVE_WALL;
+    if (!was) hit = Math.max(hit, toward);
     const push = Math.max(0, wall.stiffness * depth + wall.damping * toward);
     // The scrape, against the corner's slide along the face.
     const tx = vx + toward * nx, ty = vy + toward * ny;
@@ -341,6 +364,7 @@ const pushOff = (b: Body, car: Tuning["car"], face: NonNullable<Place["wall"]>, 
     fx += px;
     fy += py;
     mz += rx * py - ry * px;
-  }
-  return { fx, fy, mz, touching, into };
+    return true;
+  });
+  return { fx, fy, mz, corners, hit };
 };

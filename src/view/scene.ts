@@ -10,11 +10,13 @@ import {
   Scene,
   type Object3D,
 } from "three";
-import type { Place } from "../place";
-import type { Snapshot } from "../sim";
-import tuning from "../tuning.json";
-import { makeCar, WHEEL_NAMES, type CarShape } from "./car";
-import { makeSky, makeTrack, sunFrom } from "./track";
+import type { Place } from "../parts/map/place";
+import type { Snapshot } from "../parts/car/sim";
+import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
+import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
+
+/** The most a wheel is drawn turning in one frame, radians: under a quarter turn, so it never seems to roll backwards. */
+export const MAX_TURN_PER_FRAME = 1.2;
 
 // The Chase cam's first numbers, guesses to tune by feel.
 const CHASE = { distance: 6.5, height: 2.6, lookHeight: 1, follow: 4 };
@@ -39,8 +41,11 @@ const makeCone = () => {
   return holder;
 };
 
-/** The scene the game draws: the track, the sky, its Cones, the car and the Chase cam. No renderer, so tests can use it. */
-export const createScene = (place: Place, aspect: number, shape: CarShape & { steerLockDeg: number } = tuning.car) => {
+/**
+ * The scene the game draws: the track, the sky, its Cones, the car and the Chase cam. No renderer, so tests can use it.
+ * `shape` is the simulated car's measurements (the sim's `tuning.car`), so the car drawn is the car driven.
+ */
+export const createScene = (place: Place, aspect: number, shape: CarShape) => {
   const scene = new Scene();
   const track = makeTrack(place);
   scene.background = new Color(track.horizon);
@@ -76,7 +81,10 @@ export const createScene = (place: Place, aspect: number, shape: CarShape & { st
     wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = snap.driven.steer * lock;
     for (const name of WHEEL_NAMES) {
       const spinner = wheels[name].spinner;
-      spinner.rotation.z = (spinner.rotation.z - snap.wheels[name].spin * dt) % (2 * Math.PI);
+      // The spoke looks the same every half turn, so past a quarter turn a frame it would seem to
+      // stand still or roll backwards: a wheel spinning faster is drawn at that most.
+      const turned = Math.max(-MAX_TURN_PER_FRAME, Math.min(MAX_TURN_PER_FRAME, snap.wheels[name].spin * dt));
+      spinner.rotation.z = (spinner.rotation.z - turned) % (2 * Math.PI);
     }
     camYaw = camYaw === null || dt === 0 ? yaw : camYaw + turn(camYaw, yaw) * (1 - Math.exp(-CHASE.follow * dt));
     camera.position.set(x - Math.cos(camYaw) * CHASE.distance, CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
