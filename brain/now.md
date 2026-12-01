@@ -7,6 +7,15 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**The drift model template, plan DSM-P2 (decision 0003), 2026-12-01:** three researchers agreed
+([consensus](research/consensus.md)): keep this skeleton, one combined slip, a 4 m/s slip floor, 48°
+of lock, counter-steer and spin-catch assists on the inputs, about 15 knobs, written so a Roblox sim
+can copy it. Cards DSM-12 (Gabriel's feel test first) to DSM-18; DSM-7 waits on them.
+
+**Normal driving tuned on `main` (16fa977):** steering that narrows with speed, tyres with a real peak
+(about 10° of slip angle, 0.15 slip ratio), more load sensitivity, 0.65 of the sideways weight on the
+front so the car understeers at the limit, brakes at about 0.85 g, engine braking, throttle blips.
+
 **DSM-4 merged into `main`, 2026-11-30, not pushed:** the Drift meter. A Drift starts past
 12° and 6 m/s, carries on past 7° and 4 m/s or for a 0.6 s grace (so a swing from left to right is
 one Drift), and ends after it, at once on a spin past 120°, or when the car is too slow. A Drift only
@@ -33,7 +42,7 @@ project, the box car on the Drift pad from the Chase cam, and the button control
 Pedals eased in by the Driver, Reset, a "turn your phone" notice). On a phone the first touch goes
 full screen and locks to landscape; the launcher turns the phone sideways itself (GWS-175).
 
-Next: DSM-7 (the Driver holds the Drift); DSM-5 (Chase cam views) and
+Next: DSM-12, Gabriel's feel test, then plan DSM-P2; DSM-7 after it; DSM-5 (Chase cam views) and
 DSM-6 (Recordings) can run beside them.
 
 - Port **5211**, started from This hub (`server/workspaces.json` in gibber-hub) with `--host
@@ -42,4 +51,4 @@ DSM-6 (Recordings) can run beside them.
 
 ## Open
 
-- Nothing.
+- Nothing: the drift model's splits were decided 2026-12-01 (research/consensus.md).

@@ -92,3 +92,18 @@ the speed on most landscape phones and part of Settings on a small one (now belo
 pass through, and a phone test checks it on this phone and at 667 px); and several tests were too
 weak or had no control run. The real-Drift phone test is reliable one at a time (10 of 10); five
 copies at once on this computer starve each other's frames.
+
+Grilled what to do next with the driving. A friend's Roblox drift sim (also in the works) was read in
+Studio: one client script, all its own forces, raycast suspension, a combined-slip tyre, no diff, and
+drift assists (auto counter-steer, yaw damping). Decided to research the best drift model first
+(decision 0003): one question to Claude deep research, Gemini and LM Arena, scored on stable, few
+knobs, drifts on purpose and cheap; then a feel test of both. Recorded 16fa977's tuning in now.md.
+
+## 2026-12-01
+
+The research ran: Claude deep research, Opus on the second account (web only) and Gemini (its CLI is
+no longer supported, so gemini.google.com in Chrome) answered brain/research/question.md; LM Arena
+gave nothing (its search battle hung, its code mode built a game). They agreed on keeping the skeleton
+and fixing the combined slip (a locked rear keeps about 71% of its side grip today); Gabriel settled
+the six splits. The aim grew into a template to tune here and carry into Roblox. Plan DSM-P2 with
+cards DSM-12 to DSM-18; DSM-7 now waits on DSM-17 and DSM-18.
