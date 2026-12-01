@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-4 built on branch `DSM-4-meter`, 2026-11-30, not merged:** the Drift meter. A Drift starts past
+**DSM-4 merged into `main`, 2026-11-30, not pushed:** the Drift meter. A Drift starts past
 12° and 6 m/s, carries on past 7° and 4 m/s or for a 0.6 s grace (so a swing from left to right is
 one Drift), and ends after it, at once on a spin past 120°, or when the car is too slow. A Drift only
 starts going forwards, once the car has driven straight since its last spin or reverse. The Drift
