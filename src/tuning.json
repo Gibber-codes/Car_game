@@ -65,7 +65,8 @@
     "note": "The tyre wall: a soft spring and damper on each of the car's corners, and the scrape along it.",
     "stiffness": 600000,
     "damping": 30000,
-    "friction": 0.4
+    "friction": 0.4,
+    "give": 0.45
   },
   "meter": {
     "minSpeed": 3,

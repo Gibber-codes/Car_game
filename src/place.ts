@@ -96,7 +96,7 @@ export const surfaceAt = (place: Place, x: number, y: number): Surface => {
     if (d <= s.reach) return "tarmac";
     if (d <= s.edge) edge = true;
   }
-  return edge || !place.wall ? "grass" : "concrete";
+  return edge || !place.wall || !insideWall(place, x, y) ? "grass" : "concrete";
 };
 
 /** Whether (x, y) is road (a curb counts). */
