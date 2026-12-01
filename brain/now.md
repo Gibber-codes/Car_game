@@ -7,15 +7,16 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-1 built on branch `DSM-1-box-on-pad`, 2026-11-30, not merged:** the TypeScript, three.js and
-Vite project; a box car you drive round the Drift pad from the Chase cam, with keys and basic touch.
-The simulation is a simple kinematic car for now (it turns far too sharply at speed); DSM-2 brings
-real tyres. Plan **DSM-P1** has 11 cards; next after DSM-1: DSM-2 (grip and brakes), and DSM-5 (Chase
-cam views) and DSM-6 (Recordings) can run beside it.
+**DSM-1 merged into `main`, 2026-11-30, not pushed:** the TypeScript, three.js and Vite project; a
+box car you drive round the Drift pad from the Chase cam, with keys and basic touch. On a phone the
+first touch goes full screen and locks to landscape; the launcher turns the phone sideways itself
+(GWS-175). The simulation is a simple kinematic car for now (it turns far too sharply at speed);
+DSM-2 brings real tyres. Next: DSM-2 (grip and brakes); DSM-5 (Chase cam views) and DSM-6
+(Recordings) can run beside it.
 
-- Port **5211**, started from This hub (`server/workspaces.json` in gibber-hub). Tests: `npm test`,
-  `npm run e2e` (port 5212).
-- The page is on 127.0.0.1 only; a phone on the Wi-Fi can't reach it yet (DSM-6 opens it).
+- Port **5211**, started from This hub (`server/workspaces.json` in gibber-hub) with `--host
+  0.0.0.0`, like Medieval Melee, so the phone launcher opens it at the PC's Tailscale address. Tests:
+  `npm test`, `npm run e2e` (the built game on 5212).
 
 ## Open
 
