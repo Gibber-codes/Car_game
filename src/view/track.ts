@@ -14,7 +14,6 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   SphereGeometry,
-  TorusGeometry,
   Vector3,
   type Material,
 } from "three";
@@ -135,7 +134,7 @@ const merge = (geometries: BufferGeometry[]) => {
  * the ground, so the sun's sheen breaks up as it does on asphalt. `slabs` lays concrete's joints, metres
  * apart. The fine grain fades out once it is smaller than a pixel, so it never shimmers.
  */
-const roughen = (material: MeshPhongMaterial, look: { grain: number; speckle: number; sheen: number; slabs?: number }) => {
+const roughen = <M extends MeshPhongMaterial | MeshLambertMaterial>(material: M, look: { grain: number; speckle: number; sheen: number; slabs?: number }) => {
   const f = (v: number) => v.toFixed(3);
   const key = `rough-${look.grain}-${look.speckle}-${look.sheen}-${look.slabs ?? 0}`;
   material.customProgramCacheKey = () => key;
@@ -163,13 +162,14 @@ const roughen = (material: MeshPhongMaterial, look: { grain: number; speckle: nu
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
         vec2 ground = vGround;
-        float near = clamp(1.6 - length(fwidth(ground)) * 9.0, 0.0, 1.0);
-        float grain = roughHash(floor(ground * 9.0));
-        float mid = roughNoise(ground * 1.4);
-        float patches = roughNoise(ground * 0.13) * 0.6 + roughNoise(ground * 0.37) * 0.4;
-        float light = step(0.94, roughHash(floor(ground * 13.0) + 17.0)) * near;
-        float dark = step(0.95, roughHash(floor(ground * 11.0) + 3.0)) * near;
-        float tone = 1.0 + ${f(look.grain)} * ((grain - 0.5) * near + (mid - 0.5) * 0.6) + 0.22 * (patches - 0.5);
+        float near = clamp(1.5 - length(fwidth(ground)) * 30.0, 0.0, 1.0);
+        // One hash for the grain and its speckle, one soft noise for the patches: cheap enough for a phone.
+        float grain = roughHash(floor(ground * 30.0));
+        float patches = roughNoise(ground * 0.2);
+        float mid = fract(grain * 7.13);
+        float light = step(0.94, mid) * near;
+        float dark = step(0.95, fract(grain * 3.71)) * near;
+        float tone = 1.0 + ${f(look.grain)} * (grain - 0.5) * near + 0.24 * (patches - 0.5);
         diffuseColor.rgb = diffuseColor.rgb * tone * (1.0 - dark * ${f(look.speckle)} * 0.45) + light * ${f(look.speckle)} * 0.12;
         ${slabs}
         float roughSheen = mix(1.0, 0.25 + 1.5 * grain * mid, ${f(look.sheen)} * near) * (0.75 + 0.5 * patches);`,
@@ -183,21 +183,21 @@ const roughen = (material: MeshPhongMaterial, look: { grain: number; speckle: nu
 const makeConcrete = (wall: Wall) => {
   const geometry = new CircleGeometry(1, 128);
   geometry.rotateX(-Math.PI / 2);
-  const material = roughen(new MeshPhongMaterial({ color: "#9d9c97", specular: "#2a2a2a", shininess: 8 }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 });
+  const material = roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 });
   const mesh = new Mesh(geometry, layer(material, 1));
   mesh.scale.set(wall.rx + 1, 1, wall.ry + 1);
   mesh.position.set(wall.x, 0.01, -wall.y);
   return mesh;
 };
 
-/** How many tyres high the wall is stacked, and a tyre's size: its ring's radius and its tube's. */
+/** How many tyres high the wall is stacked, and a tyre's size: its outer radius and its height. */
 export const TYRE_STACK = 3;
-const TYRE_RING = 0.24;
-const TYRE_TUBE = 0.1;
+const TYRE_RADIUS = 0.34;
+const TYRE_HEIGHT = 0.22;
 
 /** Where each stack of tyres stands: round the wall's ellipse, a tyre's width apart, each just outside its face. */
 export const tyreStacks = (wall: Wall): Point[] => {
-  const out = TYRE_RING + TYRE_TUBE;
+  const out = TYRE_RADIUS;
   const steps = 4096;
   const stacks: Point[] = [];
   let walked = 2 * out;
@@ -217,29 +217,63 @@ export const tyreStacks = (wall: Wall): Point[] => {
   return stacks;
 };
 
-/** The tyre wall: stacks of tyres round the oval in one instanced mesh, black with red and white bands on top. */
+/**
+ * One stack of tyres as a single light shape, about 40 triangles: each tyre a six-sided drum, a little
+ * off line with the others, darker at its foot so the grooves between tyres show, and a top shading to
+ * a dark hole in the middle. The top tyre's vertices are white and the rest rubber, so the stack's own
+ * colour paints the top band.
+ */
+const tyreStackShape = () => {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const SIDES = 6;
+  const push = (p: number[], shade: number) => {
+    pos.push(...p);
+    col.push(shade, shade, shade);
+  };
+  const at = (r: number, a: number, h: number, dx: number) => [dx + r * Math.cos(a), h, r * Math.sin(a)];
+  const angle = (s: number) => (2 * Math.PI * s) / SIDES;
+  for (let level = 0; level < TYRE_STACK; level++) {
+    const shade = level === TYRE_STACK - 1 ? 1 : RUBBER.r;
+    const dx = level === 1 ? 0.03 : 0;
+    const radius = level === 1 ? TYRE_RADIUS * 0.95 : TYRE_RADIUS;
+    const y0 = level * TYRE_HEIGHT, y1 = y0 + TYRE_HEIGHT;
+    for (let s = 0; s < SIDES; s++) {
+      // Wound to face out; the foot a third as bright as the rest.
+      const p = at(radius, angle(s), y0, dx), q = at(radius, angle(s + 1), y0, dx), r = at(radius, angle(s + 1), y1, dx), t = at(radius, angle(s), y1, dx);
+      push(p, shade * 0.35), push(r, shade), push(q, shade * 0.35), push(p, shade * 0.35), push(t, shade), push(r, shade);
+    }
+  }
+  // The top, from its rim to the dark hole in the middle.
+  const top = TYRE_STACK * TYRE_HEIGHT;
+  const o = at(0, 0, top, 0);
+  for (let s = 0; s < SIDES; s++) {
+    push(at(TYRE_RADIUS, angle(s), top, 0), 1), push(o, 0.02), push(at(TYRE_RADIUS, angle(s + 1), top, 0), 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+/** The tyre wall: one instance per stack round the oval, black with red and white bands on top. */
 const makeTyreWall = (wall: Wall) => {
   const stacks = tyreStacks(wall);
-  const ring = new TorusGeometry(TYRE_RING, TYRE_TUBE, 4, 9);
-  ring.rotateX(Math.PI / 2);
-  const mesh = new InstancedMesh(ring, new MeshLambertMaterial({ color: "#ffffff" }), stacks.length * TYRE_STACK);
+  const mesh = new InstancedMesh(tyreStackShape(), new MeshLambertMaterial({ vertexColors: true }), stacks.length);
   const m = new Matrix4();
   const c = new Color();
-  // A steady shuffle, the same every load, so the tyres sit a little out of line.
+  // A steady shuffle, the same every load, so the stacks sit a little out of line.
   const jitter = (k: number) => {
     const s = Math.sin(k * 12.9898) * 43758.5453;
     return s - Math.floor(s) - 0.5;
   };
-  let k = 0;
   stacks.forEach(([x, y], i) => {
-    for (let level = 0; level < TYRE_STACK; level++, k++) {
-      m.makeRotationY(jitter(k) * 1.2);
-      m.setPosition(x + jitter(k + 0.3) * 0.05, TYRE_TUBE + level * TYRE_TUBE * 1.9, -(y + jitter(k + 0.7) * 0.05));
-      mesh.setMatrixAt(k, m);
-      const top = level === TYRE_STACK - 1;
-      c.copy(top ? (Math.floor(i / 6) % 2 ? RED : WHITE) : RUBBER).multiplyScalar(1 + jitter(k + 0.5) * 0.25);
-      mesh.setColorAt(k, c);
-    }
+    m.makeRotationY(jitter(i) * 6.3);
+    m.setPosition(x + jitter(i + 0.3) * 0.04, 0, -(y + jitter(i + 0.7) * 0.04));
+    mesh.setMatrixAt(i, m);
+    c.copy(Math.floor(i / 6) % 2 ? RED : WHITE).multiplyScalar(1 + jitter(i + 0.5) * 0.15);
+    mesh.setColorAt(i, c);
   });
   mesh.instanceMatrix.needsUpdate = true;
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -265,6 +299,17 @@ const makeGrass = (place: Place) => {
     colours.push(c.r, c.g, c.b);
   }
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  if (wall) {
+    // No grass drawn under the concrete: the faces wholly inside it go, so the screen is filled once.
+    const index = geometry.getIndex()!;
+    const inside = (v: number) => Math.hypot((position.getX(v) - wall.x) / (wall.rx + 1), (-position.getZ(v) - wall.y) / (wall.ry + 1)) < 0.98;
+    const kept: number[] = [];
+    for (let f = 0; f < index.count; f += 3) {
+      const [a, b, d] = [index.getX(f), index.getX(f + 1), index.getX(f + 2)];
+      if (!(inside(a) && inside(b) && inside(d))) kept.push(a, b, d);
+    }
+    geometry.setIndex(kept);
+  }
   return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
 };
 
