@@ -27,6 +27,22 @@ _Avoid_: automatic
 A setting: the **Player** changes gear instead of the **Driver**.
 _Avoid_: stick, paddle mode, auto gears
 
+**Line lock**:
+The **Driver** braking only the front wheels when the **Player** holds Brake and Throttle at a
+standstill, so the rear tyres spin into a **Burnout**.
+
+## The controls
+
+**Steer buttons**:
+The ◀ and ▶ buttons under the left thumb. Holding one winds the wheel toward full lock; letting go
+springs it back to centre, or hands it to **Drift hold** during a **Drift**.
+_Avoid_: steering pad, slider, wheel
+
+**Pedals**:
+The Throttle, Brake and Handbrake buttons under the right thumb. Throttle and Brake ease in rather
+than slamming on; held Brake at a standstill drives backwards.
+_Avoid_: triggers
+
 ## Driving
 
 **Drift**:
@@ -43,7 +59,8 @@ Dipping and snapping the clutch back at high revs to break the rear tyres loose 
 **Drift**. One button; the **Driver** does the dip and snap.
 
 **Burnout**:
-The rear tyres spinning on the spot, or far faster than the car moves.
+The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
+and Throttle together and the **Line lock** does the rest.
 
 ## On screen
 

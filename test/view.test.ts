@@ -9,6 +9,7 @@ const at = (x: number, y: number, yaw: number): Snapshot => ({
   yaw,
   yawRate: 0,
   speed: 10,
+  driven: { steer: 0, throttle: 0, brake: 0, handbrake: 0 },
   drawn: { x, y, yaw },
 });
 
