@@ -131,10 +131,11 @@ _Avoid_: follow cam
 ## Places and parts
 
 **Track**:
-The place to drive since DSM-20 (2026-12-01): a figure 8 of 12 m road, about 300 m end to end,
-crossing in the middle, with a smaller twisty inner track (8 m) in each loop, set in grass. It is
-centreline paths with widths (`figureEight` in `src/place.ts`); a point is road within half a width
-of a path, else grass. The old **Drift pad** (an open rectangle of tarmac) is gone from the game;
+The place to drive since DSM-20 (2026-12-01): a figure 8 of 18 m road, about 160 m end to end
+(DSM-21), crossing in the middle, inside an oval **tyre wall**; one loop holds a twisty track with grass
+edges, the other is plain concrete. It is centreline paths with widths (`figureEight` in
+`src/place.ts`); a point is road within half a width of a path, else concrete inside the wall (0.9
+grip), grass beyond it. The old **Drift pad** (an open rectangle of tarmac) is gone from the game;
 the physics tests keep a square pad of their own.
 _Avoid_: map, level
 

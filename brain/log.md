@@ -1,5 +1,38 @@
 # Log
 
+## 2026-12-01 (DSM-25)
+
+DSM-25, on `claude/dsm-25-design-page-59b47a` (7a59a54, merged into `main` as 612a628, not pushed): a
+design page at `/design.html`, a second page in the Vite build; the game screen doesn't change.
+`src/design/plan.ts` draws the track from above as SVG from `src/place.ts`'s own data (paths, curbs,
+grass edges, concrete, tyre wall, start; sizes in metres, 208 × 120 m, a scale bar); `carView.ts` is the
+game's own car on a turntable (finger or mouse; fronts steer to 52°, all four wheels roll).
+`designSystem.ts`, a Vite plugin, serves `gibber-hub/design-system` at `/design-system/` in dev and
+preview, read in place (found by walking up parent folders) and never copied; without it the page is
+plain. The stylesheets are linked from `main.ts`, so the build doesn't try to bundle files from outside
+the game. Tests in `test/design.test.ts` and `e2e/design.spec.ts`; typecheck, 130 tests and 20 e2e pass.
+The hub refused a worktree start from outside its page, so the look was checked on a Playwright build
+and preview (port 5232). Left: `/code-review` of the plugin and page; Gabriel's two checks on the card.
+
+## 2026-12-01 (DSM-21)
+
+DSM-21, test-first, on `claude/dsm-21-track-v2-c78e9d` (4a5d5bc, 1552a87, review fixes 3614b6b): the
+8 is 160 m end to end with an 18 m road, inside an oval tyre wall (104 × 60 m). The wall is a soft
+spring (`pushOff` in `src/sim/car.ts`, Tuning `wall`): 15 m/s stops about 0.1 m in and rebounds at
+about 1.5 m/s. `readSim().wall = { touching, impact }` feeds DSM-22's thump. Ground that isn't road
+is concrete at 0.9 grip (`car.tyre.concreteGrip`); past the wall it counts as grass. The left loop
+holds the twisty track with curbs and grass edges, the right is plain concrete; `eightTurns` names
+the 8's two arcs for DSM-23. The road shader adds grain, speckle and patches. First version dropped
+headless fps from 18.7 (main) to 7, and the e2e Drift-meter test then couldn't reach 18 m/s in its
+10 s; one instance per tyre stack, six-sided drums, grass with a hole under the concrete and a leaner
+shader brought it to 14. The test still fails with four copies at once (serial and the suite pass).
+Review found fast hits sank past the drawn tyres and that a second corner's strike made no second
+thump: a bump stop (`wall.give` 0.45 m) and per-corner contact (clear at 5 cm) fixed both, each with
+a test that failed first. 123 tests, typecheck and 18 e2e pass. Left: the twisty track's inner grass
+edge folds at its three tight lobes; two tyre stacks overlap where the ring closes. The hub refused a
+worktree start from outside its page, so the look was checked on a build preview on 5242 (a leftover
+`vite preview`, PID 17124, may still run). Phone checks left for Gabriel.
+
 ## 2026-12-01 (DSM-22)
 
 DSM-22, test-first: the Sound, made in code with Web Audio (`src/sound.ts`, no files): an engine note
@@ -222,4 +255,7 @@ in [research/layout-design.html](research/layout-design.html). A grill settled l
 buttons for now, a Clutch kick the Player slides (button above Throttle, down onto Throttle), a Gear
 flick on the Steer buttons, Mirror, mph by default, Button size and Chase cam views in Settings
 ([decision 0007](decisions/0007-screen-layout-and-controls.md)). The cards wait: Gabriel wants the
-design system hooked up first so he can edit the phone screen himself.
+design system hooked up first so he can edit the phone screen himself. Later the same session's
+control session made the cards: DSM-26 to DSM-31, with DSM-5 changed to Settings-only camera views;
+the design is merged into `main`, not pushed. DSM-7's Clutch kick button clashes with DSM-27 and is
+still to settle.

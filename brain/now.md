@@ -7,10 +7,28 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-22 Sound, 2026-12-01, on `claude/dsm-22-sound-f1bbb8` (58a6c81), in review:** engine, squeal,
+**DSM-25 the design page done, 2026-12-01 (7a59a54, merged into `main` as 612a628, not pushed), card
+in review:** `/design.html` shows the track from above (drawn from `src/place.ts`, sizes in metres)
+and the game's car to spin, styled live from the hub's design system through the `designSystem.ts`
+Vite plugin. Left: `/code-review` of the plugin and page; Gabriel's two checks on the card. The
+layout editing Gabriel wants (decision 0007) can build on it.
+
+**In `main`, not pushed (2026-12-01):** DSM-9, 14, 15, 16, 17, 19, 21, 22 and 25, merged by the control
+chat after a dry run. Open: DSM-23 banked turns (ready), DSM-18 presets, DSM-24 cars and Quirks (idea),
+DSM-26 to 31 controls (decision 0007), DSM-7 still lists the Driver's Clutch kick that DSM-27 hands to
+the Player (to drop). The hub's rail has a Style guide button for `/design.html` (in the owner's
+`server/workspaces.json`, uncommitted).
+
+**DSM-22 Sound, 2026-12-01, merged (58a6c81), in review:** engine, squeal,
 gear clunk and wall thump in code, behind a Sound setting that is off until the game goes live (then
 set `SOUND_DEFAULT`; see CLAUDE.md). Not yet heard on a real phone (iPhone especially); the numbers
 are guesses. Two small faults left: a gear clunk on Reset, and no squeal in a standstill burnout.
+
+**DSM-21 Track v2 done, 2026-12-01 (3614b6b, merged), card in review:** a 160 m figure 8 with an 18 m road in an oval tyre wall (soft spring with a bump stop,
+`wall.give`), concrete at 0.9 grip off the road, a twisty loop and a plain loop, rougher asphalt.
+`readSim().wall` for the Sound; `eightTurns` for DSM-23. Left: the twisty track's inner grass edge folds
+at its tight lobes; two tyre stacks overlap where the ring closes; the Drift-meter e2e fails with four
+copies at once. Gabriel's three phone checks are on the card.
 
 **The drift model template, plan DSM-P2, 2026-12-01: drift like Drift Lab (decision 0005).** Gabriel
 likes how LMA's Drift Lab drifts, so the car takes its calls on four wheels: one combined slip on a
@@ -91,11 +109,13 @@ DSM-6 (Recordings) can run beside them.
 ## Open
 
 - **The screen layout and controls, settled 2026-12-01 ([decision 0007](decisions/0007-screen-layout-and-controls.md)),
-  not yet on the board.** Gabriel wants the screen layout hooked up to the design system first, so he
-  can see and edit what is on the phone; then these cards, one branch each, under one plan: (1) layout
-  A: the Gauges as one cluster bottom middle, the Drift meter top middle, Reset and the cog as icons;
-  (2) the Clutch kick slide; (3) the Gear flick in place of ▲ ▼; (4) Mirror; (5) mph or km/h (mph by
-  default) and Button size in Settings; (6) the Chase cam views, picked in Settings (DSM-5 may already
-  be this card); (7) the Steering choice (slider and tilt), last. The references and both mockups are in
-  [research/layout-design.html](research/layout-design.html).
+  on the board in Planned, no plan grouping them.** DSM-26 layout A (the Gauges as one cluster bottom
+  middle, the Drift meter top middle, Reset and the cog as icons; goes first); DSM-27 the Clutch kick
+  slide, DSM-28 the Gear flick in place of ▲ ▼, DSM-29 Mirror, DSM-30 mph or km/h (mph by default)
+  and Button size (all four wait on DSM-26); DSM-31 the Steering choice (slider and tilt, waits on
+  DSM-28). The Chase cam views, picked in Settings with C to cycle, are DSM-5 (changed). Gabriel also
+  wants the layout hooked up to the design system so he can edit it (DSM-25 is the design page). The
+  references and both mockups are in [research/layout-design.html](research/layout-design.html).
+  **Clash left:** DSM-7 still lists the Clutch kick button, which decision 0007 makes the Player's and
+  DSM-27 builds; Gabriel hadn't said whether to take it out of DSM-7.
 - An idea, no card: a clutch the Player works, for old cars, once cars with Quirks arrive.
