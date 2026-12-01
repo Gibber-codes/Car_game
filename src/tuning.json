@@ -48,7 +48,10 @@
     "upshiftRpm": 6300,
     "downshiftRpm": 2600,
     "shiftSeconds": 0.18,
-    "reverseHoldSeconds": 0.5
+    "reverseHoldSeconds": 0.5,
+    "settleSeconds": 0.5,
+    "clutchInPerSecond": 6,
+    "burnoutRpm": 4000
   },
   "meter": {},
   "engines": {

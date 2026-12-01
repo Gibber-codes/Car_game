@@ -83,43 +83,149 @@ const chatter = (shots: ReturnType<typeof record>, wheel: (typeof WHEELS)[number
   return flips;
 };
 
-describe("Burnouts, reverse and Manual gears", () => {
-  it("holding Brake and Throttle together at a standstill does a Burnout: the rears spin, the car barely moves", () => {
-    const burnout = record({ brake: 1, throttle: 1 }, 2, 0);
-    const launch = record({ throttle: 1 }, 2, 0);
-    const end = burnout.at(-1)!;
-    expect(end.engine.lineLock).toBe(true);
-    expect(end.wheels.rearLeft.spin).toBeGreaterThan(30);
-    expect(Math.hypot(end.position.x, end.position.y)).toBeLessThan(1);
-    expect(launch.at(-1)!.position.x).toBeGreaterThan(3);
+const engine = tuning.engines[tuning.car.engine as keyof typeof tuning.engines];
+const box = tuning.car.gearbox;
+/** The revs the road would turn the engine to in a gear, whatever the wheels are doing. */
+const roadRpm = (forward: number, gear: number) =>
+  gear === 0 ? 0 : (Math.abs(forward) / tuning.car.wheelRadius) * Math.abs(gear < 0 ? box.reverse : box.ratios[gear - 1]!) * box.finalDrive * (60 / (2 * Math.PI));
+
+/** Runs a script of controls, a function of time, recording every substep. */
+const script = (at: (t: number) => Partial<Controls>, seconds: number, speed: number) => {
+  let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed });
+  const out = [];
+  for (let i = 0; i < seconds * 120; i++) {
+    sim = stepSim(sim, { ...idle, ...at(i / 120) }, 1 / 120);
+    out.push(readSim(sim));
+  }
+  return out;
+};
+
+describe("Burnouts", () => {
+  it("holding Brake and Throttle at a standstill is a steady Burnout: first gear held, rears spinning, the car still", () => {
+    const burnout = record({ brake: 1, throttle: 1 }, 6, 0);
+    const spinning = burnout.slice(Math.round(0.8 * 120));
+    expect(burnout.at(-1)!.engine.lineLock).toBe(true);
+    expect(new Set(burnout.map((s) => s.engine.gear))).toEqual(new Set([1]));
+    expect(Math.min(...spinning.map((s) => s.wheels.rearLeft.spin))).toBeGreaterThan(30);
+    expect(Math.min(...burnout.map((s) => s.engine.rpm))).toBeGreaterThanOrEqual(engine.idleRpm * 0.98);
+    expect(chatter(burnout, "rearLeft")).toBeLessThanOrEqual(2);
+    expect(Math.hypot(burnout.at(-1)!.position.x, burnout.at(-1)!.position.y)).toBeLessThan(1);
+    // The control: Throttle alone drives away.
+    expect(record({ throttle: 1 }, 2, 0).at(-1)!.position.x).toBeGreaterThan(3);
   });
 
+  it("with Manual gears in second, a Line lock never stalls the engine", () => {
+    const run = script((t) => (t < 0.1 ? { manualGears: true, shiftUp: true } : { manualGears: true, brake: 1, throttle: 1 }), 3, 0);
+    expect(run.at(-1)!.engine.gear).toBe(2);
+    expect(Math.min(...run.map((s) => s.engine.rpm))).toBeGreaterThanOrEqual(engine.idleRpm * 0.98);
+  });
+});
+
+describe("the gears", () => {
+  it("the limiter holds the revs at redline, even with Manual gears left in first", () => {
+    const flatOut = record({ manualGears: true, throttle: 1 }, 6, 0);
+    expect(Math.max(...flatOut.map((s) => s.engine.rpm))).toBeLessThanOrEqual(engine.redlineRpm * 1.02);
+  });
+
+  it("braking hard from 35 m/s, the Driver never drops into a gear the road would over-rev, and no wheel chatters", () => {
+    const all = record({ brake: 1 }, 6, 35);
+    const stop = all.slice(0, all.findIndex((s) => s.speed === 0) + 1);
+    for (const s of stop) expect(roadRpm(s.velocity.forward, s.engine.gear)).toBeLessThanOrEqual(engine.redlineRpm);
+    for (const w of WHEELS) expect(chatter(stop, w), w).toBeLessThanOrEqual(2);
+  });
+
+  it("wheelspin never makes the Driver shift: full throttle and full lock from 12 m/s holds the gear until the road speed asks", () => {
+    const slide = record({ throttle: 1, steer: 1 }, 2, 12);
+    for (let i = 1; i < slide.length; i++) {
+      const was = slide[i - 1]!;
+      const now = slide[i]!;
+      if (now.engine.gear > was.engine.gear) expect(roadRpm(was.velocity.forward, was.engine.gear)).toBeGreaterThan(tuning.driver.upshiftRpm * 0.9);
+    }
+  });
+
+  it("a Handbrake drift entry at 25 m/s holds the gear, and drive comes back soon after the Handbrake is let go", () => {
+    const run = script((t) => ({ throttle: 1, steer: t < 1.5 ? 1 : 0, handbrake: t < 1 ? 1 : 0 }), 2, 25);
+    const start = run[0]!.engine.gear;
+    expect(new Set(run.slice(0, 120).map((s) => s.engine.gear))).toEqual(new Set([start]));
+    const after = run.slice(Math.round(1.4 * 120));
+    expect(after.some((s) => s.engine.clutch > 0.9)).toBe(true);
+  });
+
+  it("after each shift the clutch comes back in over a moment, not in one jolt", () => {
+    const launch = record({ throttle: 1 }, 6, 0);
+    for (let i = 1; i < launch.length; i++) expect(launch[i]!.engine.clutch - launch[i - 1]!.engine.clutch).toBeLessThan(0.5);
+    for (const w of WHEELS) expect(chatter(launch, w), w).toBeLessThanOrEqual(2);
+  });
+
+  it("the Handbrake held at a standstill with Throttle never shifts gear", () => {
+    expect(new Set(record({ handbrake: 1, throttle: 1 }, 1.5, 0).map((s) => s.engine.gear))).toEqual(new Set([1]));
+  });
+});
+
+describe("reverse", () => {
   it("holding Brake alone at a standstill puts it in reverse and backs the car up; Throttle goes forward again", () => {
     const back = record({ brake: 1 }, 2.5, 0);
     expect(back.at(-1)!.engine.gear).toBe(-1);
     expect(back.at(-1)!.velocity.forward).toBeLessThan(-0.5);
     // A short tap does not.
     expect(record({ brake: 1 }, 0.3, 0).at(-1)!.engine.gear).toBe(1);
-
-    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
-    for (let i = 0; i < 1.5 * 120; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 120);
-    for (let i = 0; i < 0.5 * 120; i++) sim = stepSim(sim, idle, 1 / 120);
-    for (let i = 0; i < 2 * 120; i++) sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 120);
-    const forward = readSim(sim);
-    expect(forward.engine.gear).toBeGreaterThanOrEqual(1);
-    expect(forward.velocity.forward).toBeGreaterThan(1);
+    const run = script((t) => (t < 1.5 ? { brake: 1 } : t < 2 ? {} : { throttle: 1 }), 4, 0);
+    expect(run.at(-1)!.engine.gear).toBeGreaterThanOrEqual(1);
+    expect(run.at(-1)!.velocity.forward).toBeGreaterThan(1);
   });
 
-  it("with Manual gears the Driver never shifts; the Player's shift buttons do", () => {
+  it("sliding sideways is not standing still: Brake held while sliding never puts it in reverse", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: Math.PI / 2, speed: 0 });
+    sim = { ...sim, body: { ...sim.body, vx: 10, vy: 0 } };
+    for (let i = 0; i < 0.7 * 120; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 120);
+    expect(readSim(sim).speed).toBeGreaterThan(tuning.car.crawlSpeed);
+    expect(readSim(sim).engine.gear).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("the Tuning", () => {
+  it("a diff the simulation doesn't know is refused, not quietly made open", () => {
+    const bad = { ...tuning, car: { ...tuning.car, diff: "limited" } };
+    expect(() => createSim(bad, driftPad, { x: 0, y: 0, yaw: 0 })).toThrow(/diff/);
+  });
+});
+
+describe("Manual gears", () => {
+  const manual = { manualGears: true };
+  it("the Driver never shifts; the Player's shift buttons do", () => {
     let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
-    const manual = { ...idle, manualGears: true, throttle: 1 };
-    for (let i = 0; i < 6 * 120; i++) sim = stepSim(sim, manual, 1 / 120);
+    const flat = { ...idle, ...manual, throttle: 1 };
+    for (let i = 0; i < 6 * 120; i++) sim = stepSim(sim, flat, 1 / 120);
     expect(readSim(sim).engine.gear).toBe(1);
-    for (let i = 0; i < 30; i++) sim = stepSim(sim, { ...manual, shiftUp: true }, 1 / 120);
+    for (let i = 0; i < 30; i++) sim = stepSim(sim, { ...flat, shiftUp: true }, 1 / 120);
     expect(readSim(sim).engine.gear).toBe(2);
-    sim = stepSim(sim, manual, 1 / 120);
-    sim = stepSim(sim, { ...manual, shiftDown: true }, 1 / 120);
+    sim = stepSim(sim, flat, 1 / 120);
+    sim = stepSim(sim, { ...flat, shiftDown: true }, 1 / 120);
     expect(readSim(sim).engine.gear).toBe(1);
+  });
+
+  it("the Player chooses reverse: Brake held stays in first; down at a standstill is R, Throttle backs up, up is first again", () => {
+    expect(script(() => ({ ...manual, brake: 1 }), 2, 0).at(-1)!.engine.gear).toBe(1);
+    const run = script((t) => ({ ...manual, shiftDown: t < 0.05, throttle: t > 0.3 && t < 2 ? 1 : 0, brake: t >= 2 && t < 4.5 ? 1 : 0, shiftUp: t > 4.6 && t < 4.65 }), 5, 0);
+    const reversing = run[Math.round(1.9 * 120)]!;
+    expect(reversing.engine.gear).toBe(-1);
+    expect(reversing.velocity.forward).toBeLessThan(-0.5);
+    expect(run.at(-1)!.engine.gear).toBe(1);
+  });
+
+  it("a down tap in reverse while rolling backwards stays in reverse", () => {
+    const run = script((t) => ({ ...manual, shiftDown: t < 0.05 || (t > 1.5 && t < 1.55), throttle: t > 0.3 ? 1 : 0 }), 2, 0);
+    expect(run.at(-1)!.engine.gear).toBe(-1);
+  });
+
+  it("a downshift the road would over-rev is refused", () => {
+    const taps = (t: number, at: number[]) => at.some((a) => t > a && t < a + 0.03);
+    // At 30 m/s it starts in third; second would be 7,790 rpm and first over 12,000.
+    const run = script((t) => ({ ...manual, shiftDown: taps(t, [0.5, 0.7]) }), 1.5, 30);
+    expect(run[0]!.engine.gear).toBe(3);
+    expect(Math.max(...run.map((s) => s.engine.rpm))).toBeLessThanOrEqual(engine.redlineRpm * 1.02);
+    // Even second would be 7,790 rpm at 30 m/s, so both taps are refused.
+    expect(run.at(-1)!.engine.gear).toBe(3);
   });
 });
 

@@ -63,3 +63,15 @@ lets out fully for a Line lock Burnout (a gentle bite never broke the rears loos
 standstill reverses after 0.5 s, so tests that hold Brake past a stop now measure the stop itself.
 A locked diff in a braked turn has the inside rear pull forward while the outside one drags harder,
 so the braking test checks the tyres together. Settings has Manual gears, remembered on the phone.
+The review confirmed 21 of 28 findings; all fixed, each with a test that failed first. The clutch is
+now decided from both sides: it tries gripping (engine and flywheel turning with the wheels) and
+keeps that only if it can pass the torque without stalling or over-revving the engine; otherwise it
+slips at capacity the way the engine pushes, and a slip that would carry the wheels past the engine
+grips after all. Held at idle, the engine passes no more than full throttle and its flywheel give (the
+old idle clamp paid for torque the engine never made, which is also why the first Burnout worked).
+So a Burnout now revs to about 4,000 before the clutch bites, as a real one does. The Driver shifts
+by road speed (wheelspin had it upshifting mid-Burnout and braking had it cascading to first),
+holds the gear in a Line lock, under the Handbrake and for 0.5 s after a shift, and eases the clutch
+back in. "Stopped" uses the whole speed, not just forward. In Manual gears the Player chooses
+reverse and Throttle drives in R. Blocked phone storage no longer stops the game; an unknown diff is
+refused.

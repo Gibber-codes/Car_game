@@ -121,38 +121,66 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const torque = engineTorque(engine, b.engineSpin * RPM, c.throttle);
   const capacity = c.clutch * car.clutchNm;
   const shaftWas = ((b.spin.rearLeft + b.spin.rearRight) / 2) * gearing;
-  // The clutch grips fully when it can bring the engine to the gearbox's speed this substep;
-  // otherwise it slips, passing all it can. Never snapping the engine to speed keeps energy honest.
-  const toSync = torque - (engine.inertia * (shaftWas - b.engineSpin)) / h;
-  const locked = gearing !== 0 && capacity > 0 && Math.abs(toSync) <= capacity;
-  const clutchTorque = gearing === 0 ? 0 : capacity * Math.sign(b.engineSpin - shaftWas);
-  // Locked, the engine's torque, its flywheel and the spin it brings go to the wheels together.
-  const rearDrive = locked
-    ? torque * gearing * eff + (engine.inertia * (b.engineSpin - shaftWas) * gearing) / h
-    : clutchTorque * gearing * eff;
-  const flywheel = locked ? engine.inertia * gearing * gearing : 0;
+  const idle = engine.idleRpm / RPM;
+  const redline = engine.redlineRpm / RPM;
 
   const spin = { ...b.spin };
   spin.frontLeft = settleSpin(b.spin.frontLeft, 0, tyres.frontLeft.hold, car.wheelInertia, h, r, tyres.frontLeft.fx);
   spin.frontRight = settleSpin(b.spin.frontRight, 0, tyres.frontRight.hold, car.wheelInertia, h, r, tyres.frontRight.fx);
-  if (car.diff === "locked") {
-    // A locked diff turns both rear wheels together: one axle, both tyres gripping it.
-    const axle = settleSpin(
-      (b.spin.rearLeft + b.spin.rearRight) / 2, rearDrive, tyres.rearLeft.hold + tyres.rearRight.hold,
-      2 * car.wheelInertia + flywheel, h, r, (s) => tyres.rearLeft.fx(s) + tyres.rearRight.fx(s),
-    );
-    spin.rearLeft = axle;
-    spin.rearRight = axle;
-  } else {
-    for (const name of ["rearLeft", "rearRight"] as const)
-      spin[name] = settleSpin(b.spin[name], rearDrive / 2, tyres[name].hold, car.wheelInertia + flywheel / 2, h, r, tyres[name].fx);
-  }
+  /** The rear wheels' spins this substep under a drive torque, with a flywheel's inertia added to them. */
+  const rears = (drive: number, flywheel: number) => {
+    if (car.diff === "locked") {
+      // A locked diff turns both rear wheels together: one axle, both tyres gripping it.
+      const axle = settleSpin(
+        (b.spin.rearLeft + b.spin.rearRight) / 2, drive, tyres.rearLeft.hold + tyres.rearRight.hold,
+        2 * car.wheelInertia + flywheel, h, r, (s) => tyres.rearLeft.fx(s) + tyres.rearRight.fx(s),
+      );
+      return { rearLeft: axle, rearRight: axle };
+    }
+    return {
+      rearLeft: settleSpin(b.spin.rearLeft, drive / 2, tyres.rearLeft.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearLeft.fx),
+      rearRight: settleSpin(b.spin.rearRight, drive / 2, tyres.rearRight.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearRight.fx),
+    };
+  };
+  const shaftOf = (w: { rearLeft: number; rearRight: number }) => ((w.rearLeft + w.rearRight) / 2) * gearing;
 
-  // The engine follows the wheels while locked, or turns on its own while the clutch slips.
-  const shaft = ((spin.rearLeft + spin.rearRight) / 2) * gearing;
-  let engineSpin = locked ? shaft : b.engineSpin + ((torque - clutchTorque) / engine.inertia) * h;
-  // Freed of the wheels, the engine idles rather than stalls, and the limiter holds it at redline.
-  if (!locked) engineSpin = Math.min(Math.max(engineSpin, engine.idleRpm / RPM), engine.redlineRpm / RPM);
+  // The clutch, decided from both sides: first try it gripping, the engine and its flywheel turning
+  // with the wheels. If that asks more torque than it can pass, or would stall or over-rev the engine,
+  // it slips instead, passing all it can the way the engine pushes; a slip that would carry the wheels
+  // past the engine's speed grips after all. Never snapping a speed into place keeps energy honest.
+  let locked = false;
+  let engineSpin = Math.min(Math.max(b.engineSpin + (torque / engine.inertia) * h, idle), redline);
+  if (gearing === 0 || capacity === 0) Object.assign(spin, rears(0, 0));
+  else {
+    const flywheel = engine.inertia * gearing * gearing;
+    const lockedRears = rears(torque * gearing * eff + (engine.inertia * (b.engineSpin - shaftWas) * gearing) / h, flywheel);
+    const lockedShaft = shaftOf(lockedRears);
+    const need = torque - (engine.inertia * (lockedShaft - b.engineSpin)) / h;
+    const holds = Math.abs(need) <= capacity && Math.abs(lockedShaft) >= idle && Math.abs(lockedShaft) <= redline * 1.02;
+    if (holds) {
+      locked = true;
+      engineSpin = lockedShaft;
+      Object.assign(spin, lockedRears);
+    } else {
+      let pass = capacity * Math.sign(need || b.engineSpin - shaftWas);
+      // Held up at idle, the engine passes no more than full throttle and its slowing flywheel give.
+      const most = engineTorque(engine, b.engineSpin * RPM, 1) + (engine.inertia * (b.engineSpin - idle)) / h;
+      if (pass > 0 && pass > most) pass = Math.max(0, most);
+      const slipRears = rears(pass * gearing * eff, 0);
+      const slipShaft = shaftOf(slipRears);
+      const slipEngine = b.engineSpin + ((torque - pass) / engine.inertia) * h;
+      const crossed = Math.sign(b.engineSpin - shaftWas) !== Math.sign(slipEngine - slipShaft);
+      if (crossed && Math.abs(lockedShaft) >= idle && Math.abs(lockedShaft) <= redline * 1.02) {
+        locked = true;
+        engineSpin = lockedShaft;
+        Object.assign(spin, lockedRears);
+      } else {
+        Object.assign(spin, slipRears);
+        // Freed of the wheels, the engine idles rather than stalls, and the limiter holds it at redline.
+        engineSpin = Math.min(Math.max(slipEngine, idle), redline);
+      }
+    }
+  }
   const clutchLocked = locked;
 
   let fx = 0, fy = 0, mz = 0;

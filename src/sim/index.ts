@@ -36,7 +36,7 @@ export interface Tuning {
     gearbox: { ratios: number[]; reverse: number; finalDrive: number; efficiency: number };
     /** The most torque the clutch passes fully engaged, Nm. */
     clutchNm: number;
-    /** "locked" turns both rear wheels together; anything else is an open diff, which lets them differ. */
+    /** "locked" turns both rear wheels together; "open" lets them differ. Anything else is refused. */
     diff: string;
     airDrag: number;
     rollingResistance: number;
@@ -71,6 +71,12 @@ export interface Tuning {
     shiftSeconds: number;
     /** How long Brake is held at a standstill before the Driver puts it in reverse, seconds. */
     reverseHoldSeconds: number;
+    /** How long after a shift before the Driver shifts again, seconds, so it never hunts. */
+    settleSeconds: number;
+    /** How fast the clutch comes back in after a shift or the Handbrake, fully in per second. */
+    clutchInPerSecond: number;
+    /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
+    burnoutRpm: number;
   };
   meter: Record<string, unknown>;
   engines: Record<string, Engine>;
@@ -101,6 +107,7 @@ export interface Driven {
   lineLock: boolean;
   /** The Driver's own memory: time left in a shift, time braked at a standstill, the shift buttons last substep. */
   shiftLeft: number;
+  sinceShift: number;
   stillFor: number;
   upHeld: boolean;
   downHeld: boolean;
@@ -150,12 +157,13 @@ const engineOf = (t: Tuning) => {
 };
 
 export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
+  if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
   const speed = spawn.speed ?? 0;
   const gear = startingGear(tuning.car, tuning.driver, speed);
   const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
-    shiftLeft: 0, stillFor: 0, upHeld: false, downHeld: false,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false,
   };
   return { tuning, place, body, previous: body, driven, carry: 0 };
 };
@@ -168,7 +176,7 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
     previous = body;
     const engine = engineOf(sim.tuning);
     const forward = body.vx * Math.cos(body.yaw) + body.vy * Math.sin(body.yaw);
-    driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, { forward, engineSpin: body.engineSpin }, SUBSTEP);
+    driven = drive(driven, controls, sim.tuning.driver, sim.tuning.car, engine, { forward, speed: Math.hypot(body.vx, body.vy), engineSpin: body.engineSpin }, SUBSTEP);
     body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP);
     carry -= SUBSTEP;
   }

@@ -8,10 +8,13 @@ cards and plans, and this page keeps the few lines.
 ## Where it stands
 
 **DSM-3 built on branch `DSM-3-engine`, 2026-11-30, not merged:** the 2.0 turbo four through a clutch
-and six-speed box to a locked diff (decision 0002). The Driver's clutch bites with the revs (a launch
-slips, the engine never stalls) and dips for shifts and the Handbrake; it shifts by revs. Brake and
-Throttle at a standstill is a Line lock Burnout; Brake held at a standstill reverses. Settings has
-Manual gears, with ▲ ▼ (or E and Q). The Gauges show speed, revs and gear.
+and six-speed box to a locked diff (decision 0002, waiting on Gabriel's yes). The Driver's clutch
+bites with the revs (a launch slips, the engine never stalls), dips for shifts and the Handbrake and
+comes back in gently; it shifts by the road's speed, never by wheelspin, and holds the gear in a
+Burnout, under the Handbrake and for half a second after a shift. Brake and Throttle at a standstill
+is a Line lock Burnout (revs to about 4,000, then bites); Brake held at a standstill reverses. Settings
+has Manual gears, with ▲ ▼ (or E and Q); there the Player chooses reverse, and a downshift that would
+over-rev is refused. The Gauges show speed, revs and gear.
 
 **DSM-2 merged into `main`, 2026-11-30, not pushed:** real tyres (v1's Magic Formula,
 fixed), weight that moves between the wheels, brakes that can lock and hold a wheel, a Handbrake that

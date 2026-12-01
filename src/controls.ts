@@ -94,7 +94,15 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   b.reset.addEventListener("pointerdown", onReset);
 
   // Manual gears is the Player's setting, kept on this phone; its shift buttons show only when it is on.
-  let manual = localStorage.getItem(MANUAL_KEY) === "on";
+  // A phone that blocks saved settings just starts in automatic gears each time.
+  const saved = (() => {
+    try {
+      return localStorage.getItem(MANUAL_KEY);
+    } catch {
+      return null;
+    }
+  })();
+  let manual = saved === "on";
   const showManual = () => {
     b.manualGears.checked = manual;
     b.shiftUp.hidden = !manual;
@@ -103,7 +111,9 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   showManual();
   b.manualGears.addEventListener("change", () => {
     manual = b.manualGears.checked;
-    localStorage.setItem(MANUAL_KEY, manual ? "on" : "off");
+    try {
+      localStorage.setItem(MANUAL_KEY, manual ? "on" : "off");
+    } catch {}
     showManual();
   });
   b.settings.addEventListener("pointerdown", () => (b.sheet.hidden = false));
