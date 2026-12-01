@@ -7,6 +7,11 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Parts, 2026-12-01 (DSM-32, DSM-33, in `main`, in review):** map, car and HUD are folders under
+`src/parts/`, each with its own `CLAUDE.md` and page; more parts are added as needed. Next: run
+`/proj-control drift-sim` with a job per part; fold `brain/inbox/` and `brain/reports/` into the notes; add
+"part" to the glossary.
+
 **DSM-25 the design page done, 2026-12-01 (7a59a54, merged into `main` as 612a628, not pushed), card
 in review:** `/design.html` shows the track from above (drawn from `src/place.ts`, sizes in metres)
 and the game's car to spin, styled live from the hub's design system through the `designSystem.ts`
