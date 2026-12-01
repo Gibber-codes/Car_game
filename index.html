@@ -34,7 +34,9 @@
       .revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
       .revs > div { height: 100%; width: 0; background: linear-gradient(90deg, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
       .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
-      .drift-meter { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: baseline;
+      /* Below the top row (Reset, Settings, the Gauges), so it never covers them; taps pass through it. */
+      .drift-meter { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: baseline;
+        pointer-events: none; white-space: nowrap;
         padding: 6px 16px; border-radius: 14px; background: rgba(15, 17, 22, .45); text-shadow: 0 1px 3px #000; }
       .drift-meter[hidden] { display: none; }
       .drift-score { font: 800 30px system-ui, sans-serif; color: #ffd24d; }

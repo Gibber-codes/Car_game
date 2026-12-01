@@ -9,9 +9,10 @@ cards and plans, and this page keeps the few lines.
 
 **DSM-4 built on branch `DSM-4-meter`, 2026-11-30, not merged:** the Drift meter. A Drift starts past
 12° and 6 m/s, carries on past 7° and 4 m/s or for a 0.6 s grace (so a swing from left to right is
-one Drift), and ends after it, at once on a spin past 120°, or when the car stops; the Drift score
-grows with angle times speed and goes back to 0 at the end. All guesses, in the Tuning. It shows at
-the top of the screen only during a Drift.
+one Drift), and ends after it, at once on a spin past 120°, or when the car is too slow. A Drift only
+starts going forwards, once the car has driven straight since its last spin or reverse. The Drift
+score grows with angle times speed, grace included, and goes back to 0 at the end. All guesses, in
+the Tuning. It shows below the top row only during a Drift.
 
 **DSM-3 merged into `main`, 2026-11-30, not pushed:** the 2.0 turbo four through a clutch
 and six-speed box to a locked diff (decision 0002). The Driver's clutch

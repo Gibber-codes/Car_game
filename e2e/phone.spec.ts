@@ -185,15 +185,45 @@ test("the Drift meter shows the angle, speed and score during a Drift, and only 
   await expect.poll(async () => (await game(page)).snapshot.speed, { timeout: 10000 }).toBeGreaterThan(18);
   await touch.press(2, "steer-left");
   await touch.press(3, "handbrake");
-  await expect.poll(async () => (await game(page)).snapshot.meter.active, { timeout: 5000 }).toBe(true);
+  // Watched every frame inside the page, so a short Drift is never missed between polls.
+  await page.waitForFunction(() => (window as unknown as { driftSim: { snapshot(): { meter: { active: boolean } } } }).driftSim.snapshot().meter.active, null, { polling: "raf", timeout: 5000 });
   await touch.lift(3);
   await expect(page.getByTestId("drift-meter")).toBeVisible();
-  await expect(page.getByTestId("drift-angle")).toHaveText(/^\d+°$/);
+  const angle = Number((await page.getByTestId("drift-angle").textContent())!.replace(/\D/g, ""));
+  expect(angle).toBeGreaterThanOrEqual(7);
+  expect(Number((await page.getByTestId("drift-speed").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(10);
   await expect.poll(async () => Number((await page.getByTestId("drift-score").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(0);
   await touch.lift(2);
   await touch.lift(1);
   await expect(page.getByTestId("drift-meter")).toBeHidden({ timeout: 8000 });
 });
+
+for (const size of [null, { width: 667, height: 375 }]) {
+  test(`the Drift meter never covers the speed or the Settings button (${size ? `${size.width} wide` : "this phone"})`, async ({ page }) => {
+    if (size) await page.setViewportSize(size);
+    await page.goto("/");
+    // The game hides the real meter every frame it isn't drifting, so a copy with wide numbers is measured.
+    await page.evaluate(() => {
+      const copy = document.querySelector<HTMLElement>('[data-testid="drift-meter"]')!.cloneNode(true) as HTMLElement;
+      copy.dataset.testid = "meter-copy";
+      copy.hidden = false;
+      const parts = copy.querySelectorAll("[data-testid]");
+      ["88°", "48210", "172 km/h"].forEach((text, i) => (parts[i]!.textContent = text));
+      document.body.append(copy);
+    });
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    const meter = await box("meter-copy");
+    for (const other of ["speed", "settings", "reset"]) {
+      const o = await box(other);
+      const apart = meter.x + meter.width <= o.x || o.x + o.width <= meter.x || meter.y + meter.height <= o.y || o.y + o.height <= meter.y;
+      expect(apart, other).toBe(true);
+    }
+    // A tap on Settings reaches Settings even while the meter shows.
+    const settings = await box("settings");
+    const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement).dataset.testid, [settings.x + settings.width - 4, settings.y + settings.height / 2]);
+    expect(hit).toBe("settings");
+  });
+}
 
 test("held upright, the game asks you to turn your phone", async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });

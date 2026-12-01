@@ -84,3 +84,11 @@ first flick script held full counter-steer too long and spun past 120°, so its 
 spin rule, not the grace: it became the spin test, and a recovering flick the grace test. Each meter
 rule's test fails when the rule is broken (the score test needed tightening to catch a score that
 ignored speed).
+The review confirmed all 9 of its findings, each fixed with a test that fails first: backing up and
+swinging round scored (a Drift now starts only going forwards, from driving straight since the last
+spin or reverse; travelling backwards only blocks a start, so the 120° spin limit still ends a
+Drift); the score froze in the grace (it grows through it now, as the card says); the meter covered
+the speed on most landscape phones and part of Settings on a small one (now below the top row, taps
+pass through, and a phone test checks it on this phone and at 667 px); and several tests were too
+weak or had no control run. The real-Drift phone test is reliable one at a time (10 of 10); five
+copies at once on this computer starve each other's frames.
