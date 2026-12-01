@@ -18,20 +18,29 @@ const centre = async (page: Page, testId: string) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 };
 
-/** Fingers on the phone's screen. Chrome's touch events list every finger down; one left out is lifted. */
+/**
+ * Fingers on the phone's screen. Chrome's touchStart and touchMove list every finger down; a
+ * touchEnd lifts exactly the fingers it lists (one left out of a touchMove is not lifted).
+ */
 const fingers = async (page: Page) => {
   const cdp: CDPSession = await page.context().newCDPSession(page);
   const down = new Map<number, { x: number; y: number }>();
-  const send = (type: "touchStart" | "touchMove" | "touchEnd") =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...down].map(([id, p]) => ({ id, ...p })) });
+  const send = (type: "touchStart" | "touchMove" | "touchEnd", points = down) =>
+    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: [...points].map(([id, p]) => ({ id, ...p })) });
   return {
     press: async (id: number, testId: string) => {
       down.set(id, await centre(page, testId));
       await send("touchStart");
     },
+    slide: async (id: number, testId: string) => {
+      down.set(id, await centre(page, testId));
+      await send("touchMove");
+    },
     lift: async (id: number) => {
+      const finger = down.get(id);
+      if (!finger) return;
       down.delete(id);
-      await send(down.size ? "touchMove" : "touchEnd");
+      await send("touchEnd", new Map([[id, finger]]));
     },
   };
 };
@@ -95,6 +104,31 @@ test("holding Throttle drives the car forward, and Reset puts it back where it s
   await touch.press(1, "reset");
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start, speed: 0 });
+});
+
+test("Reset works with Throttle still held by the other thumb", async ({ page }) => {
+  await page.goto("/");
+  const start = (await game(page)).snapshot.position;
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await expect.poll(async () => (await game(page)).snapshot.position.x, { timeout: 5000 }).toBeGreaterThan(start.x + 3);
+  await touch.press(2, "reset");
+  await touch.lift(2);
+  await expect.poll(async () => (await game(page)).snapshot.position.x).toBeLessThan(start.x + 1);
+  await touch.lift(1);
+});
+
+test("a thumb rolled from ◀ onto ▶ without lifting steers right", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "steer-left");
+  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
+  await touch.slide(1, "steer-right");
+  await expect.poll(async () => (await game(page)).controls.steer).toBe(-1);
+  await touch.slide(1, "steer-left");
+  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls.steer).toBe(0);
 });
 
 test("held upright, the game asks you to turn your phone", async ({ page }) => {

@@ -37,3 +37,8 @@ so the keys feel the same and Recordings rerun exactly. A button counts every fi
 second finger never cancels it. Reset (button or R) puts the car back on its spawn. Upright, a
 notice asks to turn the phone. The Line lock Burnout (Brake + Throttle), Brake-to-reverse and
 Manual gears' settings went to DSM-3.
+The review confirmed three of nine: Reset was a click, which a phone never sends while another
+finger is down (now it fires on the touch); a thumb rocked from ◀ to ▶ kept steering left (the two
+Steer buttons now act as one, steering toward whichever side of their gap the finger is on, latest
+finger winning); and letting go of a pedal had no test. Chrome's test touches: a touchEnd lifts
+exactly the fingers it lists, and a finger left out of a touchMove stays down.

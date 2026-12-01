@@ -100,4 +100,18 @@ describe("pedals ease in", () => {
     expect(early.driven.brake).toBeLessThan(0.5);
     expect(drive({ brake: 1 }, 0.5).driven.brake).toBe(1);
   });
+
+  it("letting go of a pedal eases it off quickly, and then the car stops pulling", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
+    for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 60);
+    sim = stepSim(sim, idle, 1 / 60);
+    const justLetGo = readSim(sim);
+    expect(justLetGo.driven.throttle).toBeGreaterThan(0);
+    expect(justLetGo.driven.throttle).toBeLessThan(1);
+    for (let i = 0; i < 15; i++) sim = stepSim(sim, idle, 1 / 60);
+    const off = readSim(sim);
+    expect(off.driven.throttle).toBe(0);
+    for (let i = 0; i < 60; i++) sim = stepSim(sim, idle, 1 / 60);
+    expect(readSim(sim).speed).toBeLessThan(off.speed);
+  });
 });
