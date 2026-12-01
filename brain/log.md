@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-01 (clutch kick, control chat)
+
+The clutch-kick job (`claude/clutch-kick-f45030`, f2273fb) merged into `dev`: the Clutch kick in
+`sim/driver.ts` (`kickInPerSecond` 40 in the Tuning), its button above Throttle in `hud.ts` and
+`controls.ts`, and the C key; decision 0009. Six tests in `test/sim.test.ts`, three in
+`e2e/phone.spec.ts`. On `dev`: 150 tests, typecheck and 28 e2e pass.
+
 ## 2026-12-01 (camera view, control chat)
 
 The camera-view job (`claude/camera-view-43243a`, 444e84b) merged into `dev`: the Chase cam looks

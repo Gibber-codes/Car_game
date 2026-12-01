@@ -7,6 +7,13 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), not in `main`
+([decision 0009](decisions/0009-clutch-kick-is-a-fast-clutch.md)):** a button just above Throttle
+(the old layout; DSM-26's layout A will move it) and the C key. Hold it, then slide onto Throttle (or
+hold W) and let go: the clutch snaps in and the rears break loose. It matters most in third and up.
+Not felt on a phone. **Clash:** C is also decision 0007's key to cycle the Chase cam views (DSM-5).
+This is much of DSM-27, so DSM-7's Clutch kick is now surely the Player's.
+
 **Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), not in `main`:** the
 cam settles behind where the car is going, up to 45° off the nose, once the car goes forwards past
 2 m/s (fully by 6 m/s), so a Drift is filmed down the road with the car sideways. Its numbers are in

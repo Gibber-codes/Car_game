@@ -1,0 +1,25 @@
+# 0009: The Clutch kick is only a faster clutch
+
+_2026-12-01. The clutch-kick job (`claude/clutch-kick-f45030`, f2273fb), merged into `dev` by the
+control chat._
+
+## What
+
+- Held, the Clutch kick takes the clutch out and holds full Throttle. Let go with Throttle held, the
+  clutch snaps in at `driver.kickInPerSecond` (40, about 25 ms) and the flywheel's spin jolts the
+  rears. There's no extra force.
+- Let go without Throttle, the clutch waits until the revs fall to the road's, then comes in at the
+  Driver's usual rate, so an aborted kick doesn't jolt.
+- On a keyboard it's C, held; let go with W held for the snap.
+
+## Why
+
+The jolt is the engine at redline meeting the road, so it is stronger in low gears and from higher
+revs, as in a real car. At 26 m/s in third, a kick peaks at 78° of Drift against 27° without it.
+Letting the clutch in at the Driver's rate from redline still spun the rears by accident, so the
+abort waits, which costs up to a second coasting.
+
+## Open
+
+- 40 and the abort's wait are guesses until felt on a phone.
+- C clashes with decision 0007's C to cycle the Chase cam views (DSM-5).
