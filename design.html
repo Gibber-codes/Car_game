@@ -24,6 +24,29 @@
       .knob .row-of { grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap; }
       .section + .section { margin-top: var(--space-6, 32px); }
       .facts { margin-top: var(--space-4, 16px); }
+      /* The screen: the game's own 3D view behind the HUD, the HUD drawn as the game draws its buttons. */
+      .hud-choices { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-bottom: var(--space-4, 16px); }
+      .hud-choices .choice { display: inline-flex; gap: 8px; align-items: center; color: var(--on-variant, #cfd4dc); }
+      .phone { position: relative; width: 100%; max-width: 900px; aspect-ratio: 844 / 390; border: 10px solid #000; border-radius: 34px;
+        outline: 1px solid var(--edge, #333); overflow: hidden; container-type: size; background: #0f1116; }
+      .phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+      .hud { position: absolute; inset: 0; font: 700 3.6cqh system-ui, sans-serif; color: #fff; text-shadow: 0 1px 3px #000; }
+      .hud-part { position: absolute; box-sizing: border-box; display: grid; place-items: center; text-align: center; line-height: 1.1;
+        border-radius: 4cqh; border: 1px solid rgba(255, 255, 255, .3); background: rgba(15, 17, 22, .35); }
+      .hud-part small { display: block; font-size: 2.6cqh; font-weight: 600; opacity: .8; }
+      .hud-part.go { background: rgba(70, 200, 90, .35); }
+      .hud-part.stop { background: rgba(230, 70, 60, .35); }
+      .hud-part.hand { background: rgba(240, 180, 40, .35); font-size: 3.2cqh; }
+      .hud-part.kick { background: rgba(160, 110, 255, .4); font-size: 3.2cqh; }
+      .hud-part.panel { border: 0; border-radius: 3cqh; background: rgba(15, 17, 22, .45); }
+      .gauges-in { display: flex; align-items: flex-end; gap: 2cqh; }
+      .gauges-in .gear { font-size: 9cqh; font-weight: 800; line-height: .9; }
+      .gauges-in .spd { font-size: 5.6cqh; line-height: 1; }
+      .gauges-in .spd small, .meter-in small { display: inline; font-size: 2.6cqh; opacity: .75; }
+      .gauges-in .revs { width: 15cqw; height: 1.8cqh; border-radius: 1cqh; background: rgba(255, 255, 255, .18); overflow: hidden; margin-bottom: 1cqh; }
+      .gauges-in .revs i { display: block; height: 100%; width: 72%; background: linear-gradient(90deg, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
+      .meter-in { display: flex; gap: 3cqw; align-items: baseline; white-space: nowrap; }
+      .meter-in .score { font-size: 7cqh; color: #ffd24d; font-weight: 800; }
     </style>
   </head>
   <body>
@@ -32,10 +55,33 @@
         <header class="headline">
           <div class="headline-ident">
             <h2 class="headline-title">Drift Sim, by design</h2>
-            <p class="headline-lede">The track from above and the car, both drawn from the game's own data, so they change when it does.</p>
+            <p class="headline-lede">The screen, the track from above and the car, each drawn from the game's own data, so they change when it does.</p>
           </div>
           <div class="headline-aside"><a href="/">Play the game</a></div>
         </header>
+
+        <section class="section">
+          <div class="section-head">
+            <h3 class="section-title">The screen</h3>
+            <p class="section-lede">The new HUD, layout A of decision 0007, on a phone on its side (844 × 390 points). Drawn from <code>src/hud/layout.ts</code>: change a part's place there.</p>
+          </div>
+          <div class="hud-choices">
+            <span class="segmented" role="radiogroup" aria-label="Button size">
+              <label class="segmented-option"><input type="radio" name="size" value="S" />S</label>
+              <label class="segmented-option"><input type="radio" name="size" value="M" checked />M</label>
+              <label class="segmented-option"><input type="radio" name="size" value="L" />L</label>
+            </span>
+            <span class="segmented" role="radiogroup" aria-label="Speed in">
+              <label class="segmented-option"><input type="radio" name="units" value="mph" checked />mph</label>
+              <label class="segmented-option"><input type="radio" name="units" value="km/h" />km/h</label>
+            </span>
+            <label class="choice"><span class="switch"><input type="checkbox" data-testid="mirror" /><span class="slider"></span></span>Mirror</label>
+            <label class="choice"><span class="switch"><input type="checkbox" data-testid="manual-gears" /><span class="slider"></span></span>Manual gears</label>
+            <label class="choice"><span class="switch"><input type="checkbox" data-testid="drifting" checked /><span class="slider"></span></span>During a Drift</label>
+          </div>
+          <div class="phone" data-testid="phone"><div class="hud" data-testid="hud"></div></div>
+          <dl class="facts" data-testid="hud-facts"></dl>
+        </section>
 
         <section class="section">
           <div class="section-head">

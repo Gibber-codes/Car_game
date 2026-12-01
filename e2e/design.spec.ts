@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { designSystemDir } from "../designSystem";
+import { HUD } from "../src/hud/layout";
 import { figureEight } from "../src/place";
 
 test("the design page draws every path of the track and the car", async ({ page }) => {
@@ -24,4 +25,15 @@ test("the design page is styled live from the hub's design system when it is the
   await expect(page.locator(".headline-title")).toBeVisible();
   const font = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(font).toContain("DM Sans");
+});
+
+test("the design page shows the new HUD over the game's view, and Mirror moves the Pedals to the left", async ({ page }) => {
+  await page.goto("/design.html");
+  const hud = page.getByTestId("hud");
+  for (const part of HUD) await expect(hud.locator(`[data-hud="${part.id}"]`)).toHaveCount(1);
+  await expect(page.getByTestId("phone").locator("canvas")).toBeVisible();
+  const throttleX = async () => (await hud.locator('[data-hud="throttle"]').boundingBox())!.x;
+  const before = await throttleX();
+  await page.getByTestId("mirror").check({ force: true });
+  expect(await throttleX()).toBeLessThan(before);
 });
