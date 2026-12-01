@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figureEight, type Place } from "../src/parts/map/place";
+import { bumpers, figureEight, junctionMarks, type Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
 import { makeCarView } from "../src/parts/car/carView";
 import { pathFacts, planOf } from "../src/parts/map/plan";
@@ -29,13 +29,20 @@ describe("the track from above", () => {
     for (const path of figureEight.paths) expect(svg).toMatch(new RegExp(`data-road="${path.name}"[^>]*stroke-width="${path.width}"`));
   });
 
-  it("draws the tyre wall and the concrete inside it, labelled with its size in metres", () => {
+  it("draws the tyre wall and the grass inside it, labelled with its size in metres", () => {
     const { wall } = figureEight;
     const svg = planOf(figureEight);
     expect(svg).toContain(`data-wall`);
-    expect(svg).toContain(`data-concrete`);
+    expect(svg).toContain(`data-ground="grass"`);
     expect(svg).toContain(`${2 * wall!.rx} m`);
     expect(svg).toContain(`${2 * wall!.ry} m`);
+  });
+
+  it("draws the 8's concrete apron, its bumpers and a yellow dashed line for each junction", () => {
+    const svg = planOf(figureEight);
+    expect(svg).toContain(`data-apron="figure 8"`);
+    expect(svg.match(/data-bumper /g)?.length).toBe(bumpers(figureEight).length);
+    expect(svg.match(/data-junction /g)?.length).toBe(junctionMarks(figureEight).length);
   });
 
   it("changes when the track does: a new path is drawn and a place with no wall has none", () => {

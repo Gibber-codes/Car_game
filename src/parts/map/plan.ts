@@ -1,8 +1,9 @@
-import { stretches, type Path, type Place } from "./place";
+import { bumpers, junctionMarks, stretches, type Path, type Place, type Point } from "./place";
 
 /**
- * The place from above, as SVG markup drawn from its own data: the ground, every path's grass edge,
- * curb, road and centreline, the tyre wall, and its sizes in metres. One SVG unit is a metre; the
+ * The place from above, as SVG markup drawn from its own data: the ground, every path's apron, grass
+ * edge, curb, road and centreline, the bumpers, the yellow junction dashes, the tyre wall, and its sizes
+ * in metres. One SVG unit is a metre; the
  * place's +y (left) is up the page. Pure, so it is tested without a page.
  */
 
@@ -12,6 +13,7 @@ const GRASS = "#5d8f3a";
 const RED = "#d6262b";
 const WHITE = "#f2f2f2";
 const RUBBER = "#1c1c1e";
+const YELLOW = "#f2c230";
 /** The tyre wall's depth outside its inner face, metres (as the game draws it, about one tyre). */
 const WALL_DEPTH = 1.4;
 /** Text on the drawing, in metres tall. */
@@ -28,15 +30,18 @@ const line = (path: Path) => {
   return path.closed ? `${d}Z` : d;
 };
 
+/** An open line through points, as an SVG path. */
+const polyline = (points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"}${n(x)},${n(-y)}`).join("");
+
 const stroke = (path: Path, attr: string, width: number, colour: string, extra = "") =>
   `<path ${attr}="${path.name}" d="${line(path)}" fill="none" stroke="${colour}" stroke-width="${n(width)}" stroke-linejoin="round" stroke-linecap="${path.closed ? "butt" : "round"}"${extra}/>`;
 
 /** How long a path's centreline is, metres. */
 const lengthOf = (path: Path) => stretches(path).reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
 
-/** Each path's sizes, for the table beside the drawing. */
+/** Each path's sizes, for the table beside the drawing; apron 0 for none. */
 export const pathFacts = (place: Place) =>
-  place.paths.map((p) => ({ name: p.name, width: p.width, curb: p.curb, grass: p.grass, length: Math.round(lengthOf(p)), closed: p.closed }));
+  place.paths.map((p) => ({ name: p.name, width: p.width, curb: p.curb, grass: p.grass, apron: p.apron ?? 0, length: Math.round(lengthOf(p)), closed: p.closed }));
 
 /** What the drawing covers: the wall, or every path with its edges, and room round it for the labels. */
 const boundsOf = (place: Place) => {
@@ -44,7 +49,7 @@ const boundsOf = (place: Place) => {
   const take = (x: number, y: number, r = 0) => {
     x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r);
   };
-  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass);
+  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass + (p.apron ?? 0));
   if (place.wall) {
     const { x, y, rx, ry } = place.wall;
     take(x - rx - WALL_DEPTH, y - ry - WALL_DEPTH);
@@ -71,10 +76,17 @@ export const planOf = (place: Place) => {
   const [vx, vy, vw, vh] = [b.x0 - pad, -b.y1 - pad, b.x1 - b.x0 + 2 * pad, b.y1 - b.y0 + 2 * pad];
   const parts: string[] = [];
 
-  // The ground: grass everywhere, concrete inside the wall.
+  // The ground: grass everywhere, and inside the wall the place's ground (concrete unless it says grass).
   parts.push(`<rect x="${n(vx)}" y="${n(vy)}" width="${n(vw)}" height="${n(vh)}" fill="${GRASS}" opacity="0.85"/>`);
   const wall = place.wall;
-  if (wall) parts.push(`<ellipse data-concrete cx="${n(wall.x)}" cy="${n(-wall.y)}" rx="${wall.rx}" ry="${wall.ry}" fill="${CONCRETE}"/>`);
+  if (wall) {
+    const ground = place.ground ?? "concrete";
+    parts.push(`<ellipse data-ground="${ground}" cx="${n(wall.x)}" cy="${n(-wall.y)}" rx="${wall.rx}" ry="${wall.ry}" fill="${ground === "grass" ? GRASS : CONCRETE}"/>`);
+  }
+
+  // Each path's concrete apron, under everything else on it.
+  for (const p of place.paths)
+    if (p.apron) parts.push(stroke(p, "data-apron", p.width + 2 * (p.curb + p.grass + p.apron), CONCRETE));
 
   // Layer by layer across all the paths, so a road crossing another's edge is drawn over it.
   for (const p of place.paths) if (p.grass > 0) parts.push(stroke(p, "data-grass", p.width + 2 * (p.curb + p.grass), GRASS));
@@ -87,6 +99,15 @@ export const planOf = (place: Place) => {
       );
   for (const p of place.paths) parts.push(stroke(p, "data-road", p.width, TARMAC));
   for (const p of place.paths) parts.push(stroke(p, "data-centre", 0.3, WHITE, ` stroke-dasharray="3 3" opacity="0.7"`));
+  // Yellow dashes carrying the main road's edges across where another road crosses or joins it.
+  for (const m of junctionMarks(place))
+    parts.push(`<path data-junction d="${polyline(m)}" fill="none" stroke="${YELLOW}" stroke-width="0.5" stroke-dasharray="1.5 1.5"/>`);
+  // The bumpers along the aprons' outer edges: low kerbs, black and white.
+  for (const b of bumpers(place))
+    parts.push(
+      `<path data-bumper d="${polyline(b)}" fill="none" stroke="${RUBBER}" stroke-width="0.8" stroke-linejoin="round"/>` +
+        `<path d="${polyline(b)}" fill="none" stroke="${WHITE}" stroke-width="0.8" stroke-dasharray="1 1" stroke-linejoin="round"/>`,
+    );
 
   if (wall)
     parts.push(
