@@ -18,13 +18,44 @@ describe("pedals", () => {
     expect(pulled.speed).toBeGreaterThan(5);
     expect(pulled.position.x).toBeGreaterThan(5);
 
-    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
-    for (let i = 0; i < 4 * 60; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 60);
-    expect(readSim(sim).speed).toBe(0);
+    // Brake held on past the stop puts it in reverse, so the stop is when the speed first reaches 0.
+    const stop = record({ brake: 1 }, 4, 15);
+    expect(stop.some((s) => s.speed === 0)).toBe(true);
   });
 
   it("the car rolls to a stop on its own with no pedals", () => {
     expect(drive({}, 120).speed).toBe(0);
+  });
+});
+
+describe("the engine and gears", () => {
+  it("as the car speeds up the Driver shifts up through the gears, the revs never past redline or below idle", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0 });
+    const engine = tuning.engines[tuning.car.engine as keyof typeof tuning.engines];
+    const gears = new Set<number>();
+    let lowest = Infinity, highest = 0;
+    for (let i = 0; i < 25 * 60; i++) {
+      sim = stepSim(sim, { ...idle, throttle: 1 }, 1 / 60);
+      const s = readSim(sim);
+      gears.add(s.engine.gear);
+      lowest = Math.min(lowest, s.engine.rpm);
+      highest = Math.max(highest, s.engine.rpm);
+    }
+    expect([...gears]).toEqual([1, 2, 3, 4, 5, 6].slice(0, gears.size));
+    expect(gears.size).toBeGreaterThanOrEqual(5);
+    expect(lowest).toBeGreaterThanOrEqual(engine.idleRpm * 0.95);
+    expect(highest).toBeLessThanOrEqual(engine.redlineRpm * 1.02);
+  });
+
+  it("standing still the engine idles in first, and it never stalls when the car is braked to a stop", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 20 });
+    for (let i = 0; i < 6 * 60 && readSim(sim).speed > 0; i++) sim = stepSim(sim, { ...idle, brake: 1 }, 1 / 60);
+    for (let i = 0; i < 60; i++) sim = stepSim(sim, idle, 1 / 60);
+    const stopped = readSim(sim);
+    const engine = tuning.engines[tuning.car.engine as keyof typeof tuning.engines];
+    expect(stopped.speed).toBe(0);
+    expect(stopped.engine.rpm).toBeCloseTo(engine.idleRpm, -1);
+    expect(stopped.engine.gear).toBe(1);
   });
 });
 
@@ -58,14 +89,17 @@ describe("wheel spin", () => {
     for (const w of WHEELS) expect(chatter(launch, w), w).toBeLessThanOrEqual(2);
   });
 
-  it("braking hard to a stop, no wheel chatters and no tyre ever pushes the car forward", () => {
+  it("braking hard to a stop, no wheel chatters and the tyres together never push the car forward", () => {
     for (const steer of [0, 0.5]) {
-      const stop = record({ brake: 1, steer }, 4, 15);
+      const all = record({ brake: 1, steer }, 4, 15);
+      // Until the stop: brake held on past it puts the car in reverse, which is the next test's business.
+      const stop = all.slice(0, all.findIndex((s) => s.speed === 0) + 1);
       expect(stop.at(-1)!.speed, `steer ${steer}`).toBe(0);
-      for (const w of WHEELS) {
-        expect(chatter(stop, w), `${w}, steer ${steer}`).toBeLessThanOrEqual(2);
-        expect(Math.max(...stop.map((s) => s.wheels[w].fx)), `${w}, steer ${steer}`).toBeLessThan(1);
-      }
+      for (const w of WHEELS) expect(chatter(stop, w), `${w}, steer ${steer}`).toBeLessThanOrEqual(2);
+      // One tyre alone may push: a locked diff turns both rears at one speed, so in a turn the inside
+      // one pulls forward while the outside one drags harder. Together they only ever hold the car back.
+      const push = stop.map((s) => WHEELS.reduce((total, w) => total + s.wheels[w].fx, 0));
+      expect(Math.max(...push), `steer ${steer}`).toBeLessThan(1);
     }
   });
 

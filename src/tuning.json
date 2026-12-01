@@ -13,8 +13,15 @@
     "brakeNm": 2400,
     "brakeBias": 0.7,
     "handbrakeNm": 1500,
-    "driveNm": 1800,
-    "drivePowerW": 150000,
+    "engine": "2.0T_4cyl",
+    "gearbox": {
+      "ratios": [3.5, 2.19, 1.53, 1.15, 0.92, 0.74],
+      "reverse": -3.42,
+      "finalDrive": 4.1,
+      "efficiency": 0.9
+    },
+    "clutchNm": 450,
+    "diff": "locked",
     "airDrag": 0.4,
     "rollingResistance": 0.015,
     "crawlSpeed": 0.3,
@@ -35,7 +42,59 @@
     "steerWindPerSecond": 2.5,
     "steerReturnPerSecond": 4,
     "pedalInPerSecond": 4,
-    "pedalOutPerSecond": 8
+    "pedalOutPerSecond": 8,
+    "clutchOffRpm": 1100,
+    "biteRpm": 2200,
+    "upshiftRpm": 6300,
+    "downshiftRpm": 2600,
+    "shiftSeconds": 0.18,
+    "reverseHoldSeconds": 0.5
   },
-  "meter": {}
+  "meter": {},
+  "engines": {
+    "2.0T_4cyl": {
+      "idleRpm": 900,
+      "redlineRpm": 6800,
+      "inertia": 0.2,
+      "frictionNm": 15,
+      "frictionPerKrpm": 3.1,
+      "curve": [
+        [1000, 120],
+        [1500, 180],
+        [2400, 300],
+        [3700, 360],
+        [5200, 340],
+        [6200, 290],
+        [6800, 270]
+      ]
+    },
+    "5.0_V8": {
+      "idleRpm": 800,
+      "redlineRpm": 6500,
+      "inertia": 0.3,
+      "frictionNm": 20,
+      "frictionPerKrpm": 3.1,
+      "curve": [
+        [800, 220],
+        [1800, 420],
+        [3500, 520],
+        [5000, 500],
+        [6500, 440]
+      ]
+    },
+    "1.6_NA_4cyl": {
+      "idleRpm": 950,
+      "redlineRpm": 7800,
+      "inertia": 0.16,
+      "frictionNm": 12,
+      "frictionPerKrpm": 3.1,
+      "curve": [
+        [1000, 90],
+        [3000, 120],
+        [5500, 140],
+        [7000, 135],
+        [7800, 120]
+      ]
+    }
+  }
 }
