@@ -96,9 +96,18 @@ describe("weight transfer", () => {
     const straight = drive({}, 0.6, 1 / 60, 12);
     const w = turning.wheels;
     expect(turning.yawRate).toBeGreaterThan(0);
-    expect(w.frontRight.load).toBeGreaterThan(w.frontLeft.load * 1.3);
-    expect(w.rearRight.load).toBeGreaterThan(w.rearLeft.load * 1.3);
+    // Roughly three to six times the load on the outside; a weight shift a quarter the size fails.
+    expect(w.frontRight.load).toBeGreaterThan(w.frontLeft.load * 2);
+    expect(w.rearRight.load).toBeGreaterThan(w.rearLeft.load * 2);
     expect(straight.wheels.frontRight.load).toBeCloseTo(straight.wheels.frontLeft.load, 0);
+  });
+
+  it("the weight only moves between the wheels: the four loads always add up to the car's weight", () => {
+    const weight = tuning.car.mass * 9.81;
+    for (const run of [drive({ steer: 1 }, 0.6, 1 / 60, 12), drive({ brake: 1 }, 0.6), drive({ throttle: 1 }, 1, 1 / 60, 0)]) {
+      const sum = WHEELS.reduce((total, w) => total + run.wheels[w].load, 0);
+      expect(sum).toBeCloseTo(weight, 0);
+    }
   });
 
   it("braking hard moves the weight onto the front wheels", () => {
@@ -123,6 +132,13 @@ describe("grass", () => {
     // Less grip on grass: the same full lock turns the car less sharply.
     expect(onGrass.yaw).toBeLessThan(onTarmac.yaw * 0.85);
   });
+
+  it("each wheel finds its own surface: a car on the edge has its left wheels on grass, its right on tarmac", () => {
+    const sim = stepSim(createSim(tuning, driftPad, { x: 0, y: driftPad.tarmac.halfWidth, yaw: 0, speed: 10 }), idle, 1 / 60);
+    const w = readSim(sim).wheels;
+    expect([w.frontLeft.surface, w.rearLeft.surface]).toEqual(["grass", "grass"]);
+    expect([w.frontRight.surface, w.rearRight.surface]).toEqual(["tarmac", "tarmac"]);
+  });
 });
 
 describe("at rest", () => {
@@ -132,10 +148,23 @@ describe("at rest", () => {
     expect(after.speed).toBe(0);
   });
 
-  it("a car held on the brake stays at rest", () => {
-    const after = drive({ brake: 1, steer: 1 }, 3, 1 / 60, 0);
-    expect(after.speed).toBe(0);
-    expect(after.position).toEqual({ x: 0, y: 0 });
+  it("once a braked, turning car has stopped, it stays exactly where it stopped", () => {
+    let sim = createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed: 15 });
+    const held = { ...idle, brake: 1, steer: 1 };
+    for (let i = 0; i < 6 * 60 && readSim(sim).speed > 0; i++) sim = stepSim(sim, held, 1 / 60);
+    const stopped = readSim(sim);
+    expect(stopped.speed).toBe(0);
+    for (let i = 0; i < 5 * 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
+    const later = readSim(sim);
+    expect(later.position).toEqual(stopped.position);
+    expect(later.yaw).toBe(stopped.yaw);
+  });
+
+  it("the brake brings a rolling car to rest well before it would roll to a stop by itself", () => {
+    const braked = drive({ brake: 1 }, 1, 1 / 60, 2);
+    const rolled = drive({}, 1, 1 / 60, 2);
+    expect(braked.speed).toBe(0);
+    expect(rolled.speed).toBeGreaterThan(1);
   });
 });
 
@@ -147,8 +176,15 @@ describe("the handbrake", () => {
     expect(Math.abs(pulled.wheels.rearRight.spin)).toBeLessThan(0.5);
     expect(coasting.wheels.rearLeft.spin).toBeGreaterThan(30);
     expect(pulled.speed).toBeLessThan(coasting.speed - 2.5);
-    // The fronts keep rolling: only the rears are braked.
-    expect(pulled.wheels.frontLeft.spin).toBeGreaterThan(20);
+    // The fronts keep rolling freely: only the rears are braked.
+    expect(Math.abs(pulled.wheels.frontLeft.slipRatio)).toBeLessThan(0.01);
+    expect(Math.abs(pulled.wheels.frontRight.slipRatio)).toBeLessThan(0.01);
+  });
+
+  it("pulled in a turn, the handbrake swings the back out: the car rotates faster than without it", () => {
+    const pulled = drive({ handbrake: 1, steer: 1 }, 1);
+    const turning = drive({ steer: 1 }, 1);
+    expect(pulled.yawRate).toBeGreaterThan(turning.yawRate * 1.15);
   });
 });
 
