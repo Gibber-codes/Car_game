@@ -1,4 +1,4 @@
-# The game is split into parts
+# 0008: The game is split into parts
 
 _2026-12-01. Gabriel, sketching how a control chat should run several jobs (plan GWS-P9 on the
 Gibber Workspace board; card DSM-32)._
