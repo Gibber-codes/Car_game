@@ -22,4 +22,5 @@ abort waits, which costs up to a second coasting.
 ## Open
 
 - 40 and the abort's wait are guesses until felt on a phone.
-- C clashes with decision 0007's C to cycle the Chase cam views (DSM-5).
+- C stays the Clutch kick (Gabriel, 2026-12-01, DSM-34): the Chase cam views (DSM-5) take
+  another key.

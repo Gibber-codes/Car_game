@@ -11,7 +11,8 @@ cards and plans, and this page keeps the few lines.
 ([decision 0009](decisions/0009-clutch-kick-is-a-fast-clutch.md)):** a button just above Throttle
 (the old layout; DSM-26's layout A will move it) and the C key. Hold it, then slide onto Throttle (or
 hold W) and let go: the clutch snaps in and the rears break loose. It matters most in third and up.
-Not felt on a phone. **Clash:** C is also decision 0007's key to cycle the Chase cam views (DSM-5).
+Not felt on a phone. C stays the Clutch kick (Gabriel, 2026-12-01, DSM-34); the Chase cam views
+(DSM-5) need another key.
 This is much of DSM-27, so DSM-7's Clutch kick is now surely the Player's.
 
 **Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), not in `main`:** the
@@ -126,7 +127,7 @@ DSM-6 (Recordings) can run beside them.
   middle, the Drift meter top middle, Reset and the cog as icons; goes first); DSM-27 the Clutch kick
   slide, DSM-28 the Gear flick in place of ▲ ▼, DSM-29 Mirror, DSM-30 mph or km/h (mph by default)
   and Button size (all four wait on DSM-26); DSM-31 the Steering choice (slider and tilt, waits on
-  DSM-28). The Chase cam views, picked in Settings with C to cycle, are DSM-5 (changed). Gabriel also
+  DSM-28). The Chase cam views, picked in Settings with a key to cycle (not C, the Clutch kick's), are DSM-5 (changed). Gabriel also
   wants the layout hooked up to the design system so he can edit it (DSM-25 is the design page). The
   references and both mockups are in [research/layout-design.html](research/layout-design.html).
   **Clash left:** DSM-7 still lists the Clutch kick button, which decision 0007 makes the Player's and
