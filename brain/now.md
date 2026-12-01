@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**DSM-2 built on branch `DSM-2-grip`, 2026-11-30, not merged:** real tyres (v1's Magic Formula,
+**DSM-2 merged into `main`, 2026-11-30, not pushed:** real tyres (v1's Magic Formula,
 fixed), weight that moves between the wheels, brakes that can lock and hold a wheel, a Handbrake that
 swings the back out, grass that grips less, and a car that rests at a crawl. Each wheel's spin is
 solved with its brake inside, so nothing chatters. The throttle still drives the rear wheels with a
