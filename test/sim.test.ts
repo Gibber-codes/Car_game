@@ -269,8 +269,13 @@ describe("wheel spin", () => {
 
   it("the handbrake holds the rear wheels against the throttle: they only ever drag the car back", () => {
     const entry = record({ handbrake: 1, throttle: 1, steer: 1 }, 2, 15);
-    for (const w of ["rearLeft", "rearRight"] as const) {
-      expect(Math.max(...entry.map((s) => s.wheels[w].fx)), w).toBeLessThan(1);
+    // Back is against the way the wheel itself travels: once the car has swung round far enough that a
+    // rear wheel goes backwards, the held wheel pulls the other way.
+    const half = tuning.car.trackWidth / 2;
+    for (const [w, side] of [["rearLeft", half], ["rearRight", -half]] as const) {
+      const going = entry.filter((s) => s.velocity.forward - s.yawRate * side > 0);
+      expect(going.length, w).toBeGreaterThan(60);
+      expect(Math.max(...going.map((s) => s.wheels[w].fx)), w).toBeLessThan(1);
       expect(chatter(entry, w), w).toBeLessThanOrEqual(2);
     }
   });
@@ -565,12 +570,12 @@ describe("the Drift meter", () => {
   const m = tuning.meter;
   /** A car spawned sliding, after one substep. */
   const slid = (speed: number, travelDeg: number) => readSim(stepSim(createSim(tuning, driftPad, { x: 0, y: 0, yaw: 0, speed, travel: travelDeg * deg }), idle, 1 / 120));
-  /** A handbrake flick into a left turn at 20 m/s, a moment's counter-steer and power, then straightening out. */
+  /** A handbrake flick into a left turn at 20 m/s, a moment's counter-steer and a little power, then straightening out. */
   const flick = (t: number): Partial<Controls> =>
-    t < 0.8 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.5 ? { steer: -1, throttle: 1 } : { throttle: 0.3 };
+    t < 0.4 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.1 ? { steer: -1, throttle: 0.3 } : { throttle: 0.3 };
   /** The same flick with full counter-steer held too long: it swings through and spins. */
   const overdone = (t: number): Partial<Controls> =>
-    t < 0.8 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 2.5 ? { steer: -1, throttle: 1 } : { throttle: 0.4 };
+    t < 0.4 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 2 ? { steer: -1, throttle: 0.3 } : { throttle: 0.4 };
 
   it("a car sliding at 30 degrees and 15 m/s is in a Drift at once", () => {
     expect(slid(15, 30).meter.active).toBe(true);
