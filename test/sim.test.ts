@@ -28,6 +28,55 @@ describe("pedals", () => {
   });
 });
 
+describe("weight transfer", () => {
+  it("cornering hard to the left loads the right-hand wheels; driving straight loads both sides alike", () => {
+    const turning = drive({ steer: 1 }, 0.6, 1 / 60, 12);
+    const straight = drive({}, 0.6, 1 / 60, 12);
+    const w = turning.wheels;
+    expect(turning.yawRate).toBeGreaterThan(0);
+    expect(w.frontRight.load).toBeGreaterThan(w.frontLeft.load * 1.3);
+    expect(w.rearRight.load).toBeGreaterThan(w.rearLeft.load * 1.3);
+    expect(straight.wheels.frontRight.load).toBeCloseTo(straight.wheels.frontLeft.load, 0);
+  });
+
+  it("braking hard moves the weight onto the front wheels", () => {
+    const braking = drive({ brake: 1 }, 0.6);
+    const coasting = drive({}, 0.6);
+    expect(braking.wheels.frontLeft.load).toBeGreaterThan(coasting.wheels.frontLeft.load * 1.1);
+    expect(braking.wheels.rearLeft.load).toBeLessThan(coasting.wheels.rearLeft.load * 0.9);
+  });
+});
+
+describe("grass", () => {
+  it("past the tarmac the wheels are on grass, and the same drive ends differently there", () => {
+    const run = (y: number) => {
+      let sim = createSim(tuning, driftPad, { x: 0, y, yaw: 0, speed: 15 });
+      for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
+      return readSim(sim);
+    };
+    const onTarmac = run(0);
+    const onGrass = run(driftPad.tarmac.halfWidth + 20);
+    expect(onTarmac.wheels.frontLeft.surface).toBe("tarmac");
+    expect(onGrass.wheels.frontLeft.surface).toBe("grass");
+    // Less grip on grass: the same full lock turns the car less sharply.
+    expect(onGrass.yaw).toBeLessThan(onTarmac.yaw * 0.85);
+  });
+});
+
+describe("at rest", () => {
+  it("a car standing still with no pedals stays exactly where it is", () => {
+    const after = drive({}, 5, 1 / 60, 0);
+    expect(after.position).toEqual({ x: 0, y: 0 });
+    expect(after.speed).toBe(0);
+  });
+
+  it("a car held on the brake stays at rest", () => {
+    const after = drive({ brake: 1, steer: 1 }, 3, 1 / 60, 0);
+    expect(after.speed).toBe(0);
+    expect(after.position).toEqual({ x: 0, y: 0 });
+  });
+});
+
 describe("the handbrake", () => {
   it("a full handbrake at 15 m/s locks the rear wheels and slows the car clearly", () => {
     const pulled = drive({ handbrake: 1 }, 1);
