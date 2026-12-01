@@ -1,5 +1,6 @@
 import { WebGLRenderer } from "three";
 import { createControls } from "./controls";
+import { createGauges } from "./gauges";
 import { lockLandscapeOnFirstTouch } from "./landscape";
 import { driftPad } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
@@ -39,10 +40,16 @@ const controls = createControls(
     brake: byTestId("brake"),
     handbrake: byTestId("handbrake"),
     reset: byTestId("reset"),
+    shiftUp: byTestId("shift-up"),
+    shiftDown: byTestId("shift-down"),
+    settings: byTestId("settings"),
+    sheet: byTestId("settings-sheet"),
+    manualGears: byTestId("manual-gears") as HTMLInputElement,
+    closeSettings: byTestId("close-settings"),
   },
   reset,
 );
-const speedo = byTestId("speed");
+const gauges = createGauges(byTestId("speed"), byTestId("rpm"), byTestId("gear"), (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
 
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
@@ -52,7 +59,7 @@ const frame = (now: number) => {
   const snap = readSim(sim);
   view.update(snap, first ? 0 : dt);
   first = false;
-  speedo.textContent = `${Math.round(snap.speed * 3.6)} km/h`;
+  gauges.show(snap);
   renderer.render(view.scene, view.camera);
   requestAnimationFrame(frame);
 };

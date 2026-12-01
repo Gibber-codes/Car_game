@@ -16,6 +16,7 @@
         border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 17, 22, .32); color: #fff;
         text-shadow: 0 1px 3px #000; touch-action: none; }
       .btn.down { filter: brightness(1.7); border-color: rgba(255, 255, 255, .7); }
+      .btn[hidden] { display: none; }
       .steer { bottom: var(--low); width: 15vw; height: 30vh; font-size: 30px; }
       .steer.left { left: var(--edge); }
       .steer.right { left: calc(var(--edge) + 16.5vw); }
@@ -24,7 +25,21 @@
       .handbrake { right: calc(var(--edge) + 16.5vw); bottom: calc(var(--low) + 30vh + 1.5vh); width: 14vw; height: 14vh;
         background: rgba(240, 180, 40, .3); font-size: 13px; }
       .reset { top: 12px; left: var(--edge); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
-      .speed { position: fixed; top: 12px; right: 16px; font: 700 22px system-ui, sans-serif; text-shadow: 0 1px 3px #000; }
+      .settings-btn { top: 12px; left: calc(var(--edge) + 110px); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
+      .shift { bottom: calc(var(--low) + 30vh + 1.5vh); width: 15vw; height: 12vh; font-size: 20px; }
+      .shift.down { left: var(--edge); }
+      .shift.up { left: calc(var(--edge) + 16.5vw); }
+      .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
+      .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
+      .revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+      .revs > div { height: 100%; width: 0; background: linear-gradient(90deg, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
+      .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
+      .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
+      .sheet[hidden] { display: none; }
+      .sheet > div { background: #1a1d24; border-radius: 16px; padding: 18px 22px; min-width: 260px; display: grid; gap: 14px; }
+      .sheet label { display: flex; align-items: center; gap: 10px; font-size: 17px; }
+      .sheet input { width: 22px; height: 22px; }
+      .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
       .turn-phone { display: none; position: fixed; inset: 0; z-index: 10; place-items: center; text-align: center;
         padding: 32px; background: #0f1116; font-size: 20px; line-height: 1.4; }
       @media (orientation: portrait) { .turn-phone { display: grid; } }
@@ -36,8 +51,21 @@
     <div class="btn handbrake" data-testid="handbrake">Handbrake</div>
     <div class="btn brake" data-testid="brake">Brake</div>
     <div class="btn throttle" data-testid="throttle">Throttle</div>
+    <div class="btn shift down" data-testid="shift-down" aria-label="Shift down" hidden>▼</div>
+    <div class="btn shift up" data-testid="shift-up" aria-label="Shift up" hidden>▲</div>
     <div class="btn reset" data-testid="reset" role="button">Reset car</div>
-    <div class="speed" data-testid="speed">0 km/h</div>
+    <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
+    <div class="gauges">
+      <div class="speed" data-testid="speed">0 km/h</div>
+      <div class="revs" data-testid="rpm" data-rpm="0"><div></div></div>
+      <div class="gear" data-testid="gear">1</div>
+    </div>
+    <div class="sheet" data-testid="settings-sheet" hidden>
+      <div>
+        <label><input type="checkbox" data-testid="manual-gears" /> Manual gears</label>
+        <button type="button" data-testid="close-settings">Close settings</button>
+      </div>
+    </div>
     <div class="turn-phone" data-testid="turn-phone"><div>Turn your phone sideways to drive</div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

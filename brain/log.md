@@ -53,3 +53,13 @@ simpler tries chattered: stepping the spin (12 rad/s jumps on a launch), then a 
 with the brake after it (still chattered on every braked stop below about 5 m/s and at full lock
 with throttle, and the car felt forces from a spin the wheel never ended at). The review found the
 second; its tests now fail on both. Each test was checked against the bug it names.
+
+DSM-3, test-first: the engine (all three curves in the Tuning, the 2.0 turbo four fitted), six
+gears, and a locked diff solved as one axle (decision 0002). The clutch grips fully only when it can
+bring the engine to the gearbox's speed this substep, else it slips at its capacity: an earlier try
+snapped the engine to speed on each catch, which made energy, and a coasting car never slowed below
+5.3 m/s at the bite point. The Driver's clutch bites by revs, dips for shifts and the Handbrake, and
+lets out fully for a Line lock Burnout (a gentle bite never broke the rears loose). Brake held at a
+standstill reverses after 0.5 s, so tests that hold Brake past a stop now measure the stop itself.
+A locked diff in a braked turn has the inside rear pull forward while the outside one drags harder,
+so the braking test checks the tyres together. Settings has Manual gears, remembered on the phone.

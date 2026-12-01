@@ -66,11 +66,20 @@ export interface Buttons {
   brake: HTMLElement;
   handbrake: HTMLElement;
   reset: HTMLElement;
+  shiftUp: HTMLElement;
+  shiftDown: HTMLElement;
+  settings: HTMLElement;
+  sheet: HTMLElement;
+  manualGears: HTMLInputElement;
+  closeSettings: HTMLElement;
 }
 
+const MANUAL_KEY = "drift-sim.manualGears";
+
 /**
- * The Player's controls from the Steer buttons, the Pedals and the keys, as plain on and off: the
- * Driver, inside the simulation, winds the wheel and eases the pedals. Steering is +1 left.
+ * The Player's controls from the Steer buttons, the Pedals, the shift buttons and the keys, as plain
+ * on and off: the Driver, inside the simulation, winds the wheel and eases the pedals. Steering is
+ * +1 left. With Manual gears on, ▲ ▼ (or E and Q) shift.
  */
 export const createControls = (b: Buttons, onReset: () => void) => {
   const keys = new Set<string>();
@@ -84,10 +93,28 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   // On the touch itself, not a click: a phone sends no click while another finger is down.
   b.reset.addEventListener("pointerdown", onReset);
 
+  // Manual gears is the Player's setting, kept on this phone; its shift buttons show only when it is on.
+  let manual = localStorage.getItem(MANUAL_KEY) === "on";
+  const showManual = () => {
+    b.manualGears.checked = manual;
+    b.shiftUp.hidden = !manual;
+    b.shiftDown.hidden = !manual;
+  };
+  showManual();
+  b.manualGears.addEventListener("change", () => {
+    manual = b.manualGears.checked;
+    localStorage.setItem(MANUAL_KEY, manual ? "on" : "off");
+    showManual();
+  });
+  b.settings.addEventListener("pointerdown", () => (b.sheet.hidden = false));
+  b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
+
   const steer = steering(b.steerLeft, b.steerRight);
   const throttle = holdable(b.throttle);
   const brake = holdable(b.brake);
   const handbrake = holdable(b.handbrake);
+  const up = holdable(b.shiftUp);
+  const down = holdable(b.shiftDown);
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
 
   return {
@@ -97,9 +124,9 @@ export const createControls = (b: Buttons, onReset: () => void) => {
       brake: Math.max(brake(), key("s", "arrowdown")),
       handbrake: Math.max(handbrake(), key(" ")),
       clutchKick: false,
-      manualGears: false,
-      shiftUp: false,
-      shiftDown: false,
+      manualGears: manual,
+      shiftUp: manual && (up() === 1 || key("e") === 1),
+      shiftDown: manual && (down() === 1 || key("q") === 1),
     }),
   };
 };
