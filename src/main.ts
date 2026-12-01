@@ -5,6 +5,7 @@ import { lockLandscapeOnFirstTouch } from "./landscape";
 import { figureEight } from "./place";
 import { createSim, readSim, stepSim, type Tuning } from "./sim";
 import tuning from "./tuning.json";
+import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
 const byTestId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
@@ -62,6 +63,29 @@ const gauges = createGauges(
   (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
 );
 
+// Sound: off until the Player turns it on in Settings, and kept on this phone. A phone blocking saved settings gets none kept.
+const store: Store = (() => {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+})();
+const sound = createSound(
+  store,
+  () => (window.AudioContext ? new AudioContext() : null),
+  (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
+);
+const soundBox = byTestId("sound") as HTMLInputElement;
+soundBox.checked = sound.enabled();
+soundBox.addEventListener("change", () => {
+  sound.setEnabled(soundBox.checked);
+  sound.unlock();
+});
+// Captured on the way down, so a button that stops its touch still counts as the tap that starts the sound.
+addEventListener("pointerdown", () => sound.unlock(), { capture: true });
+document.addEventListener("visibilitychange", () => sound.pause(document.hidden));
+
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -71,10 +95,11 @@ const frame = (now: number) => {
   view.update(snap, first ? 0 : dt);
   first = false;
   gauges.show(snap);
+  sound.update(snap);
   renderer.render(view.scene, view.camera);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 
-// A read-only window for the phone tests and for looking in from the console.
-Object.assign(window, { driftSim: { controls: () => controls.read(), snapshot: () => readSim(sim) } });
+// A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit until DSM-21 calls it.
+Object.assign(window, { driftSim: { controls: () => controls.read(), snapshot: () => readSim(sim), thump: sound.thump } });
