@@ -77,6 +77,7 @@ describe("the figure-8 track", () => {
         for (const share of [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]) expect(insideWall(figureEight, ...beside(path, off, share))).toBe(true);
     expect(insideWall(figureEight, 200, 0)).toBe(false);
     expect(insideWall(figureEight, 0, 100)).toBe(false);
+    expect(surfaceAt(figureEight, 0, 100)).toBe("grass");
   });
 
   it("the car spawns on one of the 8's straights, pointing along it", () => {

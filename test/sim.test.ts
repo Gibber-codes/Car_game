@@ -531,6 +531,54 @@ describe("the tyre wall", () => {
       expect((x / 60) ** 2 + (y / 40) ** 2).toBeLessThan(1);
     }
   });
+
+  /** How far each of the car's body corners is past the yard's wall face, metres (negative inside). */
+  const cornerDepths = (s: ReturnType<typeof readSim>) => {
+    const { car } = tuning;
+    const front = car.wheelbase * (1 - car.frontWeight) + 0.8, back = -(car.wheelbase * car.frontWeight + 0.8), half = car.trackWidth / 2;
+    return [[front, half], [front, -half], [back, half], [back, -half]].map(([a, b]) => {
+      const x = s.position.x + a! * Math.cos(s.yaw) - b! * Math.sin(s.yaw), y = s.position.y + a! * Math.sin(s.yaw) + b! * Math.cos(s.yaw);
+      const f = (x / 60) ** 2 + (y / 40) ** 2;
+      return (f - 1) / Math.hypot((2 * x) / 3600, (2 * y) / 1600);
+    });
+  };
+
+  it("however fast the hit, no corner sinks more than half a metre into the tyres, which are drawn deeper", () => {
+    for (const [speed, yaw] of [[40, 0], [55, 0], [55, 0.4], [55, 0.8], [65, 0.4]] as const) {
+      let sim = createSim(tuning, yard, { x: 48, y: 0, yaw, speed, travel: 0 });
+      let deepest = -Infinity;
+      for (let i = 0; i < 2 * 120; i++) {
+        sim = stepSim(sim, idle, 1 / 120);
+        deepest = Math.max(deepest, ...cornerDepths(readSim(sim)));
+      }
+      expect(deepest, `${speed} m/s at ${yaw} rad`).toBeLessThanOrEqual(tuning.wall.give + 0.01);
+    }
+    expect(tuning.wall.give).toBeLessThanOrEqual(0.5);
+  });
+
+  it("sliding in side-on, one end first, the car thumps the wall once for each end", () => {
+    // Pointing up the wall and a little away, travelling straight at it: the back strikes, then the nose swings in.
+    let sim = createSim(tuning, yard, { x: 54, y: 0, yaw: Math.PI / 2 - 0.25, speed: 14, travel: 0 });
+    const hits: number[] = [];
+    for (let i = 0; i < 2 * 120; i++) {
+      sim = stepSim(sim, idle, 1 / 120);
+      if (readSim(sim).wall.impact > 0) hits.push(readSim(sim).wall.impact);
+    }
+    const thumps = hits.filter((h) => h >= 1);
+    expect(thumps.length).toBeGreaterThanOrEqual(2);
+    expect(thumps[0]).toBeGreaterThan(8);
+  });
+
+  it("scraping along the wall at a shallow angle thumps once, not over and over", () => {
+    let sim = createSim(tuning, yard, { x: 0, y: -37, yaw: -0.12, speed: 20 });
+    let thumps = 0;
+    for (let i = 0; i < 4 * 60; i++) {
+      sim = stepSim(sim, { ...idle, throttle: 0.6, steer: -0.2 }, 1 / 60);
+      if (readSim(sim).wall.impact >= 1) thumps++;
+    }
+    expect(thumps).toBeGreaterThanOrEqual(1);
+    expect(thumps).toBeLessThanOrEqual(3);
+  });
 });
 
 describe("at rest", () => {
