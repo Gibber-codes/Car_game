@@ -35,7 +35,8 @@
       "peakSlipDeg": 8,
       "slideGrip": 0.86,
       "clampSpeed": 3,
-      "clampShare": 0.5
+      "clampShare": 0.5,
+      "concreteGrip": 0.9
     }
   },
   "driver": {
@@ -59,6 +60,12 @@
       "spinGuardDeg": 45,
       "wheelspinLimit": 1
     }
+  },
+  "wall": {
+    "note": "The tyre wall: a soft spring and damper on each of the car's corners, and the scrape along it.",
+    "stiffness": 600000,
+    "damping": 30000,
+    "friction": 0.4
   },
   "meter": {
     "minSpeed": 3,

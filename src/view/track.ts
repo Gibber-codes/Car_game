@@ -4,7 +4,10 @@ import {
   Color,
   Float32BufferAttribute,
   Fog,
+  CircleGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   MeshPhongMaterial,
@@ -14,10 +17,10 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { distanceTo, stretches, type Path, type Place, type Point } from "../place";
+import { distanceTo, stretches, type Path, type Place, type Point, type Wall } from "../place";
 
-// The look of the place: the road, its curbs and paint, the grass, the sky and the sun. Built from
-// three.js geometry and two small shaders, no images, so it is light for a phone.
+// The look of the place: the road, its curbs and paint, the concrete and grass, the tyre wall, the sky
+// and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
 
 const HORIZON = "#d9e9f5";
 const ZENITH = "#2f6fc4";
@@ -25,6 +28,7 @@ const GRASS_NEAR = new Color("#86c64a");
 const GRASS_FAR = new Color("#284f1d");
 const RED = new Color("#d6262b");
 const WHITE = new Color("#f2f2f2");
+const RUBBER = new Color("#1c1c1e");
 
 /** Which way the sun is in three.js's frame (y up): low ahead and left of the car at its spawn, so the road shines. */
 export const sunFrom = (place: Place) => {
@@ -125,23 +129,187 @@ const merge = (geometries: BufferGeometry[]) => {
   return geometry;
 };
 
-/** The grass: bright beside the road, darker far from it, as a grid of shaded points. */
+/**
+ * Roughens a flat surface with procedural grain, speckle and patches in its shader, by where it is on
+ * the ground, so the sun's sheen breaks up as it does on asphalt. `slabs` lays concrete's joints, metres
+ * apart. The fine grain fades out once it is smaller than a pixel, so it never shimmers.
+ */
+const roughen = <M extends MeshPhongMaterial | MeshLambertMaterial>(material: M, look: { grain: number; speckle: number; sheen: number; slabs?: number }) => {
+  const f = (v: number) => v.toFixed(3);
+  const key = `rough-${look.grain}-${look.speckle}-${look.sheen}-${look.slabs ?? 0}`;
+  material.customProgramCacheKey = () => key;
+  const slabs = look.slabs
+    ? `vec2 slab = abs(fract(ground / ${f(look.slabs)}) - 0.5);
+       diffuseColor.rgb *= 1.0 - 0.28 * smoothstep(0.492, 0.497, max(slab.x, slab.y)) * near;`
+    : "";
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace("void main() {", "varying vec2 vGround;\nvoid main() {")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvGround = (modelMatrix * vec4(transformed, 1.0)).xz;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "void main() {",
+        /* glsl */ `varying vec2 vGround;
+        float roughHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float roughNoise(vec2 p) {
+          vec2 i = floor(p), u = fract(p);
+          u = u * u * (3.0 - 2.0 * u);
+          return mix(mix(roughHash(i), roughHash(i + vec2(1.0, 0.0)), u.x), mix(roughHash(i + vec2(0.0, 1.0)), roughHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }
+        void main() {`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        /* glsl */ `#include <color_fragment>
+        vec2 ground = vGround;
+        float near = clamp(1.5 - length(fwidth(ground)) * 30.0, 0.0, 1.0);
+        // One hash for the grain and its speckle, one soft noise for the patches: cheap enough for a phone.
+        float grain = roughHash(floor(ground * 30.0));
+        float patches = roughNoise(ground * 0.2);
+        float mid = fract(grain * 7.13);
+        float light = step(0.94, mid) * near;
+        float dark = step(0.95, fract(grain * 3.71)) * near;
+        float tone = 1.0 + ${f(look.grain)} * (grain - 0.5) * near + 0.24 * (patches - 0.5);
+        diffuseColor.rgb = diffuseColor.rgb * tone * (1.0 - dark * ${f(look.speckle)} * 0.45) + light * ${f(look.speckle)} * 0.12;
+        ${slabs}
+        float roughSheen = mix(1.0, 0.25 + 1.5 * grain * mid, ${f(look.sheen)} * near) * (0.75 + 0.5 * patches);`,
+      )
+      .replace("#include <specularmap_fragment>", "#include <specularmap_fragment>\nspecularStrength *= roughSheen;");
+  };
+  return material;
+};
+
+/** The concrete inside the wall: a lighter grey, laid in slabs, a little past the wall's face so it runs under the tyres. */
+const makeConcrete = (wall: Wall) => {
+  const geometry = new CircleGeometry(1, 128);
+  geometry.rotateX(-Math.PI / 2);
+  const material = roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 });
+  const mesh = new Mesh(geometry, layer(material, 1));
+  mesh.scale.set(wall.rx + 1, 1, wall.ry + 1);
+  mesh.position.set(wall.x, 0.01, -wall.y);
+  return mesh;
+};
+
+/** How many tyres high the wall is stacked, and a tyre's size: its outer radius and its height. */
+export const TYRE_STACK = 3;
+const TYRE_RADIUS = 0.34;
+const TYRE_HEIGHT = 0.22;
+
+/** Where each stack of tyres stands: round the wall's ellipse, a tyre's width apart, each just outside its face. */
+export const tyreStacks = (wall: Wall): Point[] => {
+  const out = TYRE_RADIUS;
+  const steps = 4096;
+  const stacks: Point[] = [];
+  let walked = 2 * out;
+  let px = wall.rx, py = 0;
+  for (let i = 0; i < steps; i++) {
+    const t = (2 * Math.PI * i) / steps;
+    const x = wall.rx * Math.cos(t), y = wall.ry * Math.sin(t);
+    walked += Math.hypot(x - px, y - py);
+    px = x;
+    py = y;
+    if (walked < 2 * out) continue;
+    walked = 0;
+    const nx = Math.cos(t) / wall.rx, ny = Math.sin(t) / wall.ry;
+    const n = Math.hypot(nx, ny);
+    stacks.push([wall.x + x + (nx / n) * out, wall.y + y + (ny / n) * out]);
+  }
+  return stacks;
+};
+
+/**
+ * One stack of tyres as a single light shape, about 40 triangles: each tyre a six-sided drum, a little
+ * off line with the others, darker at its foot so the grooves between tyres show, and a top shading to
+ * a dark hole in the middle. The top tyre's vertices are white and the rest rubber, so the stack's own
+ * colour paints the top band.
+ */
+const tyreStackShape = () => {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const SIDES = 6;
+  const push = (p: number[], shade: number) => {
+    pos.push(...p);
+    col.push(shade, shade, shade);
+  };
+  const at = (r: number, a: number, h: number, dx: number) => [dx + r * Math.cos(a), h, r * Math.sin(a)];
+  const angle = (s: number) => (2 * Math.PI * s) / SIDES;
+  for (let level = 0; level < TYRE_STACK; level++) {
+    const shade = level === TYRE_STACK - 1 ? 1 : RUBBER.r;
+    const dx = level === 1 ? 0.03 : 0;
+    const radius = level === 1 ? TYRE_RADIUS * 0.95 : TYRE_RADIUS;
+    const y0 = level * TYRE_HEIGHT, y1 = y0 + TYRE_HEIGHT;
+    for (let s = 0; s < SIDES; s++) {
+      // Wound to face out; the foot a third as bright as the rest.
+      const p = at(radius, angle(s), y0, dx), q = at(radius, angle(s + 1), y0, dx), r = at(radius, angle(s + 1), y1, dx), t = at(radius, angle(s), y1, dx);
+      push(p, shade * 0.35), push(r, shade), push(q, shade * 0.35), push(p, shade * 0.35), push(t, shade), push(r, shade);
+    }
+  }
+  // The top, from its rim to the dark hole in the middle.
+  const top = TYRE_STACK * TYRE_HEIGHT;
+  const o = at(0, 0, top, 0);
+  for (let s = 0; s < SIDES; s++) {
+    push(at(TYRE_RADIUS, angle(s), top, 0), 1), push(o, 0.02), push(at(TYRE_RADIUS, angle(s + 1), top, 0), 1);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+/** The tyre wall: one instance per stack round the oval, black with red and white bands on top. */
+const makeTyreWall = (wall: Wall) => {
+  const stacks = tyreStacks(wall);
+  const mesh = new InstancedMesh(tyreStackShape(), new MeshLambertMaterial({ vertexColors: true }), stacks.length);
+  const m = new Matrix4();
+  const c = new Color();
+  // A steady shuffle, the same every load, so the stacks sit a little out of line.
+  const jitter = (k: number) => {
+    const s = Math.sin(k * 12.9898) * 43758.5453;
+    return s - Math.floor(s) - 0.5;
+  };
+  stacks.forEach(([x, y], i) => {
+    m.makeRotationY(jitter(i) * 6.3);
+    m.setPosition(x + jitter(i + 0.3) * 0.04, 0, -(y + jitter(i + 0.7) * 0.04));
+    mesh.setMatrixAt(i, m);
+    c.copy(Math.floor(i / 6) % 2 ? RED : WHITE).multiplyScalar(1 + jitter(i + 0.5) * 0.15);
+    mesh.setColorAt(i, c);
+  });
+  mesh.instanceMatrix.needsUpdate = true;
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  return mesh;
+};
+
+/** The grass: bright near the wall (or the road, without one), darker far from it, as a grid of shaded points. */
 const makeGrass = (place: Place) => {
   const geometry = new PlaneGeometry(1000, 600, 160, 96);
   geometry.rotateX(-Math.PI / 2);
+  const wall = place.wall;
   // Every fourth centreline point is near enough for shading.
-  const near = place.paths.flatMap((p) => p.points.filter((_, i) => i % 4 === 0).map(([x, y]) => [x, y, p.width / 2 + p.curb] as const));
+  const near = wall ? [] : place.paths.flatMap((p) => p.points.filter((_, i) => i % 4 === 0).map(([x, y]) => [x, y, p.width / 2 + p.curb] as const));
   const position = geometry.getAttribute("position");
   const colours: number[] = [];
   const c = new Color();
   for (let k = 0; k < position.count; k++) {
     const x = position.getX(k), y = -position.getZ(k);
     let gap = Infinity;
+    if (wall) gap = (Math.hypot((x - wall.x) / wall.rx, (y - wall.y) / wall.ry) - 1) * Math.min(wall.rx, wall.ry);
     for (const [px, py, reach] of near) gap = Math.min(gap, Math.hypot(x - px, y - py) - reach);
     c.copy(GRASS_NEAR).lerp(GRASS_FAR, 1 - Math.exp(-Math.max(0, gap) / 22));
     colours.push(c.r, c.g, c.b);
   }
   geometry.setAttribute("color", new Float32BufferAttribute(colours, 3));
+  if (wall) {
+    // No grass drawn under the concrete: the faces wholly inside it go, so the screen is filled once.
+    const index = geometry.getIndex()!;
+    const inside = (v: number) => Math.hypot((position.getX(v) - wall.x) / (wall.rx + 1), (-position.getZ(v) - wall.y) / (wall.ry + 1)) < 0.98;
+    const kept: number[] = [];
+    for (let f = 0; f < index.count; f += 3) {
+      const [a, b, d] = [index.getX(f), index.getX(f + 1), index.getX(f + 2)];
+      if (!(inside(a) && inside(b) && inside(d))) kept.push(a, b, d);
+    }
+    geometry.setIndex(kept);
+  }
   return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
 };
 
@@ -169,7 +337,7 @@ const makeStartLine = (place: Place, width: number) => {
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
   geometry.computeVertexNormals();
-  return new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 4));
+  return new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 5));
 };
 
 /** The sky: a dome shaded from a bright horizon to deep blue overhead, with the sun's disc and glow. */
@@ -211,15 +379,25 @@ export const makeSky = (sun: Vector3) => {
   return sky;
 };
 
-/** The whole place: grass, roads, curbs, painted lines and the start line, plus the fog that matches the sky. */
+/** The whole place: grass, concrete, the tyre wall, roads, grass edges, curbs, painted lines and the start line, plus the fog that matches the sky. */
 export const makeTrack = (place: Place) => {
   const group = new Group();
   group.add(makeGrass(place));
-
-  const roads = place.paths.map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
-  group.add(new Mesh(merge(roads), layer(new MeshPhongMaterial({ color: "#1a1b1e", specular: "#6b6b6b", shininess: 14 }), 2)));
+  if (place.wall) group.add(makeConcrete(place.wall), makeTyreWall(place.wall));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
+  const edges = place.paths
+    .filter((p) => p.grass > 0)
+    .flatMap((p) => {
+      const from = p.width / 2 + p.curb;
+      return [from, -(from + p.grass)].map((f) => ribbon(p, { from: f, to: f + p.grass, keep: clear(p) }, 0.015));
+    });
+  if (edges.length) group.add(new Mesh(merge(edges), layer(new MeshLambertMaterial({ color: GRASS_NEAR }), 2)));
+
+  const roads = place.paths.map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
+  const asphalt = roughen(new MeshPhongMaterial({ color: "#232427", specular: "#6b6b6b", shininess: 14 }), { grain: 0.5, speckle: 1, sheen: 1 });
+  group.add(new Mesh(merge(roads), layer(asphalt, 3)));
+
   const curbs = place.paths
     .filter((p) => p.curb > 0)
     .flatMap((p) =>
@@ -228,7 +406,7 @@ export const makeTrack = (place: Place) => {
         ribbon(p, { from, to: from + p.curb, keep: clear(p), colour: (i) => (Math.floor(i / 2) % 2 ? WHITE : RED) }, 0.02),
       ),
     );
-  if (curbs.length) group.add(new Mesh(merge(curbs), layer(new MeshLambertMaterial({ vertexColors: true }), 1)));
+  if (curbs.length) group.add(new Mesh(merge(curbs), layer(new MeshLambertMaterial({ vertexColors: true }), 3)));
 
   const paint = place.paths.flatMap((p) => {
     const edge = p.width / 2 - 0.35;
@@ -239,7 +417,7 @@ export const makeTrack = (place: Place) => {
       ribbon(p, { from: -0.1, to: 0.1, keep: dashed }, 0.03),
     ];
   });
-  group.add(new Mesh(merge(paint), layer(new MeshLambertMaterial({ color: "#eeeeee" }), 3)));
+  group.add(new Mesh(merge(paint), layer(new MeshLambertMaterial({ color: "#eeeeee" }), 4)));
 
   const eight = place.paths[0];
   if (eight) group.add(makeStartLine(place, eight.width));

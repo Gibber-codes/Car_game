@@ -13,7 +13,7 @@ const PAD_HALF_WIDTH = 40;
 const pad: Place = {
   paths: Array.from({ length: PAD_HALF_WIDTH * 2 }, (_, k) => {
     const y = -PAD_HALF_WIDTH + 0.5 + k;
-    return { name: `pad strip ${k}`, points: [[-59.5, y], [59.5, y]], closed: false, width: 1, curb: 0 };
+    return { name: `pad strip ${k}`, points: [[-59.5, y], [59.5, y]], closed: false, width: 1, curb: 0, grass: 0 };
   }),
   grassGrip: 0.55,
   cones: [],
@@ -472,6 +472,64 @@ describe("grass", () => {
     const w = readSim(sim).wheels;
     expect([w.frontLeft.surface, w.rearLeft.surface]).toEqual(["grass", "grass"]);
     expect([w.frontRight.surface, w.rearRight.surface]).toEqual(["tarmac", "tarmac"]);
+  });
+});
+
+/** An oval of tyres 60 by 40 m about the origin, no road: all concrete inside. */
+const yard: Place = { paths: [], grassGrip: 0.55, cones: [], spawn: { x: 0, y: 0, yaw: 0 }, wall: { x: 0, y: 0, rx: 60, ry: 40 } };
+
+describe("concrete", () => {
+  it("inside a wall, ground that isn't road is concrete, which grips less than road and more than grass", () => {
+    const run = (place: Place, y: number) => {
+      let sim = createSim(tuning, place, { x: 0, y, yaw: 0, speed: 15 });
+      for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
+      return readSim(sim);
+    };
+    const road = run(pad, 0);
+    const concrete = run(yard, 0);
+    const grass = run(pad, PAD_HALF_WIDTH + 20);
+    expect(concrete.wheels.frontLeft.surface).toBe("concrete");
+    expect(concrete.yaw).toBeLessThan(road.yaw * 0.99);
+    expect(concrete.yaw).toBeGreaterThan(grass.yaw * 1.05);
+  });
+});
+
+describe("the tyre wall", () => {
+  it("into the wall at 15 m/s the car stops, rebounds a little and stays inside the oval", () => {
+    let sim = createSim(tuning, yard, { x: 52, y: 0, yaw: 0, speed: 15 });
+    let furthest = 0, rebound = 0, impact = 0;
+    for (let i = 0; i < 4 * 60; i++) {
+      sim = stepSim(sim, idle, 1 / 60);
+      const s = readSim(sim);
+      furthest = Math.max(furthest, s.position.x);
+      if (furthest > 55) rebound = Math.min(rebound, s.velocity.forward);
+      impact = Math.max(impact, s.wall.impact);
+    }
+    const end = readSim(sim);
+    // The nose is about 2 m ahead of the centre: it stops within a soft half metre of the wall.
+    expect(furthest).toBeGreaterThan(57);
+    expect(furthest).toBeLessThan(58.6);
+    expect(rebound).toBeLessThan(-0.5);
+    expect(rebound).toBeGreaterThan(-7);
+    expect(end.position.x).toBeLessThan(58);
+    expect(end.speed).toBeLessThan(3);
+    // The sound hears the hit: the speed it struck at, once.
+    expect(impact).toBeGreaterThan(13);
+    expect(impact).toBeLessThan(16);
+  });
+
+  it("the wall's impact is 0 while the car is clear of it", () => {
+    const sim = stepSim(createSim(tuning, yard, { x: 0, y: 0, yaw: 0, speed: 15 }), idle, 1 / 60);
+    expect(readSim(sim).wall).toEqual({ touching: false, impact: 0 });
+  });
+
+  it("a glancing blow at speed slides the car along the wall, never through it", () => {
+    let sim = createSim(tuning, yard, { x: 0, y: -30, yaw: 0.5, speed: 25 });
+    for (let i = 0; i < 5 * 60; i++) {
+      sim = stepSim(sim, { ...idle, throttle: 1, steer: -1 }, 1 / 60);
+      const { x, y } = readSim(sim).position;
+      expect((x / 60) ** 2 + (y / 40) ** 2).toBeLessThan(1);
+    }
   });
 });
 
