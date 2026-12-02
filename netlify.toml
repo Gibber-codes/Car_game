@@ -1,0 +1,4 @@
+# Deploys go up from this folder with the Netlify CLI, from main: dev's work is shared only once promoted.
+[build]
+  command = "npm run build"
+  publish = "dist"
