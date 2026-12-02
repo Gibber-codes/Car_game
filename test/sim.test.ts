@@ -1221,6 +1221,34 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
     expect(backing.at(-1)!.driven.loose).toBe(0);
   });
 
+  it("a donut keeps going: once loose, the rears stay lit while Throttle is held, however far round the car swings", () => {
+    // Gabriel's recording of 2026-12-02: a Clutch kick launch in first, then full Throttle and full lock.
+    // Past 90 degrees the car no longer rolls forward, and the wheelspin limit used to cut the
+    // Throttle, the revs fell, the clutch let go and the car bogged as if it stalled.
+    const donut = (lift: number) => script((t) => (t < 0.8 ? { clutchKick: true } : { throttle: t < lift ? 1 : 0, steer: -1 }), 8, 0);
+    const held = donut(Infinity);
+    const after = held.slice(2 * 120);
+    // It swings past sideways: sliding backwards against where it points.
+    expect(Math.max(...held.map((s) => Math.abs(Math.atan2(s.velocity.left, s.velocity.forward))))).toBeGreaterThan(100 * deg);
+    expect(Math.min(...after.map((s) => s.driven.throttle))).toBeGreaterThan(0.5);
+    expect(Math.min(...after.map(rearSpin))).toBeGreaterThan(0.5);
+    expect(Math.min(...after.map((s) => s.engine.rpm))).toBeGreaterThan(4000);
+    // Against the same donut with Throttle let go at 4 s: the rears grip again, so the limit is not stuck off.
+    const lifted = donut(4);
+    expect(Math.max(...lifted.slice(6 * 120).map(rearSpin))).toBeLessThan(0.3);
+  });
+
+  it("full lock and full Throttle from a standstill pull round without bogging the engine", () => {
+    // The locked diff turns the inner rear faster than its road; that once read as wheelspin, so the
+    // Throttle was held back and the car crawled round at 6 km/h and 1,250 rpm, the clutch slipping.
+    const turn = script(() => ({ throttle: 1, steer: -1 }), 3, 0);
+    expect(turn[Math.round(1.5 * 120)]!.speed).toBeGreaterThan(2.5);
+    expect(Math.max(...turn.slice(2 * 120).map((s) => s.engine.rpm))).toBeGreaterThan(5000);
+    // Against straight ahead: the same pull-away, still without a burnout.
+    const straight = script(() => ({ throttle: 1 }), 3, 0);
+    expect(Math.max(...straight.slice(120).map(rearSpin))).toBeLessThan(0.2);
+  });
+
   it("at town speeds held full over turns as tight as the tyres allow", () => {
     const s = second(() => ({ steer: 1, throttle: 0.25 }), 2.5, 14).at(-1)!;
     // About 0.9 g of cornering: a radius well under the 34 m the old steering gave.

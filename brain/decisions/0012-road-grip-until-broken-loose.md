@@ -76,3 +76,21 @@ _A review found the 2.5 had only moved the ploughing down to 11 to 18 km/h; Gabr
   2.1 m/s and comes 150° round, so it is the locked diff (0002) dragging one rear tyre against the other
   in a 2 m circle, not the steering. From a standstill with the wheel full over, full Throttle reaches
   1.7 m/s in 3 s; with the diff open or the wheelspin limit off, about 5. Left as it is: Gabriel's call.
+
+## Addendum, 2026-12-02: donuts in first
+
+_Gabriel, with a Recording: "I'm unable to do donuts in first gear, the car keeps stalling."_ Two causes,
+both the wheelspin limit:
+
+- **Past sideways the slide stopped counting.** A slide lifts the limit only rolling forward, so once a
+  donut swung past 90° the limit came back after `tractionHoldSeconds`, cut the Throttle, the revs fell
+  and the clutch let go. Now once loose the rears **stay lit while Throttle (over half) keeps them
+  spinning**, in a forward gear, whichever way the car points. Letting go of Throttle ends it.
+- **At a crawl the locked diff read as wheelspin.** The inner rear turns faster than its own road in a
+  tight turn, so the limit held full lock from a standstill at 55% Throttle, 6 km/h and 1,250 rpm: the
+  "stall" above, left open as Gabriel's call. Below the tyres' slip floor (3 m/s) the Driver now measures
+  wheelspin against the outer rear wheel's road, fading out by 6 m/s so the corners' grip is unchanged.
+  Full lock and full Throttle from a standstill now pulls round and breaks into a donut.
+
+The spin guard still trims Throttle to 70% past 45° of body slip at speed; untouched.
+

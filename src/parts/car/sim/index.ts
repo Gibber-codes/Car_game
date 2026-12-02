@@ -270,6 +270,9 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
 
+/** 1 at a crawl, below the tyres' slip floor, fading to 0 at twice it. */
+const crawl = (ahead: number, car: Tuning["car"]) => Math.min(1, Math.max(0, 2 - ahead / car.tyre.clampSpeed));
+
 /** What the Driver sees of the car. */
 const see = (b: Body, car: Tuning["car"]): Seen => {
   const c = Math.cos(b.yaw), s = Math.sin(b.yaw);
@@ -284,8 +287,12 @@ const see = (b: Body, car: Tuning["car"]): Seen => {
     frontTravel: Math.atan2(left + b.yawRate * car.wheelbase * (1 - car.frontWeight), ahead),
     rearTravel: Math.atan2(left - b.yawRate * car.wheelbase * car.frontWeight, ahead),
     bodySlip: Math.atan2(left, forward),
-    // Against at least the tyre's slip floor, so a launch from rest isn't counted as endless wheelspin.
-    rearSpin: (roll - forward) / Math.max(ahead, 3),
+    // Against at least the tyre's slip floor, so a launch from rest isn't counted as endless wheelspin;
+    // and, at a crawl, against the outer rear wheel's road, since the locked diff turns the inner one
+    // faster than its own in a turn: at full lock that read as wheelspin, and the throttle was held back
+    // until the engine bogged (Gabriel's recording, 2026-12-02). Faster, the corners' grip was tuned
+    // without it (decision 0012), so it fades out between the slip floor and twice it.
+    rearSpin: (roll - forward - Math.sign(forward) * crawl(ahead, car) * Math.abs(b.yawRate) * (car.trackWidth / 2)) / Math.max(ahead, 3),
   };
 };
 

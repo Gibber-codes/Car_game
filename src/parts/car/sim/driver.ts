@@ -149,7 +149,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const side = Math.sign(c.steer);
   const feint = side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
   const sliding = seen.forward > car.tyre.clampSpeed && Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
-  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || sliding;
+  // Once loose, the rears stay lit while Throttle holds them spinning, however far round the car swings:
+  // a donut goes past sideways, where body slip no longer counts as a slide (Gabriel's recording, 2026-12-02).
+  const lit = was.loose > 0 && gear >= 1 && c.throttle > 0.5 && seen.rearSpin > d.helps.wheelspinLimit;
+  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || sliding || lit;
   const loose = breaking ? d.helps.tractionHoldSeconds : Math.max(0, was.loose - h);
 
   return {
