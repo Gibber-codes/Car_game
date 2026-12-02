@@ -5,6 +5,9 @@ import {
   Float32BufferAttribute,
   Fog,
   CircleGeometry,
+  Shape,
+  ShapeGeometry,
+  Vector2,
   DoubleSide,
   Group,
   InstancedMesh,
@@ -182,7 +185,7 @@ const roughen = <M extends MeshPhongMaterial | MeshLambertMaterial>(material: M,
 };
 
 /** Concrete: a lighter grey, laid in slabs. */
-const concrete = () => layer(roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 }), 1);
+const concrete = (order = 1) => layer(roughen(new MeshLambertMaterial({ color: "#9d9c97" }), { grain: 0.18, speckle: 0.5, sheen: 0.6, slabs: 6 }), order);
 
 /** Concrete over the whole inside of the wall, a little past its face so it runs under the tyres. */
 const makeConcrete = (wall: Wall) => {
@@ -192,6 +195,18 @@ const makeConcrete = (wall: Wall) => {
   mesh.scale.set(wall.rx + 1, 1, wall.ry + 1);
   mesh.position.set(wall.x, 0.01, -wall.y);
   return mesh;
+};
+
+/** The patches of grass, each its outline filled flat, just over the ground and under every road. */
+const makePatches = (outlines: Point[][]) => {
+  const flat = outlines.map((outline) => {
+    const geometry = new ShapeGeometry(new Shape(outline.map(([x, y]) => new Vector2(x, y)))).toNonIndexed();
+    // From the drawing's x and y to the ground: +y (left) is three.js's -z, and the face looks up.
+    geometry.rotateX(-Math.PI / 2);
+    geometry.translate(0, 0.012, 0);
+    return geometry;
+  });
+  return new Mesh(merge(flat), layer(new MeshLambertMaterial({ color: GRASS_NEAR }), 2));
 };
 
 /** How many tyres high the wall is stacked, and a tyre's size: its outer radius and its height. */
@@ -372,7 +387,7 @@ const makeStartLine = (place: Place, width: number) => {
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
   geometry.computeVertexNormals();
-  return new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 5));
+  return new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 6));
 };
 
 /** The sky: a dome shaded from a bright horizon to deep blue overhead, with the sun's disc and glow. */
@@ -422,6 +437,7 @@ export const makeTrack = (place: Place) => {
     if ((place.ground ?? "concrete") === "concrete") group.add(makeConcrete(place.wall));
     group.add(makeTyreWall(place.wall));
   }
+  if (place.grass?.length) group.add(makePatches(place.grass));
   const aprons = place.paths
     .filter((p) => p.apron)
     .map((p) => {
@@ -438,11 +454,16 @@ export const makeTrack = (place: Place) => {
       const from = p.width / 2 + p.curb;
       return [from, -(from + p.grass)].map((f) => ribbon(p, { from: f, to: f + p.grass, keep: clear(p) }, 0.015));
     });
-  if (edges.length) group.add(new Mesh(merge(edges), layer(new MeshLambertMaterial({ color: GRASS_NEAR }), 2)));
+  if (edges.length) group.add(new Mesh(merge(edges), layer(new MeshLambertMaterial({ color: GRASS_NEAR }), 3)));
 
-  const roads = place.paths.map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
+  // Concrete roads lie just under the tarmac ones, so tarmac shows where they cross.
+  const isConcrete = (p: Path) => p.surface === "concrete";
+  const concreteRoads = place.paths.filter(isConcrete).map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.018));
+  if (concreteRoads.length) group.add(new Mesh(merge(concreteRoads), concrete(3)));
+
+  const roads = place.paths.filter((p) => !isConcrete(p)).map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
   const asphalt = roughen(new MeshPhongMaterial({ color: "#232427", specular: "#6b6b6b", shininess: 14 }), { grain: 0.5, speckle: 1, sheen: 1 });
-  group.add(new Mesh(merge(roads), layer(asphalt, 3)));
+  if (roads.length) group.add(new Mesh(merge(roads), layer(asphalt, 4)));
 
   const curbs = place.paths
     .filter((p) => p.curb > 0)
@@ -452,24 +473,30 @@ export const makeTrack = (place: Place) => {
         ribbon(p, { from, to: from + p.curb, keep: clear(p), colour: (i) => (Math.floor(i / 2) % 2 ? WHITE : RED) }, 0.02),
       ),
     );
-  if (curbs.length) group.add(new Mesh(merge(curbs), layer(new MeshLambertMaterial({ vertexColors: true }), 3)));
+  if (curbs.length) group.add(new Mesh(merge(curbs), layer(new MeshLambertMaterial({ vertexColors: true }), 4)));
 
-  const paint = place.paths.flatMap((p) => {
-    const edge = p.width / 2 - 0.35;
+  // A tarmac road's paint: a line along each edge, white unless the road says yellow, and white dashes down its middle.
+  const edgeLines = (p: Path) => [1, -1].map((side) => ribbon(p, { from: side * (p.width / 2 - 0.35) - 0.12, to: side * (p.width / 2 - 0.35) + 0.12, keep: clear(p) }, 0.03));
+  const tarmac = place.paths.filter((p) => !isConcrete(p));
+  const paint = tarmac.flatMap((p) => {
     const dashed = (i: number, x: number, y: number) => Math.floor(i / 3) % 2 === 0 && clear(p)(i, x, y);
-    return [
-      ribbon(p, { from: edge - 0.12, to: edge + 0.12, keep: clear(p) }, 0.03),
-      ribbon(p, { from: -edge - 0.12, to: -edge + 0.12, keep: clear(p) }, 0.03),
-      ribbon(p, { from: -0.1, to: 0.1, keep: dashed }, 0.03),
-    ];
+    return [...(p.lines === "yellow" ? [] : edgeLines(p)), ribbon(p, { from: -0.1, to: 0.1, keep: dashed }, 0.03)];
   });
-  group.add(new Mesh(merge(paint), layer(new MeshLambertMaterial({ color: "#eeeeee" }), 4)));
+  if (paint.length) group.add(new Mesh(merge(paint), layer(new MeshLambertMaterial({ color: "#eeeeee" }), 5)));
 
   // Yellow dashes carrying the main road's edges across each crossing and join, a metre on, a metre off.
   const marks = junctionMarks(place).map((points) =>
     ribbon({ name: "junction", points, closed: false, width: 0, curb: 0, grass: 0 }, { from: -0.12, to: 0.12, keep: (i) => i % 2 === 0 }, 0.03),
   );
-  if (marks.length) group.add(new Mesh(merge(marks), layer(new MeshLambertMaterial({ color: YELLOW }), 4)));
+  // A concrete road's paint: yellow dashes along both edges, a metre on, a metre off, hidden under a road over it.
+  const dashes = place.paths.filter(isConcrete).flatMap((p) =>
+    [1, -1].map((side) => {
+      const edge = side * (p.width / 2 - 0.35);
+      return ribbon(p, { from: edge - 0.12, to: edge + 0.12, keep: (i, x, y) => i % 2 === 0 && clear(p)(i, x, y) }, 0.03);
+    }),
+  );
+  const yellow = [...marks, ...dashes, ...tarmac.filter((p) => p.lines === "yellow").flatMap(edgeLines)];
+  if (yellow.length) group.add(new Mesh(merge(yellow), layer(new MeshLambertMaterial({ color: YELLOW }), 5)));
 
   const eight = place.paths[0];
   if (eight) group.add(makeStartLine(place, eight.width));

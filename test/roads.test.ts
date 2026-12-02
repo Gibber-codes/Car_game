@@ -1,0 +1,259 @@
+import { describe, expect, it } from "vitest";
+import { Mesh } from "three";
+import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
+import { edgeLines, figureEight, handleAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
+import { pathFacts, planOf } from "../src/parts/map/plan";
+import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
+import { makeTrack } from "../src/parts/map/track";
+
+/** An empty field inside a wall, so a road's own surface is all there is. */
+const field: Place = { paths: [], grassGrip: 0.55, cones: [], spawn: { x: 0, y: 0, yaw: 0 }, wall: { x: 0, y: 0, rx: 100, ry: 60 }, ground: "grass" };
+const lane: Road = { name: "concrete road 1", kind: "concrete", through: [[-40, 0], [0, 0], [40, 0]] };
+const strip: Road = { name: "asphalt road 1", kind: "asphalt", through: [[0, -40], [0, 0], [0, 40]] };
+const lawn: Road = { name: "grass patch 1", kind: "grass", through: [[-30, 5], [30, 5], [30, 35], [-30, 35]] };
+
+describe("a drawn road", () => {
+  it("is a smooth open path through its points, about a metre apart, as wide as its kind", () => {
+    const path = pathOf({ ...lane, through: [[-40, 0], [0, 10], [40, 0]] });
+    expect(path.closed).toBe(false);
+    expect(path.width).toBe(ROAD_KINDS.concrete.width);
+    expect(path.points[0]).toEqual([-40, 0]);
+    expect(path.points.at(-1)).toEqual([40, 0]);
+    expect(path.points.some(([x, y]) => Math.hypot(x, y - 10) < 0.6)).toBe(true);
+    for (let i = 1; i < path.points.length; i++) {
+      const [a, b] = [path.points[i - 1]!, path.points[i]!];
+      expect(Math.hypot(b[0] - a[0], b[1] - a[1])).toBeLessThan(1.5);
+    }
+  });
+
+  it("is still two real points when it is shorter than half a metre", () => {
+    const path = pathOf({ ...lane, through: [[0, 0], [0.2, 0]] });
+    expect(path.points).toEqual([[0, 0], [0.2, 0]]);
+  });
+
+  it("leaves the plan's view where it was when the plan is framed on the place without it", () => {
+    const view = (svg: string) => svg.match(/viewBox="([^"]+)"/)![1];
+    const far: Road = { ...lane, through: [[0, 0], [0, 150]] };
+    expect(view(planOf(withRoads(field, [far]), field))).toBe(view(planOf(field)));
+    expect(view(planOf(withRoads(field, [far])))).not.toBe(view(planOf(field)));
+  });
+
+  it("is concrete under the tyres when concrete, and tarmac when asphalt", () => {
+    const place = withRoads(field, [lane]);
+    expect(surfaceAt(place, 10, 0)).toBe("concrete");
+    expect(surfaceAt(place, 10, 2.9)).toBe("concrete");
+    expect(surfaceAt(place, 10, 3.2)).toBe("grass");
+    expect(onRoad(place, 10, 0)).toBe(false);
+    expect(surfaceAt(withRoads(field, [strip]), 8.9, 10)).toBe("tarmac");
+  });
+
+  it("is tarmac where an asphalt road crosses a concrete one, whichever was drawn first", () => {
+    for (const roads of [[lane, strip], [strip, lane]]) expect(surfaceAt(withRoads(field, roads), 0, 0)).toBe("tarmac");
+  });
+
+  it("is laid after the place's own paths, so the 8 stays the main road and is dashed where the road crosses it", () => {
+    const across: Road = { name: "concrete road 1", kind: "concrete", through: [[-20, 30], [20, -30]] };
+    const place = withRoads(figureEight, [across]);
+    expect(place.paths.slice(0, figureEight.paths.length)).toEqual(figureEight.paths);
+    expect(place.paths.at(-1)!.name).toBe("concrete road 1");
+    expect(junctionMarks(place).length).toBeGreaterThan(junctionMarks(figureEight).length);
+  });
+});
+
+describe("the roads kept in roads.json", () => {
+  it("are read as they were written", () => {
+    expect(parseRoads(JSON.parse(roadsText([lane, strip])))).toEqual([lane, strip]);
+    expect(roadsText([])).toBe("[]\n");
+  });
+
+  it("are refused when the shape is wrong, saying what is", () => {
+    const bad: [unknown, RegExp][] = [
+      [{}, /not a list/],
+      [[{ ...lane, kind: "gravel" }], /not asphalt, concrete or grass/],
+      [[{ ...lane, closed: true, through: [[0, 0], [9, 0]] }], /needs 3 to/],
+      [[{ ...lane, closed: true, through: [[0, 0], [9, 0], [0, 0]] }], /same spot/],
+      [[{ ...lawn, through: [[0, 0], [9, 0]] }], /needs 3 to/],
+      [[{ ...lawn, width: 6 }], /grass, which has no width/],
+      [[{ ...lane, width: 1 }], /width of 2 to 40/],
+      [[{ ...lane, closed: "yes" }], /neither closed nor open/],
+      [[{ ...lane, through: [[0, 0]] }], /needs 2 to/],
+      [[{ ...lane, through: [[0, 0], [1, "2"]] }], /not two numbers/],
+      [[{ ...lane, through: [[0, 0], [9999, 0]] }], /not two numbers/],
+      [[{ ...lane, name: "../x" }], /no plain name/],
+      [[lane, lane], /two roads are named/],
+      // A double-click's two points, the same once rounded: a road with no length.
+      [[{ ...lane, through: [[5, 5], [5, 5.04]] }], /same spot/],
+      [[{ ...lane, through: [[0, 0], [5, 5], [5, 5], [9, 0]] }], /same spot/],
+    ];
+    for (const [value, says] of bad) expect(() => parseRoads(value)).toThrow(says);
+  });
+
+  it("round each point to a tenth of a metre", () => {
+    expect(parseRoads([{ ...lane, through: [[0.04, 1.26], [10, 0]] }])[0]!.through[0]).toEqual([0, 1.3]);
+  });
+
+  it("name a new road with the first number its kind has free", () => {
+    expect(nextName([], "asphalt")).toBe("asphalt road 1");
+    expect(nextName([lane, { ...lane, name: "concrete road 3" }], "concrete")).toBe("concrete road 2");
+  });
+
+  it("keep a road's own width, curb, bumpers and joined ends, and name a patch of grass", () => {
+    const eight: Road = { name: "figure 8", kind: "asphalt", closed: true, width: 12, curb: 1, bumpers: 5, through: [[0, 0], [30, 20], [0, 40], [-30, 20]] };
+    expect(parseRoads(JSON.parse(roadsText([eight, lawn])))).toEqual([eight, lawn]);
+    // Grass always goes round, so it never says so; an open road doesn't either.
+    expect(parseRoads([{ ...lawn, closed: true }, { ...lane, closed: false }])).toEqual([lawn, lane]);
+    expect(nextName([lawn], "grass")).toBe("grass patch 2");
+  });
+
+  it("make the game's track: the empty lot, concrete inside the tyre wall, with everything drawn laid on it", () => {
+    expect(emptyLot.paths).toEqual([]);
+    expect(emptyLot.ground).toBe("concrete");
+    expect(emptyLot.wall).toEqual(figureEight.wall);
+    expect(theTrack.paths.map((p) => p.name)).toEqual(drawnRoads.filter((r) => r.kind !== "grass").map((r) => r.name));
+    expect(theTrack.grass!.length).toBe(drawnRoads.filter((r) => r.kind === "grass").length);
+    expect(theTrack.spawn).toEqual(figureEight.spawn);
+    expect(surfaceAt(withRoads(emptyLot, []), 0, 0)).toBe("concrete");
+  });
+});
+
+describe("a road with its ends joined", () => {
+  const ring: Road = { name: "asphalt road 1", kind: "asphalt", closed: true, width: 10, through: [[30, 0], [0, 30], [-30, 0], [0, -30]] };
+
+  it("is a closed path through its points, as wide as it says", () => {
+    const path = pathOf(ring);
+    expect(path.closed).toBe(true);
+    expect(path.width).toBe(10);
+    const [first, last] = [path.points[0]!, path.points.at(-1)!];
+    expect(Math.hypot(last[0] - first[0], last[1] - first[1])).toBeLessThan(1.5);
+    // Road all the way round, the stretch from its last point back to its first included.
+    const place = withRoads(field, [ring]);
+    for (const [x, y] of [[30, 0], [0, 30], [-30, 0], [0, -30], [21, -21]] as const) expect(surfaceAt(place, x, y), `${x}, ${y}`).toBe("tarmac");
+    expect(surfaceAt(place, 0, 0)).toBe("grass");
+  });
+
+  it("is worked out once: the same road gives the same path", () => {
+    expect(pathOf(ring)).toBe(pathOf(ring));
+  });
+});
+
+describe("a road outlined in yellow", () => {
+  const lined: Road = { ...strip, lines: "yellow" };
+
+  it("has its two edge lines drawn yellow on the plan, and painted yellow in the game", () => {
+    const svg = planOf(withRoads(field, [lined]));
+    expect(svg.split(`data-edge-line="asphalt road 1"`).length - 1).toBe(2);
+    expect(svg).not.toContain("data-curb");
+    expect(planOf(withRoads(field, [strip]))).not.toContain("data-edge-line");
+    expect(pathFacts(withRoads(field, [lined]))[0]!.lines).toBe("yellow");
+    // The yellow paint is a mesh of its own; a white-lined road alone has none.
+    const meshes = (place: Place) => makeTrack(place).group.children.filter((c) => c instanceof Mesh).length;
+    expect(meshes(withRoads(field, [lined]))).toBe(meshes(withRoads(field, [strip])) + 1);
+  });
+
+  it("has its lines broken where another road lies over them", () => {
+    const across: Road = { name: "asphalt road 2", kind: "asphalt", through: [[-40, 0], [40, 0]] };
+    const place = withRoads(field, [lined, across]);
+    const runs = edgeLines(place, place.paths[0]!);
+    // Each edge is cut in two by the crossing, and no piece lies on the road across.
+    expect(runs).toHaveLength(4);
+    for (const run of runs) for (const [, y] of run) expect(Math.abs(y)).toBeGreaterThan(9);
+  });
+
+  it("is kept in roads.json, and only asphalt can be", () => {
+    expect(parseRoads(JSON.parse(roadsText([lined])))).toEqual([lined]);
+    for (const bad of [{ ...lined, lines: "blue" }, { ...lane, lines: "yellow" }, { ...lawn, lines: "yellow" }]) expect(() => parseRoads([bad])).toThrow(/yellow lines, on asphalt/);
+  });
+});
+
+describe("a dot's curve handle", () => {
+  const line = (through: Road["through"]) => smooth(through, false);
+  const highest = (points: readonly (readonly [number, number])[]) => Math.max(...points.map((p) => p[1]));
+
+  it("turns the line the handle's way through the dot, and holds it there longer the longer it is", () => {
+    const flat = line([[-20, 0], [0, 0], [20, 0]]);
+    expect(highest(flat)).toBeLessThan(0.01);
+    // A handle pointing up at the middle dot: the line climbs through it, then comes back down to its end.
+    const turned = line([[-20, 0], [0, 0, 0, 6], [20, 0]]);
+    const i = turned.reduce((best, [x, y], k) => (Math.hypot(x, y) < Math.hypot(...turned[best]!) ? k : best), 0);
+    const [a, b] = [turned[i - 1]!, turned[i + 1]!];
+    expect(b[1] - a[1]).toBeGreaterThan(Math.abs(b[0] - a[0]) * 2);
+    expect(turned.at(-1)).toEqual([20, 0]);
+    expect(highest(line([[-20, 0], [0, 0, 0, 18], [20, 0]]))).toBeGreaterThan(highest(turned) * 2);
+  });
+
+  it("is shown as the line's own way through a dot that has none, and given back, leaves the line where it was", () => {
+    expect(handleAt([[-20, 0], [0, 0], [20, 0]], 1, false)).toEqual([expect.closeTo(20 / 3, 5), expect.closeTo(0, 5)]);
+    expect(handleAt([[-20, 0], [0, 0, 3, 4], [20, 0]], 1, false)).toEqual([3, 4]);
+    // Evenly spaced round a ring, a dot's reach back and its reach on are the same, so the handle it is shown is its curve exactly.
+    const ring: [number, number][] = Array.from({ length: 12 }, (_, k) => [30 * Math.cos((k * Math.PI) / 6), 30 * Math.sin((k * Math.PI) / 6)]);
+    const [hx, hy] = handleAt(ring, 3, true);
+    const was = smooth(ring, true), now = smooth(ring.map((p, k) => (k === 3 ? [p[0], p[1], hx, hy] : p)), true);
+    expect(now.length).toBe(was.length);
+    now.forEach((p, k) => expect(Math.hypot(p[0] - was[k]![0], p[1] - was[k]![1])).toBeLessThan(0.01));
+  });
+
+  it("is kept in roads.json after the dot's x and y, rounded like them, and refused when it is half there", () => {
+    const bent: Road = { ...lane, through: [[-40, 0], [0, 0, 5.5, -12], [40, 0]] };
+    expect(parseRoads(JSON.parse(roadsText([bent])))).toEqual([bent]);
+    expect(parseRoads([{ ...lane, through: [[0, 0, 1.26, 0.04], [9, 0]] }])[0]!.through[0]).toEqual([0, 0, 1.3, 0]);
+    expect(() => parseRoads([{ ...lane, through: [[0, 0, 5], [9, 0]] }])).toThrow(/not two numbers/);
+    expect(() => parseRoads([{ ...lane, through: [[0, 0, 5, "up"], [9, 0]] }])).toThrow(/curve handle/);
+    expect(pathOf(bent).points.some(([, y]) => y < -3)).toBe(true);
+  });
+});
+
+describe("a patch of grass", () => {
+  const lot: Place = { ...field, ground: "concrete" };
+
+  it("is grass inside its outline and the ground outside it", () => {
+    const place = withRoads(lot, [lawn]);
+    expect(place.paths).toEqual([]);
+    expect(place.grass).toHaveLength(1);
+    expect(surfaceAt(place, 0, 20)).toBe("grass");
+    expect(surfaceAt(place, 0, 45)).toBe("concrete");
+    expect(surfaceAt(place, 60, 20)).toBe("concrete");
+    expect(insideOutline(outlineOf(lawn), 0, 20)).toBe(true);
+  });
+
+  it("lies under the roads: a road over it is still road", () => {
+    const place = withRoads(lot, [lawn, { ...lane, through: [[-40, 20], [40, 20]] }, { ...strip, through: [[10, -40], [10, 40]] }]);
+    expect(surfaceAt(place, -15, 20)).toBe("concrete");
+    expect(surfaceAt(place, 10, 20)).toBe("tarmac");
+    expect(surfaceAt(place, -15, 28)).toBe("grass");
+  });
+
+  it("is drawn on the plan over the ground and under every road, and is a mesh of its own in the game", () => {
+    const place = withRoads(lot, [strip, lawn]);
+    const svg = planOf(place);
+    expect(svg.split("data-patch").length - 1).toBe(1);
+    expect(svg.indexOf(`data-ground="concrete"`)).toBeLessThan(svg.indexOf("data-patch"));
+    expect(svg.indexOf("data-patch")).toBeLessThan(svg.indexOf(`data-road="asphalt road 1"`));
+    const meshes = (p: Place) => makeTrack(p).group.children.filter((c) => c instanceof Mesh).length;
+    expect(meshes(place)).toBe(meshes(withRoads(lot, [strip])) + 1);
+  });
+
+  it("builds a place with nothing but grass on it", () => {
+    expect(() => makeTrack(withRoads(lot, [lawn]))).not.toThrow();
+    expect(() => planOf(withRoads(lot, []))).not.toThrow();
+  });
+});
+
+describe("a concrete road's look", () => {
+  it("is drawn on the plan in concrete with yellow dashes along both edges and no centreline", () => {
+    const svg = planOf(withRoads(field, [lane, strip]));
+    expect(svg).toMatch(/data-road="concrete road 1"[^>]*stroke="#9d9c97"[^>]*stroke-width="6"/);
+    expect(svg.split(`data-edge-dash="concrete road 1"`).length - 1).toBe(2);
+    expect(svg).not.toContain(`data-centre="concrete road 1"`);
+    expect(svg).toMatch(/data-road="asphalt road 1"[^>]*stroke="#3b3c40"[^>]*stroke-width="18"/);
+    expect(svg).toContain(`data-centre="asphalt road 1"`);
+    // Concrete under tarmac.
+    expect(svg.indexOf(`data-road="concrete road 1"`)).toBeLessThan(svg.indexOf(`data-road="asphalt road 1"`));
+    expect(pathFacts(withRoads(field, [lane]))[0]!.surface).toBe("concrete");
+  });
+
+  it("is a mesh of its own in the game, and yellow paint with it", () => {
+    const meshes = (place: Place) => makeTrack(place).group.children.filter((c) => c instanceof Mesh).length;
+    // The concrete road and its yellow dashes: a field with only an asphalt road has neither.
+    expect(meshes(withRoads(field, [strip, lane]))).toBe(meshes(withRoads(field, [strip])) + 2);
+  });
+});

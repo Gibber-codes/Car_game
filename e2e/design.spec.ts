@@ -2,15 +2,15 @@ import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { designSystemDir } from "../designSystem";
 import { HUD } from "../src/parts/hud/layout";
-import { figureEight } from "../src/parts/map/place";
+import { roadNames } from "./roads";
 
-test("the design page draws every path of the track and the car", async ({ page }) => {
+test("the design page draws every road of the track and the car", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/design.html");
   const plan = page.getByTestId("plan");
   await expect(plan.locator("svg")).toBeVisible();
-  for (const path of figureEight.paths) await expect(plan.locator(`[data-road="${path.name}"]`)).toHaveCount(1);
+  for (const name of roadNames()) await expect(plan.locator(`[data-road="${name}"]`)).toHaveCount(1);
   await expect(page.getByTestId("car-view").locator("canvas")).toBeVisible();
   await expect(page.getByTestId("steer")).toBeVisible();
   await expect(page.getByTestId("roll")).toBeVisible();

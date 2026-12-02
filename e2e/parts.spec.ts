@@ -1,14 +1,15 @@
 import { expect, test } from "@playwright/test";
-import { figureEight } from "../src/parts/map/place";
+import { roadNames } from "./roads";
 
 // Each part has a page of its own, opened from This hub's rail.
 
-test("the Map page draws every path of the track", async ({ page }) => {
+test("the Map page draws every road of the track", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/map.html");
   const plan = page.getByTestId("plan");
-  for (const path of figureEight.paths) await expect(plan.locator(`[data-road="${path.name}"]`)).toHaveCount(1);
+  await expect(plan.locator("svg")).toBeVisible();
+  for (const name of roadNames()) await expect(plan.locator(`[data-road="${name}"]`)).toHaveCount(1);
   await expect(page.getByTestId("car-view")).toHaveCount(0);
   expect(errors).toEqual([]);
 });

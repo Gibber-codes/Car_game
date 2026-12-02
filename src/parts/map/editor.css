@@ -1,0 +1,60 @@
+/* The Map page's editor, after GibberForge's Terrain screen: the map fills the window, the tools float
+   over it, and a side pane on the right says what is picked. The header, the side pane's rows and the
+   buttons are the hub's design system's (its shell sheet); the :where() rules are the plain stand-ins
+   for when it isn't there, and lose to it when it is. */
+
+.map-editor { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; --side-w: 320px; }
+.map-editor > main { flex: 1 1 auto; min-height: 0; display: flex; }
+
+/* The view: grass to every edge, so the map has no frame however the window is shaped. */
+.map-pane { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; background: #5d8f3a; }
+.map-pane .plan { position: absolute; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; overscroll-behavior: none; }
+.map-pane .plan svg { display: block; width: 100%; height: 100%; border-radius: 0; }
+.map-pane .plan[data-tool="select"] { cursor: grab; }
+.map-pane .plan[data-tool="select"] [data-dot], .map-pane .plan[data-tool="select"] [data-handle] { cursor: pointer; }
+.map-pane .plan[data-tool="asphalt"], .map-pane .plan[data-tool="concrete"], .map-pane .plan[data-tool="grass"] { cursor: crosshair; }
+.map-pane .plan.is-sliding { cursor: grabbing; }
+
+/* The tools at the top of the view and the views at its foot, centred over the map. The strip lets the
+   pointer through to the map; only the bar takes it. */
+.map-pane-top, .map-pane-bottom { position: absolute; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
+.map-pane-top { top: 16px; }
+.map-pane-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
+.map-pane-top > *, .map-pane-bottom > * { pointer-events: auto; }
+.map-pane .toolbar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: center; background: var(--surface, #15171c); }
+.map-editor.has-icons .toolbar .tool-label, .map-editor.has-icons .topbar .tool-label { display: none; }
+
+.map-side { flex: 0 0 var(--side-w); min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.map-side .side-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.map-side .side-actions { flex-direction: column; align-items: stretch; }
+.map-side .side-actions button { justify-content: flex-start; }
+.map-side .side-actions kbd { margin-left: auto; }
+.map-side .side-stat-v kbd + kbd { margin-left: 2px; }
+.map-note { color: var(--warn, #e0a23a); }
+/* A row of the list of what is on the map: a side-stat that is pressed to pick it. */
+.map-side .map-row { width: 100%; margin: 0; background: none; border-width: 0 0 1px; border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.map-side .map-row:hover .side-stat-k, .map-side .map-row[aria-pressed="true"] .side-stat-k { color: var(--on, #e6eaf2); }
+.map-side .map-row[aria-pressed="true"] { box-shadow: inset 2px 0 0 #f2c230; padding-left: 8px; }
+.map-side .map-field { width: 64px; padding: 2px 6px; text-align: right; font: inherit; color: inherit; background: var(--surface-low, #1a1c21); border: 1px solid var(--outline, #3a3d45); border-radius: var(--radius-sm, 6px); }
+.map-side select.map-field { width: auto; max-width: 180px; text-align: left; }
+
+/* A phone stacks the side pane under the view: the view keeps most of the screen. */
+@media (max-width: 760px) {
+  .map-editor > main { flex-direction: column; }
+  .map-pane { flex: 0 0 62dvh; }
+  .map-side { flex: 1 1 auto; }
+}
+
+/* Plain stand-ins. */
+:where(.map-editor) .topbar { display: flex; align-items: center; gap: 12px; flex: 0 0 56px; padding: 0 16px; }
+:where(.map-editor) .topbar h1 { margin: 0; font-size: 20px; font-weight: 500; }
+:where(.map-editor) .topbar-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+:where(.map-editor) .screen-meta, :where(.map-editor) .save-state { color: var(--dim, #9aa1ad); font-size: 12px; }
+:where(.map-editor) .side-head-row { padding: 16px 16px 12px; }
+:where(.map-editor) .side-title { font-size: 18px; font-weight: 500; }
+:where(.map-editor) .side-sub { color: var(--dim, #9aa1ad); font-size: 12px; }
+:where(.map-editor) .side-body { padding: 0 16px 24px; }
+:where(.map-editor) .side-label { display: block; margin-top: 16px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim, #9aa1ad); }
+:where(.map-editor) .side-stat { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+:where(.map-editor) .side-stat-k { color: var(--dim, #9aa1ad); }
+:where(.map-editor) .side-actions { display: flex; gap: 8px; margin-top: 8px; }

@@ -38,8 +38,11 @@ Each part has a page of its own (`map.html`, `car.html`, `hud.html`, each drawn 
 `page.ts`), opened from Drift Sim's rail in This hub (`server/workspaces.json` in gibber-hub), where
 it is built and tried alone.
 
-- `src/parts/map/`: the track: its shape and surfaces (`place.ts`), its look (`track.ts`) and the
-  plan from above for the design page (`plan.ts`).
+- `src/parts/map/`: the track: its shape and surfaces (`place.ts`), its look (`track.ts`), the
+  plan from above for the design page (`plan.ts`), the Map page's full-window editor (`editor.ts`),
+  and the map drawn there, every road and patch of grass (`roads.json`,
+  laid on the track by `drawn.ts`'s `theTrack`, which the game drives). `mapRoads.ts` (beside
+  `vite.config.ts`) is the dev server's save for them: PUT `/api/map/roads` writes that one file.
 - `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`)
   and the turntable for the design page (`carView.ts`). The sim reads the map only through
   `place.ts`.

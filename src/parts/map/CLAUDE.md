@@ -2,31 +2,70 @@
 
 The track the car drives on: where it is, what each patch of ground is, and how it looks.
 
-- `place.ts`: the figure-8 track and the Drift course winding through the whole space from the 8 back
-  to the 8, joined to the 8 by two side roads, all as centreline paths with widths, inside an oval tyre
-  wall with grass inside it; `surfaceAt` (tarmac, grass edges, a path's apron if it has one, the
-  place's ground inside the wall, grass beyond), `eightTurns`, the 8's two turn arcs, `junctionMarks`
-  (the yellow dashes where another road crosses or joins the 8), `bumpers` (the tyre barriers off the
-  outside of the 8's loops) and `pastBarrier` (how far a point is into the wall or a bumper, which the
-  car's sim pushes back from). Pure data and maths, no three.js.
+- `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
+  outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
+  has one, a patch of grass, the place's ground inside the wall, grass beyond), `junctionMarks` (the
+  yellow dashes where another road crosses or joins the first road), `bumpers` (the tyre barriers off
+  the outside of a road's bends) and `pastBarrier` (how far a point is into the wall or a bumper,
+  which the car's sim pushes back from). It also holds `figureEight`, the first track written out in
+  code (the 8, the Drift course and two side roads on grass): the game no longer drives it, but the
+  sim's and the view's tests do, and its wall and spawn are the game's. Pure data and maths, no three.js.
 - `track.ts`: its look in three.js (rough asphalt and concrete shaders, curbs, paint, yellow junction
-  dashes, bumper kerbs, the instanced tyre wall, grass, sky, sun), drawn from `place.ts`.
-- `plan.ts`: the track from above as SVG, sizes in metres, from `place.ts`'s own data.
-- `page.ts`: `showMap`, the map's section: the plan with its figures and each path's facts. The Map
-  page (`/map.html`) and the Style guide both use it.
+  dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
+- `plan.ts`: a place from above as SVG, sizes in metres, from its own data.
+- `roads.ts`, `roads.json`: the map, as drawn on the Map page: every road, the figure 8 among them,
+  and the patches of grass. Each is a name, a kind and the points it runs smoothly through. A road's
+  kind (`ROAD_KINDS`) is asphalt (18 m, tarmac) or concrete (6 m, a path with `surface: "concrete"`,
+  painted with yellow dashes along its edges); it may carry its own `width`, `curb` and `bumpers`,
+  `lines: "yellow"` (an asphalt road outlined in yellow edge lines, not white), and `closed` when its
+  ends join. Kind `grass` is a patch: its points are its outline, always joined. A point is x and y,
+  and may carry a curve handle after them (`Dot` in `place.ts`: which way the line leaves the point
+  and how strongly; `smooth` lays those stretches as Bézier curves, and `handleAt` gives the handle a
+  dot without one would show).
+  `parseRoads` checks the file's shape. It reads none of `place.ts`'s code, so the dev server's save
+  can load it alone.
+- `drawn.ts`: `theTrack`, what the game drives: `emptyLot` (the tyre wall with concrete inside it and
+  the spawn) with everything in `roads.json` laid on it (`withRoads`, `pathOf`, `outlineOf`). The
+  first road in the file is the main road: it gets the junction dashes and the start line's width.
+- `editor.ts`, `editor.css`: the Map page's editor, filling the window after GibberForge's Terrain
+  screen (`brain/references/`): a header (what the map holds, the save's state, undo and redo), the
+  plan to every edge with the tools floating at its top (Select, Asphalt road, Concrete road, Grass;
+  keys 1 to 4) and the views at its foot, and a side pane with the list of what is on the map, what
+  is picked and what is under the pointer. The wheel zooms and a drag on the ground slides. It edits
+  the way a vector drawing is edited: a thing is picked on the map or in the list and shows its dots;
+  a dot drags, a press on the line adds one, Delete takes out the picked dot, or the whole thing when
+  no dot is picked. A picked dot shows its blue curve handle, a knob each side: turning it changes the
+  curve through the dot and pulling it longer strengthens it; Reset the dot's curve gives the dot back
+  to the line. A picked road's width is typed in the side pane, its edges chosen there (white lines,
+  yellow lines or a red and white curb), and its ends joined or opened. A new thing is laid point by point and finished with Enter or a second click on its last
+  point; a click on a road's first dot joins its ends. A thing is found by where the pointer is on
+  the ground (`roadAt`), never by what the SVG put on top. A road is never changed in place: each
+  change makes a new one, which Undo's copies and `drawn.ts`'s kept paths rely on. Each finished
+  change is PUT to `/api/map/roads` (`mapRoads.ts` beside `vite.config.ts`), which writes
+  `roads.json`; the game then reloads with it. Only the computer the game runs on can save (a phone
+  on the Wi-Fi is refused), another open editor reloads when the file changes under it, and a built
+  page can only look round. The plan is framed on the empty lot, so it holds still, and points stay
+  inside it. The tyre wall and the spawn are not editable there yet.
+- `page.ts`: `showMapEditor`, the Map page (`/map.html`), and `showMap`, the map's section on the
+  Style guide: the plan as a picture, with its figures and each path's facts.
 
 ## Who reads it
 
 The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
 (`pushOff` in `../car/sim/car.ts`). `src/view/scene.ts` places `track.ts`'s meshes. A change to
-`place.ts`'s exports changes the car: say so in the commit.
+`place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is
+the track, and the phone test (`npm run e2e`) drives the car on it from the spawn.
 
 ## Imports
 
-Only `three` and this folder (and `page.ts`, the design pages' `src/design/styles.ts`). Never the car,
+Only `three` and this folder (and `page.ts`, the design pages' `src/design/styles.ts`, which brings
+the hub's design system and its icons). Never the car,
 the HUD or `src/main.ts`.
 
 ## Tests
 
-`npm test`: `test/place.test.ts` (shape and surfaces), `test/view.test.ts` (the tyre stacks),
-`test/design.test.ts` (the plan). `npm run e2e` checks the Map page and the Style guide draw it (`e2e/parts.spec.ts`).
+`npm test`: `test/place.test.ts` (shape and surfaces, on `figureEight`), `test/view.test.ts` (the tyre
+stacks), `test/design.test.ts` (the plan), `test/roads.test.ts` (what is drawn: a road's shape,
+surface and look, joined ends, patches of grass, the file's shape). The editor's clicks have no test;
+try them on `/map.html`. `npm run e2e` checks the Map page and the Style guide draw every road in
+`roads.json` (`e2e/parts.spec.ts`, `e2e/roads.ts`).

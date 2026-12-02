@@ -5,12 +5,14 @@ import { mountHud } from "./parts/hud/hud";
 import { lockLandscapeOnFirstTouch } from "./landscape";
 import { stopZoom } from "./noZoom";
 import { setUpInstall, stayAwake } from "./install";
-import { figureEight } from "./parts/map/place";
+import { theTrack } from "./parts/map/drawn";
 import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
 import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
+// On the dev server, a road saved on the Map page (mapRoads.ts) loads the game again with it.
+import.meta.hot?.on("map:roads", () => location.reload());
 
 stopZoom();
 lockLandscapeOnFirstTouch();
@@ -22,7 +24,7 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(figureEight, innerWidth / innerHeight, (tuning as Tuning).car);
+const view = createScene(theTrack, innerWidth / innerHeight, (tuning as Tuning).car);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -30,13 +32,13 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const spawn = figureEight.spawn;
-let sim = createSim(tuning as Tuning, figureEight, spawn);
+const spawn = theTrack.spawn;
+let sim = createSim(tuning as Tuning, theTrack, spawn);
 let last = performance.now();
 let first = true;
 
 const reset = () => {
-  sim = createSim(tuning as Tuning, figureEight, spawn);
+  sim = createSim(tuning as Tuning, theTrack, spawn);
   first = true;
 };
 const controls = createControls(hud.buttons, reset);

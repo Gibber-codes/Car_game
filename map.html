@@ -7,14 +7,12 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
   </head>
   <body>
-    <main class="level">
-      <div class="measure is-wide" data-part="map"></div>
-    </main>
+    <div data-part="map"></div>
     <script type="module">
       import { useDesignSystem } from "/src/design/styles.ts";
-      import { showMap } from "/src/parts/map/page.ts";
-      useDesignSystem();
-      showMap(document.querySelector('[data-part="map"]'));
+      import { showMapEditor } from "/src/parts/map/page.ts";
+      useDesignSystem({ shell: true });
+      showMapEditor(document.querySelector('[data-part="map"]'));
     </script>
   </body>
 </html>

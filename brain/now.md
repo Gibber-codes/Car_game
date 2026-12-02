@@ -1,6 +1,6 @@
 # Now
 
-_Updated 2026-12-01._
+_Updated 2026-12-02._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
@@ -12,9 +12,47 @@ cards and plans, and this page keeps the few lines.
 `main`; "promote" tags `v1`, `v2`… and moves a `public` branch (none yet). The `dev` branch and the
 `design` worktree are gone (gibber-hub decision 0039). The hub's Workflow item on the rail shows it.
 
+**The map is drawn on the Map page, 2026-12-02 (`main`, committed, not pushed, no card):** on the dev server
+`/map.html` is a full-window map editor after GibberForge's Terrain screen (tools floating over the
+map, a side pane, undo and redo, zoom and slide). The whole map is data in
+`src/parts/map/roads.json`, which the game drives as `theTrack`: every road (the 8, the Drift course
+and the side roads included, each picked, reshaped by its dots and their curve handles, widened,
+given white or yellow edge lines or a curb, or deleted) and patches of grass, on concrete inside the
+tyre wall. The Drift course is outlined in yellow, with no curb. New roads are asphalt (18 m) or concrete (6 m, yellow dashes
+along its edges); widths are first picks. Not driven yet; the wall and the spawn are fixed. Gabriel has drawn a map he
+likes: the 8 and a joined, yellow-lined Drift course through it.
+
+**Roblox port, 2026-12-01 (outside this repo, unsaved in Studio):** the sim is ported to Luau in a
+friend's Roblox place as a "DRIFT SIM" car, with this game's touch buttons. Not saved or published; not
+tried on a real phone. It is 2026-12-01's sim: decision 0012's car feel is not in it yet. See the log
+for what is open; noted on DSM-18.
+
 **Shared on Netlify, 2026-12-01:** https://drift-sim.netlify.app, the site `drift-sim` on
 gabinatorislucky's team. Not automatic: `npx netlify-cli deploy --prod` from this folder on `main`
 puts it up (`netlify.toml` builds `dist/`); the folder's link is `.netlify/state.json`, ignored by git.
+
+**Deployed 2026-12-02:** 0c8eda4 and 9dddc73 are live on Netlify (not pushed to GitHub), and the
+deploy carried the map-editor changes then uncommitted in the folder.
+
+**Car feel, 2026-12-02 (9dddc73, `main`, not pushed, live on Netlify;
+[decision 0012](decisions/0012-road-grip-until-broken-loose.md)):** a road car's grip until a Clutch
+kick, the Handbrake or a Feint (steering swung across at speed on Throttle) breaks it loose; a traction
+help ends the burnout on every pull-away; full lock to 18 km/h; the body rolls, squats and dives. All
+numbers are first guesses (decision 0012 lists them). 198 unit and 36 phone tests pass. Next: feel it
+on the phone and tune, then push.
+
+**One thumb per side, 2026-12-01 (09d445f, then 0c8eda4 2026-12-02; `main`, not pushed, live on Netlify;
+[decision 0011](decisions/0011-one-thumb-per-side.md)):** left thumb steers (◀ ▶, Handbrake across them),
+right thumb works the pedals (Throttle, Brake, Clutch kick above); a thumb slides between its own side's
+buttons; with Manual gears (now on by default), flick up or down on the steering side and lift to shift
+(▲ ▼ gone). A Settings switch, **Mirror**, puts the steering under the right thumb. 198 unit and 36
+phone tests pass. Not felt on a real iPhone: the flick distance, speed and button forgiveness are first
+guesses. Next: try it on the phone, tune, then deploy and push.
+
+**Phone fixes live, 2026-12-01 (9299d88, `main`, pushed, deployed):** no pinch, double-tap or
+long-press zoom on iPhone (`src/noZoom.ts`), and the game installs to the home screen and plays offline
+(`serviceWorker.ts`, manifest, icons, an install row in Settings). Next: Gabriel tries it on his iPhone;
+after a deploy Safari may need the tab closed and reopened. No card.
 
 **The map after Gabriel's sketch, 2026-12-01, in `main`, pushed
 ([decision 0010](decisions/0010-grass-map-with-a-drift-course.md)):** grass to the 8's edges, a

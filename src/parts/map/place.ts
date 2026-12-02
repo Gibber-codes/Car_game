@@ -1,8 +1,8 @@
 /**
  * Where the car drives: roads laid as centreline paths with widths, inside an oval wall of tyres, with
  * bumpers (tyre barriers) standing off the outside of some bends. Off the road is a path's grass edge,
- * then its concrete apron if it has one, then the place's ground inside the wall (concrete unless it
- * says grass); without a wall, it is all grass. Metres, ISO frame (+y left).
+ * then its concrete apron if it has one, then a patch of grass, then the place's ground inside the wall
+ * (concrete unless it says grass); without a wall, it is all grass. Metres, ISO frame (+y left).
  */
 export type Point = readonly [x: number, y: number];
 
@@ -22,6 +22,10 @@ export interface Path {
   apron?: number;
   /** How far past the road's edge (curb, grass edge and apron included) the bumpers stand on the outside of each bend, metres; none if left out. */
   bumpers?: number;
+  /** What the road is made of: tarmac if left out. A concrete road has yellow dashes along its edges for its paint. */
+  surface?: "tarmac" | "concrete";
+  /** The colour of a tarmac road's two edge lines: white if left out. */
+  lines?: "white" | "yellow";
 }
 
 /** The oval wall of stacked tyres: an ellipse about (x, y) with half-widths rx along x and ry along y. Its inner face is the ellipse. */
@@ -44,6 +48,8 @@ export interface Place {
   wall?: Wall;
   /** What the ground inside the wall is, off the roads and aprons: concrete if left out. */
   ground?: "concrete" | "grass";
+  /** Patches of grass laid on the ground, each a closed outline; a road over a patch is still road. */
+  grass?: Point[][];
   /** Where the car starts and which way it points (radians). */
   spawn: { x: number; y: number; yaw: number };
 }
@@ -55,7 +61,7 @@ export const stretches = (path: Path) => {
 };
 
 /** How far (x, y) is from the stretch a–b. */
-export const distanceTo = (x: number, y: number, [ax, ay]: Point, [bx, by]: Point) => {
+export const distanceTo = (x: number, y: number, [ax, ay]: readonly [number, number, ...unknown[]], [bx, by]: readonly [number, number, ...unknown[]]) => {
   const dx = bx - ax, dy = by - ay;
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(x - ax - t * dx, y - ay - t * dy);
@@ -77,7 +83,7 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
       grid.set(key, cell);
     }
 };
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; concrete: boolean }[]>;
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
   let grid = grids.get(place);
@@ -87,7 +93,7 @@ const gridOf = (place: Place): Grid => {
     const reach = path.width / 2 + path.curb;
     const edge = reach + path.grass;
     const apron = edge + (path.apron ?? 0);
-    for (const [a, b] of stretches(path)) file(grid, a, b, apron, { a, b, reach, edge, apron });
+    for (const [a, b] of stretches(path)) file(grid, a, b, apron, { a, b, reach, edge, apron, concrete: path.surface === "concrete" });
   }
   grids.set(place, grid);
   return grid;
@@ -99,25 +105,55 @@ export const wallReach = (wall: Wall, x: number, y: number) => ((x - wall.x) / w
 /** Whether (x, y) is inside the place's wall; with no wall, everywhere is. */
 export const insideWall = (place: Place, x: number, y: number) => !place.wall || wallReach(place.wall, x, y) < 1;
 
+/** Whether (x, y) is inside the closed `outline` (a ray cast along x, counting the sides it crosses). */
+export const insideOutline = (outline: Point[], x: number, y: number) => {
+  let inside = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, ay] = outline[i]!, [bx, by] = outline[j]!;
+    if (ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay)) inside = !inside;
+  }
+  return inside;
+};
+
+// Each patch with the box round it, so a spot far from every patch costs four comparisons a patch.
+type Patch = { outline: Point[]; x0: number; x1: number; y0: number; y1: number };
+const patches = new WeakMap<Place, Patch[]>();
+const patchesOf = (place: Place) => {
+  let list = patches.get(place);
+  if (list) return list;
+  list = (place.grass ?? []).map((outline) => {
+    const xs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]);
+    return { outline, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  });
+  patches.set(place, list);
+  return list;
+};
+const onPatch = (place: Place, x: number, y: number) => patchesOf(place).some((p) => x >= p.x0 && x <= p.x1 && y >= p.y0 && y <= p.y1 && insideOutline(p.outline, x, y));
+
 /**
- * What the ground at (x, y) is: road within half a width of a path or on its curb; else grass on a
- * path's grass edge; else concrete on a path's apron; else the place's ground inside a wall, grass outside it.
+ * What the ground at (x, y) is: road within half a width of a path or on its curb (tarmac, or concrete
+ * on a concrete road with no tarmac one over it); else grass on a path's grass edge; else concrete on a
+ * path's apron; else grass on a patch of grass; else the place's ground inside a wall, grass outside it.
  */
 export const surfaceAt = (place: Place, x: number, y: number): Surface => {
-  let edge = false, apron = false;
+  let road = false, edge = false, apron = false;
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const d = distanceTo(x, y, s.a, s.b);
-    if (d <= s.reach) return "tarmac";
-    if (d <= s.edge) edge = true;
+    if (d <= s.reach) {
+      if (!s.concrete) return "tarmac";
+      road = true;
+    } else if (d <= s.edge) edge = true;
     else if (d <= s.apron) apron = true;
   }
+  if (road) return "concrete";
   if (edge) return "grass";
   if (apron) return "concrete";
+  if (onPatch(place, x, y)) return "grass";
   return !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
 };
 
 
-/** Whether (x, y) is road (a curb counts). */
+/** Whether (x, y) is tarmac road (a curb counts; a concrete road does not). */
 export const onRoad = (place: Place, x: number, y: number) => surfaceAt(place, x, y) === "tarmac";
 
 /** Points round an arc about (cx, cy), radius r, from angle `from` turning by `sweep` (radians, + anticlockwise). */
@@ -173,19 +209,77 @@ const eightLine: Point[] = [
 
 
 /**
+ * A point a smooth line runs through. It may carry a handle, as in a vector drawing: which way the line
+ * leaves the point and how strongly (hx, hy, metres; it arrives the same way, and a longer handle holds
+ * the line to that way for longer). Without one the line finds its own way through.
+ */
+export type Dot = readonly [x: number, y: number, hx?: number, hy?: number];
+
+const ownHandle = (d: Dot): Point | undefined => (d[2] !== undefined && d[3] !== undefined ? [d[2], d[3]] : undefined);
+
+/**
+ * The stretch between the middle two of four dots in a row, as the centripetal Catmull-Rom spline lays
+ * it: its knots, and the same curve's handles as a vector drawing would show them, out of p1 and into p2.
+ */
+const stretchOf = (p0: Dot, p1: Dot, p2: Dot, p3: Dot) => {
+  const gap = (a: Dot, b: Dot) => Math.max(1e-3, Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5);
+  const t0 = 0, t1 = t0 + gap(p0, p1), t2 = t1 + gap(p1, p2), t3 = t2 + gap(p2, p3);
+  const rate = (a: Dot, b: Dot, ta: number, tb: number, k: 0 | 1) => (b[k] - a[k]) / (tb - ta);
+  const third = (t2 - t1) / 3;
+  const both = (f: (k: 0 | 1) => number): Point => [third * f(0), third * f(1)];
+  return {
+    t0, t1, t2, t3,
+    out: both((k) => rate(p0, p1, t0, t1, k) - rate(p0, p2, t0, t2, k) + rate(p1, p2, t1, t2, k)),
+    into: both((k) => rate(p1, p2, t1, t2, k) - rate(p1, p3, t1, t3, k) + rate(p2, p3, t2, t3, k)),
+  };
+};
+
+/** The dot `k` places along `through`: round again on a closed line, the end dot past an open line's end. */
+const dotAt = (through: readonly Dot[], closed: boolean, k: number) => {
+  const n = through.length;
+  return closed ? through[((k % n) + n) % n]! : through[Math.max(0, Math.min(n - 1, k))]!;
+};
+
+/**
+ * The handle of dot `i`: its own, or the one the line gives it when it has none (the way the line runs
+ * through it, as long as the mean of its reach back and its reach on), so a vector drawing can show it.
+ */
+export const handleAt = (through: readonly Dot[], i: number, closed: boolean): Point => {
+  const own = ownHandle(through[i]!);
+  if (own) return own;
+  const at = (k: number) => dotAt(through, closed, k);
+  const n = through.length;
+  const reaches: Point[] = [];
+  if (closed || i < n - 1) reaches.push(stretchOf(at(i - 1), at(i), at(i + 1), at(i + 2)).out);
+  if (closed || i > 0) reaches.push(stretchOf(at(i - 2), at(i - 1), at(i), at(i + 1)).into);
+  return [reaches.reduce((s, r) => s + r[0], 0) / (reaches.length || 1), reaches.reduce((s, r) => s + r[1], 0) / (reaches.length || 1)];
+};
+
+/**
  * A smooth line through `through` (a Catmull-Rom spline, centripetal so it never loops on itself between
  * points), closed or open, laid out again at about a metre apart. An open one runs from the first point
- * to the last.
+ * to the last. Where a dot has a handle, the stretches either side of it are the Bézier curves the
+ * handle asks for.
  */
-const smooth = (through: Point[], closed: boolean): Point[] => {
+export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
   const n = through.length;
-  const at = (k: number) => (closed ? through[((k % n) + n) % n]! : through[Math.max(0, Math.min(n - 1, k))]!);
+  const at = (k: number) => dotAt(through, closed, k);
   const fine: Point[] = [];
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const gap = (a: Point, b: Point) => Math.max(1e-3, Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5);
-    const t0 = 0, t1 = t0 + gap(p0, p1), t2 = t1 + gap(p1, p2), t3 = t2 + gap(p2, p3);
-    const mix = (a: Point, b: Point, ta: number, tb: number, t: number): Point => [
+    const { t0, t1, t2, t3, out, into } = stretchOf(p0, p1, p2, p3);
+    const [h1, h2] = [ownHandle(p1), ownHandle(p2)];
+    if (h1 || h2) {
+      const [ox, oy] = h1 ?? out, [ix, iy] = h2 ?? into;
+      const c1: Point = [p1[0] + ox, p1[1] + oy], c2: Point = [p2[0] - ix, p2[1] - iy];
+      for (let k = 0; k < 64; k++) {
+        const u = k / 64, v = 1 - u;
+        const [a, b, c, d] = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
+        fine.push([a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0], a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1]]);
+      }
+      continue;
+    }
+    const mix = (a: Dot, b: Dot, ta: number, tb: number, t: number): Point => [
       ((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta),
       ((tb - t) * a[1] + (t - ta) * b[1]) / (tb - ta),
     ];
@@ -195,7 +289,7 @@ const smooth = (through: Point[], closed: boolean): Point[] => {
       fine.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
     }
   }
-  if (!closed) fine.push(through[n - 1]!);
+  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]);
   // Even steps of about a metre along it.
   const m = fine.length;
   const lengths = [0];
@@ -204,7 +298,8 @@ const smooth = (through: Point[], closed: boolean): Point[] => {
     lengths.push(lengths[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
   const total = lengths.at(-1)!;
-  const steps = Math.round(total);
+  // At least one step, so a line under half a metre long is still its two ends, never a point at 0 / 0.
+  const steps = Math.max(1, Math.round(total));
   const out: Point[] = [];
   let j = 0;
   for (let k = 0; k < (closed ? steps : steps + 1); k++) {
@@ -372,6 +467,15 @@ export const junctionMarks = (place: Place): Point[][] => {
   return [edge, -edge].flatMap((off) => {
     const line = offsetLine(main, off);
     return runs(line, main.closed, line.map(([x, y]) => roadsAt(place, main, x, y).length > 0));
+  });
+};
+
+/** A road's two edge lines, where they are painted: each cut into the runs that lie clear of every other road. */
+export const edgeLines = (place: Place, path: Path): Point[][] => {
+  const edge = path.width / 2 - EDGE_LINE_IN;
+  return [edge, -edge].flatMap((off) => {
+    const line = offsetLine(path, off);
+    return runs(line, path.closed, line.map(([x, y]) => roadsAt(place, path, x, y).length === 0));
   });
 };
 

@@ -1,5 +1,121 @@
 # Log
 
+## 2026-12-02 (roads drawn on the Map page, gibber-hub chat)
+
+Gabriel wanted to edit the plan on the Map page and build the map from there, drawing two kinds of
+road: the thick asphalt one, and a small concrete one with yellow dotted lines. On the dev server the
+plan now has Draw asphalt road, Draw concrete road, Finish road and Delete road; a drawn road's dots
+drag, and a double-click takes a dot out. Roads are kept in `src/parts/map/roads.json` (saved by
+`mapRoads.ts`, a Vite plugin) and laid on `figureEight` as `theTrack`, which the game drives; a save
+reloads the game. A path can be `surface: "concrete"` (0.9 grip, yellow dashes along its edges, under
+tarmac where they cross). The widths are first picks: asphalt 18 m, concrete 6 m. The 8, the Drift
+course and the side roads are not editable yet. Draw, drag, save and delete tried in the browser; not
+driven. In `main`, not committed. No card.
+
+A `/code-review` of it found eight things; the five that mattered are fixed: a double-click no longer
+makes a road with no length (which blanked the plan), another open editor reloads when `roads.json`
+changes under it, only the computer the game runs on can save (the phone can look, not draw), the
+plan's view holds still while a dot is dragged, and the editor stops at the save's limits (80 points a
+road, 60 roads). Left: a bad `roads.json` stops the game loading, a drag redraws the whole plan each
+frame, and the glossary's Track entry still names `figureEight` and lacks the road kinds.
+
+Then he asked for the plan to be the whole window, "like a editor for the map", after GibberForge.
+`/map.html` is now that editor (`editor.ts`, `editor.css`), shaped on Forge's Terrain screen
+(`brain/references/forge-terrain.jpg`): a header with the save's state and undo and redo, the map to
+every edge with Select, Asphalt road and Concrete road floating at its top (keys 1 to 3) and the views
+at its foot, and a side pane for the tool, the picked road and what is under the pointer. The wheel
+zooms, a drag on the ground slides, a press on a picked road's line adds a dot, Delete takes out the
+dot, then the road. It draws with the hub's design system and icons, and plain without them. The
+Style guide's plan is a picture again. Tried in the browser, phone width too; `npm test` and
+`npm run e2e` pass. Not committed.
+
+Then: "make the map background concrete and make it so i can draw in grass. also make editing the map
+like vectors so i can select the figure 8 and change it or delete the old road". The whole map is now
+data. `roads.json` holds every road, seeded with the 8, the Drift course and the two side roads as
+points (within a metre of the old lines), and patches of grass (kind `grass`, a closed outline). The
+game drives `theTrack` = `emptyLot` (the tyre wall, concrete inside it, the spawn) with the file laid
+on it; `figureEight` in `place.ts` stays only for the sim's and view's tests. In the editor a thing is
+picked on the map or in the side pane's list and shows its dots; dots drag, a press on the line adds
+one, Delete removes the dot or the thing; a road's width is typed, and its ends join (a click on the
+first dot while laying) or open. Grass is tool 4. Tried in the browser: the 8's dot dragged, a patch
+laid and reshaped, the Drift course deleted, the 8 set to 12 m, a joined concrete road, all undone.
+Things to know: off the road inside the wall is now concrete (0.9 grip), not grass (0.55), so running
+wide costs less; the bumpers stand on concrete; the spawn and the wall are fixed, so deleting the 8
+leaves the car starting on bare concrete; outside the wall is still grass. Not driven. Not committed.
+
+Then two more. "a handle to change and strengthen the curve like a vector editor": a point in
+`roads.json` may carry a curve handle after its x and y (`Dot`); a picked dot shows it as a blue knob
+each side, mirrored, and dragging one turns the curve through the dot and, longer, holds it there for
+longer (those stretches are Bézier curves; a dot without a handle is still the line's own spline). A
+handle is as long as it is drawn, so at the whole map's zoom the knobs sit close to the dot: zoom in.
+And "make the small windy road out lined in yellow line paint instead of bumpers": he meant the Drift
+course's red and white curbs. A road can now be `lines: "yellow"` (its two edge lines yellow, in the
+plan and the game), chosen with a curb or white lines under Edges in the side pane; the Drift course
+has it and no curb, so its tarmac is 10 m wide, not 12 m with the curbs. Gabriel has started drawing:
+the Drift course is joined into a loop and the right side road is gone. Not committed.
+
+## 2026-12-02 (phone, controls and car feel, gibber-hub chat; earlier part on 2026-12-01 UTC)
+
+Gabriel's phone build let you zoom on iPhone. Fixed and deployed to https://drift-sim.netlify.app and
+pushed (9299d88): `src/noZoom.ts` blocks pinch, double-tap and long-press; the game installs to the
+home screen and plays offline (`serviceWorker.ts`, manifest, icons, an install row in Settings); the
+screen stays awake. The worker ignores `Vary` on lookup, or module requests missed the cache offline.
+
+Controls (09d445f, [decision 0011](decisions/0011-one-thumb-per-side.md)): one thumb per side, a thumb
+slides between its side's buttons, and a Gear flick (swipe, then lift) replaces ▲ ▼. Then 0c8eda4:
+Manual gears on by default, and **Mirror** puts the steering under the right thumb (it was first called
+the Brake/Handbrake trade; the glossary already had Mirror). The flick counts only on lift, so a quick
+slide up onto the Handbrake never shifts.
+
+Car feel (9dddc73, [decision 0012](decisions/0012-road-grip-until-broken-loose.md)): a road car's
+grip until a Clutch kick, the Handbrake or a **Feint** (steering swung side to side at speed on
+Throttle) breaks it loose. A traction help stops Throttle spinning the rears (up to 83% over the road
+before, under 20% now); full lock lasts to 18 km/h; the body rolls, squats and dives. Four older sim
+tests assumed the looser car and were updated. 198 unit and 36 phone tests pass. Every number is a
+first guess, none felt on a real phone. 0c8eda4 and 9dddc73 are on `main`, not pushed. Gabriel then
+said deploy now, so they went up to https://drift-sim.netlify.app (live files checked for `mirror` and
+`tractionHoldSeconds`), **with the other chat's uncommitted map-editor changes included**, as he chose.
+An installed home-screen copy needs closing fully and opening again. No card.
+
+## 2026-12-01 (port to a friend's Roblox game, gibber-hub chat)
+
+Gabriel asked for the sim's physics and feel in his friend's Roblox place, and the place made good on
+phones. Nothing in this repository changed; the work is in the open place in Roblox Studio, not saved
+or published. A Luau port of the sim (`ReplicatedStorage.DriftSim`, with `Tuning` from `tuning.json`,
+`studsPerMetre` the scale knob) drives a red copy of the friend's Classic car ("DRIFT SIM"), with
+`StarterPlayerScripts.SimCarController` and `TouchDrive` (this game's button layout, for the Sim car
+and the friend's cars). `DriftController` has 9 small edits marked `[phone]`. The port matched the
+TypeScript sim digit for digit over a scripted 16 s drive; touch checked in Studio's iPhone emulation
+(one pointer only), not on a real phone. Open: the Sim car is far gentler than the friend's cars (18 mph
+against 61); the game is set "PC Only" until the friend turns on Phone and Tablet and publishes; the
+player once ended up back in the Sim car's seat after Exit, cause not found. The port is the sim as it
+was on 2026-12-01: decision 0012's road grip, traction help and Feint (9dddc73, 2026-12-02) are not in
+it (checked in Studio: `rearGrip` 0.94, `wheelspinLimit` 1, no `feintSeconds`). Noted on DSM-18, the
+template card; the Studio place is the friend's to save.
+
+## 2026-12-01 (one thumb per side, gibber-hub chat)
+
+Gabriel wanted feet on one thumb and hands on the other. Chosen by tap questions: left is hands
+(steer, Handbrake), right is feet (Throttle, Brake, Clutch kick); a Settings switch swaps the two
+brakes; the Gear flick works on the hands side, Manual gears only. New `src/parts/hud/thumb.ts` picks
+the button under a thumb and spots a flick; `controls.ts`, `hud.ts`, `hud.css` rewired; ▲ ▼ removed.
+A flick counts only on lift, so a quick slide up onto the Handbrake never shifts (cost: steering lets go
+for a moment when shifting). Tests first (`test/thumb.test.ts`, the phone e2e); 179 unit and 34 phone
+tests pass, checked with a simulated swipe, not a real phone. Commit 09d445f on `main`, not pushed or
+deployed. Decision 0011 and the glossary written. No card.
+
+## 2026-12-01 (phone: no zoom, installable, offline; gibber-hub chat)
+
+Gabriel said the Netlify build zoomed on his iPhone. iOS Safari ignores `maximum-scale`, so
+`src/noZoom.ts` blocks pinch, double-tap zoom and the long-press menu itself (tested against a plain
+`EventTarget` in `test/noZoom.test.ts`); the viewport meta is tightened and the HUD has
+`touch-action: none`. The game is also an installable app: manifest, PNG icons, `serviceWorker.ts`
+(a Vite plugin that must run last, as Vite adds the HTML pages to its list; lookups ignore `Vary`, or
+the module requests miss the cache), an install row in Settings (iPhone shows "Share, then Add to
+Home Screen"), a screen wake lock. Offline reload checked in a real browser; 170 unit and 29 phone
+e2e tests pass. Commit 9299d88 on `main`, deployed to https://drift-sim.netlify.app and pushed to
+`Gibber-codes/Car_game`. Not tried on a real iPhone yet. No card; the board may want one (DSM).
+
 ## 2026-12-01 (on Netlify, control chat)
 
 Gabriel asked to share the game. `netlify.toml` (build `npm run build`, publish `dist/`) and
