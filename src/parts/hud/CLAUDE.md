@@ -12,7 +12,8 @@ What is drawn over the game and what the player presses.
   flick (`flickOf`, `FLICK`), and how far the Throttle opens by the thumb's height on it (`gasAt`,
   `GAS`: full on its top half, feathered down to 10% at its bottom edge, shown as the button's fill);
   `test/thumb.test.ts` holds it.
-- `hud.ts` and `hud.css`: the HUD's markup and look. `mountHud` puts it on a page and hands back its
+- `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`): each side's
+  half of the screen cut into sections in the buttons' old places (decision 0011's addendum). `mountHud` puts it on a page and hands back its
   parts; the game (`src/main.ts`) and the HUD page both mount it, so they draw the same.
 - `page.ts`: `showHud`, the HUD page (`/hud.html`): the HUD over a plain screen, sliders that fake
   speed, revs, gear and a Drift, and a readout of what each button sends. Its "The new layout (A)"

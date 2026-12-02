@@ -3,12 +3,12 @@ import type { Buttons } from "./controls";
 import type { GaugeParts } from "./gauges";
 
 const MARKUP = `
-  <div class="btn steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
-  <div class="btn steer right" data-testid="steer-right" aria-label="Steer right">▶</div>
-  <div class="btn handbrake slot-hands" data-testid="handbrake">Handbrake</div>
-  <div class="btn brake slot-feet" data-testid="brake">Brake</div>
-  <div class="btn throttle" data-testid="throttle">Throttle</div>
-  <div class="btn kick" data-testid="clutch-kick">Clutch kick</div>
+  <div class="btn area steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
+  <div class="btn area steer right" data-testid="steer-right" aria-label="Steer right">▶</div>
+  <div class="btn area handbrake slot-hands" data-testid="handbrake">Handbrake</div>
+  <div class="btn area brake slot-feet" data-testid="brake">Brake</div>
+  <div class="btn area throttle" data-testid="throttle">Throttle</div>
+  <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn reset" data-testid="reset" role="button">Reset car</div>
   <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
   <div class="btn record" data-testid="record" role="button">Record</div>

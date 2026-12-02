@@ -32,3 +32,12 @@ your hands with the other"._
 
 - `REACH` and `FLICK` are first guesses, to be settled on the phone. Mirror, the right thumb steering,
   was built on 2026-12-02, when Manual gears became the default; the HUD's layout data (`layout.ts`, layout A) is not yet read by the game.
+
+## Addendum, 2026-12-02: areas, not buttons
+
+_Gabriel: "change the buttons to areas on the screen", "just sections of the current set up"._ Each side's
+half of the screen, below the top row, is cut into sections in the same places: ◀ and ▶ at the bottom
+(30vh) with the Handbrake above them to the top row; Throttle at the outer bottom (46vh) with the Clutch
+kick above it, and the Brake beside both, top to bottom. Edge to edge with 6 px gaps, see-through, a faint
+edge and a small name. A thumb anywhere on its side now holds something. Brake with the steering and
+Mirror move the sections as they moved the buttons.
