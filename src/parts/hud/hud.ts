@@ -1,6 +1,8 @@
 import "./hud.css";
 import type { Buttons } from "./controls";
 import type { GaugeParts } from "./gauges";
+import saved from "./screenLayout.json";
+import { layoutCss, parseLayout, type ScreenLayout } from "./screenLayout";
 
 const MARKUP = `
   <div class="btn area steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
@@ -36,9 +38,20 @@ const MARKUP = `
     </div>
   </div>`;
 
-/** Puts the HUD (the buttons, the Gauges, the Drift meter and the Settings sheet) at the start of `root`, and hands back its parts. */
+/** The Screen layout the game is drawn with: screenLayout.json, as placed on the HUD page's editor. */
+export const savedLayout = (): ScreenLayout => parseLayout(saved);
+
+/**
+ * Puts the HUD (the buttons, the Gauges, the Drift meter and the Settings sheet) at the start of `root`,
+ * its buttons where the Screen layout places them, and hands back its parts and `place`, to move them.
+ */
 export const mountHud = (root: HTMLElement) => {
   root.insertAdjacentHTML("afterbegin", MARKUP);
+  const sheet = document.createElement("style");
+  sheet.dataset.screenLayout = "";
+  document.head.append(sheet);
+  const place = (layout: ScreenLayout) => (sheet.textContent = layoutCss(layout));
+  place(savedLayout());
   const el = <E extends HTMLElement = HTMLElement>(id: string) => root.querySelector<E>(`[data-testid="${id}"]`)!;
   const buttons: Buttons = {
     steerLeft: el("steer-left"),
@@ -65,6 +78,7 @@ export const mountHud = (root: HTMLElement) => {
     driftSpeed: el("drift-speed"),
   };
   return {
+    place,
     buttons,
     gauges,
     sound: el<HTMLInputElement>("sound"),

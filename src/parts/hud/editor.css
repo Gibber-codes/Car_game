@@ -1,0 +1,86 @@
+/* The HUD page's editor, after the Map page's: the phone fills the view, the tools float over it, and a
+   side pane on the right lists the buttons and says where the picked one sits. The header, the side
+   pane's rows and the buttons are the hub's design system's (its shell sheet); the :where() rules are
+   the plain stand-ins for when it isn't there. Every class starts hud- so nothing meets hud.css. */
+
+.hud-editor { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: hidden; --side-w: 340px; }
+.hud-editor > main { flex: 1 1 auto; min-height: 0; display: flex; }
+
+.hud-pane { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; display: grid; place-items: center; background: #101216; }
+.hud-stage-box { position: relative; }
+/* The phone, at its own size in px and scaled to fit: its transform makes it the box the HUD's fixed
+   buttons are placed in, and its safe area is none. */
+.hud-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; border-radius: 22px;
+  background: #3a3d44; color: #e6eaf2; font: 700 15px system-ui, sans-serif; box-shadow: 0 0 0 6px #000, 0 20px 60px rgba(0, 0, 0, .5);
+  touch-action: none; user-select: none; -webkit-user-select: none;
+  --safe-l: 0px; --safe-r: 0px; --safe-t: 0px; --safe-b: 0px; }
+/* The car in the middle of the screen, as the Chase cam shows it: what the buttons should keep clear of. */
+.hud-car { position: absolute; left: 50%; top: 62%; width: 12%; height: 15%; transform: translate(-50%, -50%);
+  border-radius: 22% 22% 12% 12%; background: linear-gradient(#d9452b 0 45%, #a8321f 45%); opacity: .55; }
+
+.hud-frames { position: absolute; inset: 0; z-index: 4; }
+.hud-editor[data-tool="press"] .hud-frames { display: none; }
+.hud-frame { position: absolute; box-sizing: border-box; border: 1px dashed rgba(242, 194, 48, .55); border-radius: 12px; cursor: move; }
+.hud-frame:hover { border-color: #f2c230; background: rgba(242, 194, 48, .06); }
+.hud-frame.is-clash { border-color: #e06c6c; background: rgba(224, 108, 108, .1); }
+.hud-frame.is-picked { border: 2px solid #f2c230; background: rgba(242, 194, 48, .1); }
+.hud-frame-name { position: absolute; left: 6px; top: 4px; font: 600 10px system-ui, sans-serif; color: #f2c230; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap; }
+.hud-grip { position: absolute; width: 10px; height: 10px; margin: -6px; box-sizing: border-box; background: #fff; border: 2px solid #f2c230; border-radius: 3px; }
+.hud-grip[data-grip="n"] { left: 50%; top: 0; cursor: ns-resize; }
+.hud-grip[data-grip="s"] { left: 50%; top: 100%; cursor: ns-resize; }
+.hud-grip[data-grip="e"] { left: 100%; top: 50%; cursor: ew-resize; }
+.hud-grip[data-grip="w"] { left: 0; top: 50%; cursor: ew-resize; }
+.hud-grip[data-grip="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
+.hud-grip[data-grip="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
+.hud-grip[data-grip="nw"] { left: 0; top: 0; cursor: nwse-resize; }
+.hud-grip[data-grip="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+
+.hud-pane-top, .hud-pane-bottom { position: absolute; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
+.hud-pane-top { top: 16px; }
+.hud-pane-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
+.hud-pane-top > *, .hud-pane-bottom > * { pointer-events: auto; }
+.hud-pane .toolbar { display: inline-flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: center; background: var(--surface, #15171c); }
+.hud-editor.has-icons .toolbar .tool-label, .hud-editor.has-icons .topbar .tool-label { display: none; }
+.hud-choices { gap: 12px; padding: 4px 12px; }
+.hud-choices label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+
+.hud-side { flex: 0 0 var(--side-w); min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.hud-side .side-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+.hud-side .side-actions { flex-direction: column; align-items: stretch; }
+.hud-side .side-actions button { justify-content: flex-start; }
+.hud-side .side-stat-v kbd + kbd { margin-left: 2px; }
+.hud-note { color: var(--warn, #e0a23a); }
+.hud-side .hud-row { width: 100%; margin: 0; background: none; border-width: 0 0 1px; border-radius: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hud-side .hud-row:hover .side-stat-k, .hud-side .hud-row[aria-pressed="true"] .side-stat-k { color: var(--on, #e6eaf2); }
+.hud-side .hud-row[aria-pressed="true"] { box-shadow: inset 2px 0 0 #f2c230; padding-left: 8px; }
+.hud-field { width: 64px; padding: 2px 6px; text-align: right; font: inherit; color: inherit; background: var(--surface-low, #1a1c21); border: 1px solid var(--outline, #3a3d45); border-radius: var(--radius-sm, 6px); }
+select.hud-field { width: auto; text-align: left; }
+
+/* Try it: the fake gauges and what the buttons send. */
+.hud-try { display: grid; gap: 10px; padding-top: 8px; font-size: 13px; }
+.hud-try label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+.hud-try label input[type="range"] { grid-column: 1 / -1; width: 100%; }
+.hud-try label.row { display: flex; align-items: center; gap: 8px; }
+.hud-try output { color: var(--dim, #9aa1ad); font-variant-numeric: tabular-nums; }
+.hud-try pre { margin: 0; padding: 8px; border-radius: 8px; background: #0f1116; min-height: 3.6em; font-size: 12px; white-space: pre-wrap; }
+
+/* A phone stacks the side pane under the view. */
+@media (max-width: 760px) {
+  .hud-editor > main { flex-direction: column; }
+  .hud-pane { flex: 0 0 62dvh; }
+  .hud-side { flex: 1 1 auto; }
+}
+
+/* Plain stand-ins. */
+:where(.hud-editor) .topbar { display: flex; align-items: center; gap: 12px; flex: 0 0 56px; padding: 0 16px; }
+:where(.hud-editor) .topbar h1 { margin: 0; font-size: 20px; font-weight: 500; }
+:where(.hud-editor) .topbar-right { display: flex; align-items: center; gap: 12px; margin-left: auto; }
+:where(.hud-editor) .screen-meta, :where(.hud-editor) .save-state { color: var(--dim, #9aa1ad); font-size: 12px; }
+:where(.hud-editor) .side-head-row { padding: 16px 16px 12px; }
+:where(.hud-editor) .side-title { font-size: 18px; font-weight: 500; }
+:where(.hud-editor) .side-sub { color: var(--dim, #9aa1ad); font-size: 12px; }
+:where(.hud-editor) .side-body { padding: 0 16px 24px; }
+:where(.hud-editor) .side-label { display: block; margin-top: 16px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim, #9aa1ad); }
+:where(.hud-editor) .side-stat { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 5px 0; }
+:where(.hud-editor) .side-stat-k { color: var(--dim, #9aa1ad); }
+:where(.hud-editor) .side-actions { display: flex; gap: 8px; margin-top: 8px; }

@@ -1,13 +1,14 @@
 import type { Tuning } from "../car/sim";
 import tuning from "../../tuning.json";
+import { loadIcons } from "../../design/styles";
 import { createControls } from "./controls";
+import { hudEditor } from "./editor";
 import { createGauges } from "./gauges";
-import { mountHud } from "./hud";
+import { mountHud, savedLayout } from "./hud";
 import { showHudLayout } from "./layoutPage";
 
 const PANEL = `
   <div class="hud-bench" data-testid="hud-bench">
-    <button type="button" data-testid="open-layout">The new layout (A) →</button>
     <pre data-testid="sends">nothing pressed</pre>
     <label>Speed <output data-testid="fake-speed-out">0 km/h</output>
       <input type="range" data-testid="fake-speed" min="0" max="200" value="0" /></label>
@@ -20,12 +21,19 @@ const PANEL = `
       <input type="range" data-testid="fake-angle" min="0" max="90" value="30" /></label>
     <label>Drift score <output data-testid="fake-score-out">0</output>
       <input type="range" data-testid="fake-score" min="0" max="20000" step="100" value="0" /></label>
+    <button type="button" class="ghost" data-testid="open-layout">The new layout (A) →</button>
   </div>`;
 
-/** The HUD alone, over a plain screen: sliders fake what the car would show, and the readout says what each button sends. */
+/**
+ * The HUD page: the editor filling the window (editor.ts), with the HUD on a phone-shaped screen whose
+ * buttons are moved and sized there on the dev server, and pressed anywhere. Under Try it, sliders fake
+ * what the car would show, and the readout says what each button sends.
+ */
 export const showHud = (root: HTMLElement) => {
-  const hud = mountHud(root);
-  root.insertAdjacentHTML("beforeend", PANEL);
+  const editor = hudEditor(root, savedLayout(), import.meta.env.DEV);
+  void loadIcons().then(editor.useIcons);
+  const hud = mountHud(editor.stage);
+  editor.tryIt.insertAdjacentHTML("beforeend", PANEL);
 
   // The new layout (decision 0007), in a sheet over the bench: what the HUD is to become.
   root.insertAdjacentHTML("beforeend", `<div class="la-sheet" data-testid="layout-sheet" hidden><button type="button" class="primary is-tonal la-close" data-testid="close-layout">Back to the HUD</button><div></div></div>`);
@@ -41,6 +49,7 @@ export const showHud = (root: HTMLElement) => {
   $("fake-rpm").value = "900";
   const gauges = createGauges(hud.gauges, redline);
   const controls = createControls(hud.buttons, () => {});
+  editor.use(hud);
 
   const gearName = (g: number) => (g < 0 ? "R" : g === 0 ? "N" : String(g));
   const show = () => {

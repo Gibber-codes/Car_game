@@ -1,44 +1,25 @@
 /* The HUD: the buttons and the gauges over the game, here so the game and the HUD page draw the same. */
-:root { --edge: max(14px, env(safe-area-inset-left), env(safe-area-inset-right)); --low: max(14px, env(safe-area-inset-bottom)); }
+:root { --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); }
 .btn { position: fixed; display: grid; place-items: center; box-sizing: border-box; border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, .25); background: rgba(15, 17, 22, .32); color: #fff;
   text-shadow: 0 1px 3px #000; touch-action: none; }
 .btn.down { filter: brightness(1.7); border-color: rgba(255, 255, 255, .7); }
 .btn[hidden] { display: none; }
 /*
- * The controls are areas: each side's outer --side of the screen, below the top row, cut into sections
- * in the buttons' old places. The middle is left clear so the car is never behind one. See-through,
- * with a faint edge and a small name, so the road shows. --col is one section's width.
+ * Where each button sits and how big it is comes from the Screen layout (screenLayout.json, placed on the
+ * HUD page's editor), which hud.ts turns into CSS inside the safe area above. Here only the look.
+ * The controls are areas, see-through, with a faint edge and a small name, so the road shows.
  */
-:root { --top: 56px; --gap: 6px; --side: 36vw; --col: calc((var(--side) - var(--edge) - var(--gap)) / 2); --hands: 30vh; --gas-h: 46vh; }
 .area { border-radius: 14px; border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .03);
   font-size: 12px; color: rgba(255, 255, 255, .75); }
 .area.down { filter: none; border-color: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .12); }
-.steer { bottom: var(--low); width: var(--col); height: var(--hands); font-size: 26px; }
-.steer.left { left: var(--edge); }
-.steer.right { left: calc(var(--edge) + var(--col) + var(--gap)); }
+.steer { font-size: 26px; }
 /* Filled from the bottom as far as the thumb opens it (--gas, set by controls.ts): full from just below its middle. */
-.throttle { right: var(--edge); bottom: var(--low); width: var(--col); height: var(--gas-h);
-  background: linear-gradient(to top, rgba(90, 230, 110, .45) var(--gas, 0%), rgba(70, 200, 90, .1) var(--gas, 0%)); }
-/* Above Throttle up to the top row, so the thumb slides straight down from it onto Throttle for the snap. */
-.kick { right: var(--edge); top: var(--top); bottom: calc(var(--low) + var(--gas-h) + var(--gap)); width: var(--col);
-  background: rgba(150, 110, 240, .1); }
+.throttle { background: linear-gradient(to top, rgba(90, 230, 110, .45) var(--gas, 0%), rgba(70, 200, 90, .1) var(--gas, 0%)); }
+.kick { background: rgba(150, 110, 240, .1); }
 .brake { background: rgba(230, 70, 60, .1); }
 .handbrake { background: rgba(240, 180, 40, .1); }
-/* Above the Steer areas, across both, up to the top row, so the steering thumb slides straight up onto it. */
-.slot-hands { left: var(--edge); top: var(--top); bottom: calc(var(--low) + var(--hands) + var(--gap)); height: auto;
-  width: calc(2 * var(--col) + var(--gap)); }
-/* Beside Throttle and the Clutch kick, top to bottom, so the pedal thumb rocks across between them. */
-.slot-feet { right: calc(var(--edge) + var(--col) + var(--gap)); top: var(--top); bottom: var(--low); height: auto; width: var(--col); }
-/* Mirror, the right thumb steering: every area on its side's mirror place. */
-.mirror .steer.left { left: auto; right: calc(var(--edge) + var(--col) + var(--gap)); }
-.mirror .steer.right { left: auto; right: var(--edge); }
-.mirror .slot-hands { left: auto; right: var(--edge); }
-.mirror .throttle, .mirror .kick { right: auto; left: var(--edge); }
-.mirror .slot-feet { right: auto; left: calc(var(--edge) + var(--col) + var(--gap)); }
-.reset { top: 12px; left: var(--edge); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
-.settings-btn { top: 12px; left: calc(var(--edge) + 110px); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
-.record { top: 12px; left: calc(var(--edge) + 210px); padding: 8px 14px; border-radius: 12px; font-size: 13px; white-space: nowrap; }
+.reset, .settings-btn, .record { padding: 0 6px; border-radius: 12px; font-size: 13px; white-space: nowrap; overflow: hidden; }
 .record.on { background: rgba(220, 40, 40, .55); border-color: #ff8080; }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
