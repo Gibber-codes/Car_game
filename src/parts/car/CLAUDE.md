@@ -12,17 +12,28 @@ The one car: how it drives and how it looks.
 - `model.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no
   outside asset or licence). Its fronts show the Player's wheel times full lock, all four spin
   with the sim's wheel spin; `body` (all but the wheels) is what the game leans on its springs.
+- `effects.ts`: the tyre smoke and tyre marks as rules and numbers, no three.js (DSM-35). `tyreSlide` says how
+  hard one tyre slides, 0 to 1, from the snapshot's slip (sideways, spinning or locked; never on grass, never
+  parked); `createMarks` keeps the marks, a ring of at most `MARK_CAP` pieces (4,096, about 1.5 km, the oldest
+  wiped first, kept through Reset); `createSmoke` keeps the puffs, a ring of at most `SMOKE_CAP` (96), each gone
+  in `SMOKE_LIFE` seconds. They read the sim and change nothing of how the car drives. Every number is a first
+  guess, at the top of the file.
+- `effectsView.ts`: `makeEffects`, both drawn for the game: one mesh for the marks (flat strips just over the
+  paint) and one for the smoke (soft round puffs turned to the camera), so two draw calls. The scene adds them
+  to the world, not to the car.
 - `carView.ts`: the car on a turntable, steered and rolled.
 - `page.ts`: `showCar`, the car's section: the turntable, its Steer and roll knobs, and its sizes.
   The Car page (`/car.html`) and the Style guide both use it.
 
 ## Imports
 
-`sim/` imports only itself and the map's `../../map/place` (surfaces and the wall). `model.ts` and
+`sim/` imports only itself and the map's `../../map/place` (surfaces and the wall). `effects.ts` imports only
+`sim/`'s types. `model.ts`, `effectsView.ts` and
 `carView.ts` import `three` and this folder; `page.ts` also `src/tuning.json` and `src/design/styles.ts`. Never the HUD or `src/main.ts`.
 
 ## Tests
 
 `npm test`: `test/sim.test.ts` and `test/tyre.test.ts` through the sim's own interface,
-`test/view.test.ts` and `test/design.test.ts` for the model and turntable; `npm run e2e`, the Car
-page (`e2e/parts.spec.ts`).
+`test/view.test.ts` and `test/design.test.ts` for the model and turntable, `test/effects.test.ts` for the
+smoke and marks (when a tyre slides, each one's cap, and both in the scene); `npm run e2e`, the Car
+page (`e2e/parts.spec.ts`) and the effects in the game (`e2e/effects.spec.ts`).

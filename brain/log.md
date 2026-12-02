@@ -1,5 +1,18 @@
 # Log
 
+## 2026-12-02 (tyre smoke and tyre marks, DSM-35, a chat started from gibber-hub)
+
+Gabriel asked for tyre smoke and tyre marks. He picked, in one round of taps: soft round puffs (not
+low-poly balls), set off by any sliding tyre, marks that stay with the oldest wiped at a cap (Reset keeps
+them), and nothing on grass for now. Built test-first in the car part: `effects.ts` (the rules: `tyreSlide`
+from each wheel's slip, a ring of 4,096 pieces of mark, a ring of 96 puffs) and `effectsView.ts` (one mesh
+each, two draw calls), added to the scene by `src/view/scene.ts`. The sim and `tuning.json` are untouched.
+The asphalt is nearly black, so the marks are pure black to show on it; they read best on the concrete.
+`window.driftSim.effects()` counts both for the phone test. 229 unit and 38 phone tests pass (17 and 1
+new). Seen in the browser at phone size: a Burnout, a Handbrake turn and doughnuts. Frame time was the same
+with and without smoke there, but that pane is throttled, so it is not measured on a real phone. Every
+number is a first guess. Committed on `main`, not pushed.
+
 ## 2026-12-02 (roads drawn on the Map page, gibber-hub chat)
 
 Gabriel wanted to edit the plan on the Map page and build the map from there, drawing two kinds of

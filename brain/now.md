@@ -7,6 +7,13 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Tyre smoke and tyre marks, 2026-12-02 (DSM-35, `main`, committed, not pushed):** any tyre that slides on
+tarmac or concrete (a Drift, a Burnout, the Handbrake, a locked Brake) puffs soft white smoke and lays a
+black mark; nothing on grass yet. Marks stay through Reset, the oldest wiped past 4,096 pieces (about
+1.5 km); at most 96 puffs. Drawn only (`src/parts/car/effects.ts`, `effectsView.ts`): the sim is untouched.
+Not seen on a real phone, so the frame rate there is unmeasured; the numbers are first guesses. Next:
+Gabriel drives it on his phone.
+
 **How work lands now (2026-12-01):** the base folder stays on `main`, where the game runs on
 :5211. `/proj-control drift-sim` starts a chat per job in a short-lived worktree and merges each into
 `main`; "promote" tags `v1`, `v2`… and moves a `public` branch (none yet). The `dev` branch and the

@@ -43,7 +43,8 @@ it is built and tried alone.
   and the map drawn there, every road and patch of grass (`roads.json`,
   laid on the track by `drawn.ts`'s `theTrack`, which the game drives). `mapRoads.ts` (beside
   `vite.config.ts`) is the dev server's save for them: PUT `/api/map/roads` writes that one file.
-- `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`)
+- `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`),
+  its tyre smoke and tyre marks (`effects.ts`, `effectsView.ts`)
   and the turntable for the design page (`carView.ts`). The sim reads the map only through
   `place.ts`.
 - `src/parts/hud/`: what is drawn over the game and pressed: the Gauges and the Drift meter
@@ -53,8 +54,8 @@ it is built and tried alone.
 Shared by every part, in `src/`:
 
 - `main.ts`: wires the parts into the game screen.
-- `view/scene.ts`: the 3D scene and the Chase cam, no renderer; it places the map's track and the
-  car's model.
+- `view/scene.ts`: the 3D scene and the Chase cam, no renderer; it places the map's track, the
+  car's model and its tyre marks and smoke.
 - `noZoom.ts`: stops the page zooming on a phone (a pinch from two thumbs on the buttons, a quick
   second tap, a long press's menu), which iOS Safari allows whatever the viewport tag says.
 - `install.ts`: the game on the home screen: registers the service worker, the Install row in

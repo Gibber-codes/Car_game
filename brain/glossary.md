@@ -142,6 +142,16 @@ _Avoid_: points, combo
 The speed, the revs and the gear, always on screen.
 _Avoid_: HUD, dashboard, telemetry
 
+**Tyre marks**:
+The black strips a sliding tyre leaves on tarmac or concrete (never grass): in a **Drift**, a
+**Burnout**, under the Handbrake or a locked Brake. They stay, Reset included; past about 1.5 km the
+oldest are wiped first.
+_Avoid_: skid marks, trails
+
+**Tyre smoke**:
+The soft white puffs from a sliding tyre, more the harder it slides, gone in about a second.
+_Avoid_: particles, dust
+
 **Chase cam**:
 The camera that follows the car; the **Player** switches between its views (behind, bumper, high).
 _Avoid_: follow cam

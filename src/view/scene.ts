@@ -12,6 +12,7 @@ import {
 } from "three";
 import type { Place } from "../parts/map/place";
 import type { Snapshot } from "../parts/car/sim";
+import { makeEffects } from "../parts/car/effectsView";
 import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
 import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
 import tuning from "../tuning.json";
@@ -64,7 +65,7 @@ const makeCone = () => {
 };
 
 /**
- * The scene the game draws: the track, the sky, its Cones, the car and the Chase cam. No renderer, so tests can use it.
+ * The scene the game draws: the track, the sky, its Cones, the car, its tyre marks and smoke, and the Chase cam. No renderer, so tests can use it.
  * `shape` is the simulated car's measurements (the sim's `tuning.car`), so the car drawn is the car driven.
  */
 export const createScene = (place: Place, aspect: number, shape: CarShape) => {
@@ -85,6 +86,9 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
 
   const { car, body, wheels } = makeCar(shape);
   scene.add(car);
+  // Tyre marks and tyre smoke: left in the world where the tyres slid, so in the scene, not on the car.
+  const effects = makeEffects(shape);
+  scene.add(effects.marks, effects.smoke);
   const lock = (shape.steerLockDeg * Math.PI) / 180;
 
   // The sun lights the scene from where the sky draws it, so the road's sheen sits under it.
@@ -117,6 +121,7 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     camera.lookAt(x, CHASE.lookHeight, -y);
     sky.position.copy(camera.position);
     camera.updateMatrixWorld();
+    effects.update(snap, dt, camera);
     scene.updateMatrixWorld();
   };
 
@@ -125,5 +130,5 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     camera.updateProjectionMatrix();
   };
 
-  return { scene, camera, car, body, wheels, cones, update, resize };
+  return { scene, camera, car, body, wheels, cones, effects, update, resize };
 };

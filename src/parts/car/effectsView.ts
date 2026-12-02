@@ -1,0 +1,140 @@
+import {
+  BufferAttribute,
+  BufferGeometry,
+  DataTexture,
+  DoubleSide,
+  DynamicDrawUsage,
+  LinearFilter,
+  Mesh,
+  MeshBasicMaterial,
+  type Camera,
+} from "three";
+import { createMarks, createSmoke, tyreSlide } from "./effects";
+import { WHEEL_NAMES, type CarShape, type WheelModelName } from "./model";
+import type { Snapshot } from "./sim";
+
+/** How high the marks lie, metres: just over the painted lines. */
+const MARK_HEIGHT = 0.04;
+/** How see-through a mark is where the tyre only just slid, and where it slid flat out. */
+const MARK_ALPHA = { faint: 0.3, dark: 0.85 };
+
+/** A soft round puff, made in code: white, thinning to nothing at its rim. */
+const puffTexture = () => {
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const d = Math.hypot((i + 0.5) / n - 0.5, (j + 0.5) / n - 0.5) * 2;
+      data.set([255, 255, 255, 255 * Math.max(0, 1 - d * d) ** 2], (j * n + i) * 4);
+    }
+  const texture = new DataTexture(data, n, n);
+  texture.magFilter = texture.minFilter = LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+};
+
+/** `count` four-cornered pieces as one geometry, its corners moved as the game runs: two triangles each. */
+const quads = (count: number) => {
+  const geometry = new BufferGeometry();
+  const at = new BufferAttribute(new Float32Array(count * 12), 3).setUsage(DynamicDrawUsage);
+  // White, so the material's colour shows; only the fourth number, how solid a corner is, ever changes.
+  const shade = new BufferAttribute(new Float32Array(count * 16).fill(1), 4).setUsage(DynamicDrawUsage);
+  const index = new Uint16Array(count * 6);
+  for (let q = 0; q < count; q++) index.set([q * 4, q * 4 + 1, q * 4 + 2, q * 4 + 2, q * 4 + 1, q * 4 + 3], q * 6);
+  geometry.setAttribute("position", at);
+  geometry.setAttribute("color", shade);
+  geometry.setIndex(new BufferAttribute(index, 1));
+  return { geometry, at, shade };
+};
+
+/**
+ * The car's tyre marks and tyre smoke for the game's scene: one mesh each, so two draw calls however
+ * much rubber is down, with `effects.ts`'s caps on both. `update` reads a snapshot; the scene adds the
+ * two meshes to itself (they are in the world's frame, not the car's).
+ */
+export const makeEffects = (shape: CarShape) => {
+  const marks = createMarks();
+  const smoke = createSmoke();
+  const toFront = shape.wheelbase * (1 - shape.frontWeight), toRear = shape.wheelbase * shape.frontWeight, half = shape.trackWidth / 2;
+  // Each tyre in the car's frame, metres: forward, and to its left.
+  const tyres: Record<WheelModelName, [number, number]> = {
+    frontLeft: [toFront, half], frontRight: [toFront, -half], rearLeft: [-toRear, half], rearRight: [-toRear, -half],
+  };
+
+  const ground = quads(marks.cap);
+  ground.geometry.setDrawRange(0, 0);
+  const markMesh = new Mesh(
+    ground.geometry,
+    new MeshBasicMaterial({
+      // Black: the asphalt is nearly so, and rubber laid on it shows as a smooth darker band.
+      color: "#000000", vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide,
+      // Over every flat layer of the track (the map's own go up to 6), without flicker at a distance.
+      polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -32,
+    }),
+  );
+  const air = quads(smoke.cap);
+  const uv = new Float32Array(smoke.cap * 8);
+  for (let q = 0; q < smoke.cap; q++) uv.set([0, 0, 1, 0, 0, 1, 1, 1], q * 8);
+  air.geometry.setAttribute("uv", new BufferAttribute(uv, 2));
+  const smokeMesh = new Mesh(
+    air.geometry,
+    new MeshBasicMaterial({ color: "#e4e2dd", map: puffTexture(), vertexColors: true, transparent: true, depthWrite: false }),
+  );
+  // Their corners move every frame, so three.js's own guess at where they are would hide them.
+  markMesh.frustumCulled = smokeMesh.frustumCulled = false;
+  markMesh.renderOrder = 1;
+  smokeMesh.renderOrder = 2;
+
+  /** Copies one piece of mark into the mesh (the simulation's (x, y) is three.js's (x, 0, -y)). */
+  const drawPiece = (piece: number) => {
+    for (let c = 0; c < 4; c++) {
+      const v = piece * 4 + c;
+      ground.at.setXYZ(v, marks.corners[piece * 8 + c * 2]!, MARK_HEIGHT, -marks.corners[piece * 8 + c * 2 + 1]!);
+      const slid = marks.strength[piece * 2 + (c >> 1)]!;
+      ground.shade.setW(v, MARK_ALPHA.faint + (MARK_ALPHA.dark - MARK_ALPHA.faint) * slid);
+    }
+    ground.at.addUpdateRange(piece * 12, 12);
+    ground.shade.addUpdateRange(piece * 16, 16);
+    ground.at.needsUpdate = ground.shade.needsUpdate = true;
+    ground.geometry.setDrawRange(0, marks.count() * 6);
+  };
+
+  /** Turns every puff to face the camera, as a square of its size about its middle. */
+  const drawSmoke = (camera: Camera) => {
+    const m = camera.matrixWorld.elements;
+    for (let i = 0; i < smoke.cap; i++) {
+      const s = smoke.size[i]! / 2;
+      // Its middle sits high enough that the ground cuts off only its thin rim.
+      const cx = smoke.x[i]!, cy = Math.max(smoke.h[i]!, s * 0.8), cz = -smoke.y[i]!;
+      for (let c = 0; c < 4; c++) {
+        const r = c & 1 ? s : -s, u = c & 2 ? s : -s;
+        air.at.setXYZ(i * 4 + c, cx + m[0]! * r + m[4]! * u, cy + m[1]! * r + m[5]! * u, cz + m[2]! * r + m[6]! * u);
+        air.shade.setW(i * 4 + c, smoke.alpha[i]!);
+      }
+    }
+    air.at.needsUpdate = air.shade.needsUpdate = true;
+  };
+
+  /** Draws a snapshot's marks and smoke; `dt` is the frame's seconds, and the camera must already be placed. */
+  const update = (snap: Snapshot, dt: number, camera: Camera) => {
+    const { x, y, yaw } = snap.drawn;
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const { forward, left } = snap.velocity;
+    const vx = forward * Math.cos(snap.yaw) - left * Math.sin(snap.yaw), vy = forward * Math.sin(snap.yaw) + left * Math.cos(snap.yaw);
+    WHEEL_NAMES.forEach((name, k) => {
+      const [px, py] = tyres[name];
+      const wx = x + px * cos - py * sin, wy = y + px * sin + py * cos;
+      const slide = tyreSlide(snap.wheels[name], snap.speed, shape.wheelRadius);
+      const laid = marks.lay(k, wx, wy, slide);
+      if (laid >= 0) drawPiece(laid);
+      smoke.emit(k, wx, wy, vx, vy, slide, dt);
+    });
+    smoke.step(dt);
+    drawSmoke(camera);
+  };
+
+  /** What is drawn now, for the tests: pieces of mark on the ground and puffs in the air. */
+  const seen = () => ({ marks: marks.count(), smoke: smoke.live() });
+
+  return { marks: markMesh, smoke: smokeMesh, update, seen };
+};
