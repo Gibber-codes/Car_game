@@ -2,11 +2,12 @@ import { Mesh } from "three";
 import { describe, expect, it } from "vitest";
 import { createMarks, createSmoke, MARK_STEP, MARK_WIDTH, SMOKE_LIFE, tyreSlide } from "../src/parts/car/effects";
 import { createSim, readSim, stepSim, type Controls } from "../src/parts/car/sim";
+import { WHEELS, type WheelName } from "../src/parts/car/sim/car";
 import type { Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
 import { createScene } from "../src/view/scene";
 
-/** An open pad of tarmac (|x| ≤ 100, |y| ≤ 60), grass beyond, as the physics tests have. */
+/** An open pad of tarmac (|x| ≤ 100, |y| ≤ 60), grass beyond: the physics tests' pad, with more room. */
 const pad: Place = {
   paths: Array.from({ length: 120 }, (_, k) => ({ name: `pad strip ${k}`, points: [[-99.5, -59.5 + k], [99.5, -59.5 + k]], closed: false, width: 1, curb: 0, grass: 0 })),
   grassGrip: 0.55,
@@ -15,58 +16,83 @@ const pad: Place = {
 };
 
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
-const R = tuning.car.wheelRadius;
 
-/** Drives from `speed` with the same controls for `seconds`, and gives the sim back to carry on. */
+/** Drives on with the same controls for `seconds` (from 72 km/h at the pad's left end, unless given a sim), and gives the sim back to carry on. */
 const drive = (controls: Partial<Controls>, seconds: number, from = createSim(tuning, pad, { x: -80, y: 0, yaw: 0, speed: 20 })) => {
   let sim = from;
   for (let t = 0; t < seconds - 1e-9; t += 1 / 60) sim = stepSim(sim, { ...idle, ...controls }, 1 / 60);
   return sim;
 };
 
-const tyre = (over: Partial<Parameters<typeof tyreSlide>[0]> = {}) => ({ slipRatio: 0, slipAngle: 0, spin: 20 / R, surface: "tarmac" as const, ...over });
+type Tyre = Parameters<typeof tyreSlide>[0];
+const tarmac = { slipRatio: 0, slipAngle: 0, rub: 0, surface: "tarmac" as const };
+/** A tyre going `speed` m/s over the ground at `slipAngle` to the way it points, rolling freely. */
+const sideways = (slipAngle: number, speed: number, over: Partial<Tyre> = {}): Tyre => ({ ...tarmac, slipAngle, rub: speed * Math.abs(Math.sin(slipAngle)), ...over });
+/** A tyre whose tread goes `rub` m/s faster or slower than the ground under it: spinning, or locked. */
+const along = (slipRatio: number, rub: number): Tyre => ({ ...tarmac, slipRatio, rub });
 
 describe("when a tyre slides", () => {
-  it("a tyre gripping, even cornering near its limit, is not sliding", () => {
-    expect(tyreSlide(tyre(), 20, R)).toBe(0);
-    expect(tyreSlide(tyre({ slipAngle: 0.14 }), 20, R)).toBe(0);
-    expect(tyreSlide(tyre({ slipRatio: -0.12 }), 20, R)).toBe(0);
+  it("a tyre gripping is not sliding, even with the wheel held full over at speed (13° of slip, the most the steering asks)", () => {
+    expect(tyreSlide(tarmac)).toBe(0);
+    expect(tyreSlide(sideways(0.14, 20))).toBe(0);
+    expect(tyreSlide(sideways(0.23, 20))).toBe(0);
+    expect(tyreSlide(along(-0.12, 2.4))).toBe(0);
   });
 
   it("past the limit it slides, more the further past, sideways or spinning or locked, up to 1", () => {
-    const some = tyreSlide(tyre({ slipAngle: 0.3 }), 20, R);
+    const some = tyreSlide(sideways(0.3, 20));
     expect(some).toBeGreaterThan(0);
     expect(some).toBeLessThan(1);
-    expect(tyreSlide(tyre({ slipAngle: -0.45 }), 20, R)).toBeGreaterThan(some);
-    expect(tyreSlide(tyre({ slipAngle: 0.9 }), 20, R)).toBe(1);
-    expect(tyreSlide(tyre({ slipRatio: 2 }), 20, R)).toBe(1);
-    // A locked wheel at speed.
-    expect(tyreSlide(tyre({ slipRatio: -1, spin: 0 }), 20, R)).toBe(1);
+    expect(tyreSlide(sideways(-0.45, 20))).toBeGreaterThan(some);
+    expect(tyreSlide(sideways(0.9, 20))).toBe(1);
+    // Spinning three times as fast as the road goes by at 72 km/h.
+    expect(tyreSlide(along(2, 40))).toBe(1);
+    // A locked wheel at that speed.
+    expect(tyreSlide(along(-1, 20))).toBe(1);
+  });
+
+  it("it takes rubber moving fast over the ground: the same slip that smokes at speed leaves nothing at a crawl", () => {
+    // 30° of slip: a slide at 70 km/h, only a scrub at 15.
+    expect(tyreSlide(sideways(0.52, 20))).toBe(1);
+    expect(tyreSlide(sideways(0.52, 4))).toBe(0);
+    // A locked wheel: flat out at speed, less as the car slows, nothing as it stops.
+    const slow = tyreSlide(along(-1, 5));
+    expect(slow).toBeGreaterThan(0);
+    expect(slow).toBeLessThan(1);
+    expect(tyreSlide(along(-1, 2))).toBe(0);
   });
 
   it("a Burnout counts though the car stands still, and a parked car never does", () => {
-    expect(tyreSlide(tyre({ slipRatio: 15, spin: 50 }), 0, R)).toBe(1);
-    expect(tyreSlide(tyre({ slipAngle: 0.6, spin: 0 }), 0.2, R)).toBe(0);
+    expect(tyreSlide(along(15, 50 * tuning.car.wheelRadius))).toBe(1);
+    expect(tyreSlide(sideways(0.6, 0.2))).toBe(0);
   });
 
   it("on grass nothing counts", () => {
-    expect(tyreSlide(tyre({ slipAngle: 0.9, surface: "grass" }), 20, R)).toBe(0);
+    expect(tyreSlide(sideways(0.9, 20, { surface: "grass" }))).toBe(0);
   });
 
-  it("the real car: none driving straight, the rears flat out under the Handbrake in a turn", () => {
-    const slides = (sim: ReturnType<typeof drive>) => {
-      const snap = readSim(sim);
-      return Object.fromEntries(Object.entries(snap.wheels).map(([name, w]) => [name, tyreSlide(w, snap.speed, R)]));
-    };
-    const straight = drive({ throttle: 0.4 }, 1);
-    expect(Math.max(...Object.values(slides(straight)))).toBe(0);
-    let most = 0;
-    let sim = straight;
-    for (let i = 0; i < 60; i++) {
-      sim = drive({ steer: 1, handbrake: 1 }, 1 / 60, sim);
-      most = Math.max(most, slides(sim).rearLeft!, slides(sim).rearRight!);
+  /** The most any of the named tyres slid over `seconds` of driving. */
+  const most = (from: ReturnType<typeof drive>, controls: Partial<Controls>, seconds: number, names: readonly WheelName[]) => {
+    let sim = from, worst = 0;
+    for (let i = 0; i < seconds * 60; i++) {
+      sim = drive(controls, 1 / 60, sim);
+      const { wheels } = readSim(sim);
+      for (const name of names) worst = Math.max(worst, tyreSlide(wheels[name]));
     }
-    expect(most).toBe(1);
+    return worst;
+  };
+  const from = (speed: number) => createSim(tuning, pad, { x: 0, y: 0, yaw: 0, speed });
+
+  it("the real car: none driving straight, the rears flat out under the Handbrake in a turn", () => {
+    expect(most(from(20), { throttle: 0.4 }, 1, WHEELS)).toBe(0);
+    expect(most(drive({ throttle: 0.4 }, 1), { steer: 1, handbrake: 1 }, 1, ["rearLeft", "rearRight"])).toBe(1);
+  });
+
+  it("the real car: a tight turn with the wheel held full over never counts, at any speed from a crawl up", () => {
+    for (const speed of [0, 3, 5, 6, 7, 8, 9, 10, 12, 16, 22]) {
+      expect(most(from(speed), { steer: 1, throttle: 0.3 }, 3, ["frontLeft", "frontRight"]), `the fronts from ${speed} m/s`).toBe(0);
+      expect(most(from(speed), { steer: -1 }, 2, ["frontLeft", "frontRight"]), `the fronts coasting from ${speed} m/s`).toBe(0);
+    }
   });
 });
 
@@ -194,11 +220,11 @@ describe("tyre smoke", () => {
 
 describe("the effects in the 3D view", () => {
   /** Draws a second of driving, frame by frame, and gives the view back. */
-  const film = (controls: Partial<Controls>, seconds = 1) => {
+  const film = (controls: Partial<Controls>) => {
     const view = createScene(pad, 16 / 9, tuning.car);
     let sim = drive({ throttle: 0.4 }, 1);
     view.update(readSim(sim), 0);
-    for (let i = 0; i < seconds * 60; i++) {
+    for (let i = 0; i < 60; i++) {
       sim = stepSim(sim, { ...idle, ...controls }, 1 / 60);
       view.update(readSim(sim), 1 / 60);
     }

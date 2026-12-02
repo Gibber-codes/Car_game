@@ -10,8 +10,9 @@ import {
   type Camera,
 } from "three";
 import { createMarks, createSmoke, tyreSlide } from "./effects";
-import { WHEEL_NAMES, type CarShape, type WheelModelName } from "./model";
+import { WHEEL_NAMES, type CarShape } from "./model";
 import type { Snapshot } from "./sim";
+import { wheelPlaces } from "./sim/car";
 
 /** How high the marks lie, metres: just over the painted lines. */
 const MARK_HEIGHT = 0.04;
@@ -55,11 +56,7 @@ const quads = (count: number) => {
 export const makeEffects = (shape: CarShape) => {
   const marks = createMarks();
   const smoke = createSmoke();
-  const toFront = shape.wheelbase * (1 - shape.frontWeight), toRear = shape.wheelbase * shape.frontWeight, half = shape.trackWidth / 2;
-  // Each tyre in the car's frame, metres: forward, and to its left.
-  const tyres: Record<WheelModelName, [number, number]> = {
-    frontLeft: [toFront, half], frontRight: [toFront, -half], rearLeft: [-toRear, half], rearRight: [-toRear, -half],
-  };
+  const tyres = wheelPlaces(shape);
 
   const ground = quads(marks.cap);
   ground.geometry.setDrawRange(0, 0);
@@ -67,7 +64,9 @@ export const makeEffects = (shape: CarShape) => {
     ground.geometry,
     new MeshBasicMaterial({
       // Black: the asphalt is nearly so, and rubber laid on it shows as a smooth darker band.
-      color: "#000000", vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide,
+      color: "#000000", vertexColors: true, transparent: true, depthWrite: false,
+      // Seen from either side, in one pass: flat and writing no depth, drawing it twice would change nothing.
+      side: DoubleSide, forceSinglePass: true,
       // Over every flat layer of the track (the map's own go up to 6), without flicker at a distance.
       polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -32,
     }),
@@ -84,6 +83,7 @@ export const makeEffects = (shape: CarShape) => {
   markMesh.frustumCulled = smokeMesh.frustumCulled = false;
   markMesh.renderOrder = 1;
   smokeMesh.renderOrder = 2;
+  smokeMesh.visible = false;
 
   /** Copies one piece of mark into the mesh (the simulation's (x, y) is three.js's (x, 0, -y)). */
   const drawPiece = (piece: number) => {
@@ -119,18 +119,22 @@ export const makeEffects = (shape: CarShape) => {
   const update = (snap: Snapshot, dt: number, camera: Camera) => {
     const { x, y, yaw } = snap.drawn;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    // The car's velocity over the ground, for the smoke to carry a little of.
     const { forward, left } = snap.velocity;
-    const vx = forward * Math.cos(snap.yaw) - left * Math.sin(snap.yaw), vy = forward * Math.sin(snap.yaw) + left * Math.cos(snap.yaw);
-    WHEEL_NAMES.forEach((name, k) => {
+    const heading = Math.cos(snap.yaw), side = Math.sin(snap.yaw);
+    const vx = forward * heading - left * side, vy = forward * side + left * heading;
+    for (let k = 0; k < WHEEL_NAMES.length; k++) {
+      const name = WHEEL_NAMES[k]!;
       const [px, py] = tyres[name];
       const wx = x + px * cos - py * sin, wy = y + px * sin + py * cos;
-      const slide = tyreSlide(snap.wheels[name], snap.speed, shape.wheelRadius);
+      const slide = tyreSlide(snap.wheels[name]);
       const laid = marks.lay(k, wx, wy, slide);
       if (laid >= 0) drawPiece(laid);
       smoke.emit(k, wx, wy, vx, vy, slide, dt);
-    });
-    smoke.step(dt);
-    drawSmoke(camera);
+    }
+    // With no puff in the air there is nothing to turn to the camera or to draw.
+    smokeMesh.visible = smoke.step(dt) > 0;
+    if (smokeMesh.visible) drawSmoke(camera);
   };
 
   /** What is drawn now, for the tests: pieces of mark on the ground and puffs in the air. */

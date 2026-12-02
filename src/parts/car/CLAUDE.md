@@ -13,13 +13,17 @@ The one car: how it drives and how it looks.
   outside asset or licence). Its fronts show the Player's wheel times full lock, all four spin
   with the sim's wheel spin; `body` (all but the wheels) is what the game leans on its springs.
 - `effects.ts`: the tyre smoke and tyre marks as rules and numbers, no three.js (DSM-35). `tyreSlide` says how
-  hard one tyre slides, 0 to 1, from the snapshot's slip (sideways, spinning or locked; never on grass, never
-  parked); `createMarks` keeps the marks, a ring of at most `MARK_CAP` pieces (4,096, about 1.5 km, the oldest
+  hard one tyre slides, 0 to 1: it must be past its grip (`SLIDE_START`, above the 13° the steering asks of the
+  fronts) and its rubber moving fast over the ground (`RUB_START`, 4.5 m/s), sideways, spinning or locked; never
+  on grass. So a slow tight turn, where the fronts scrub at up to 40° of slip but only about 4 m/s, leaves
+  nothing. The rubber's speed is the sim's own, each wheel's `rub`. `createMarks` keeps the marks, a ring of at
+  most `MARK_CAP` pieces (4,096, about 1.5 km, the oldest
   wiped first, kept through Reset); `createSmoke` keeps the puffs, a ring of at most `SMOKE_CAP` (96), each gone
   in `SMOKE_LIFE` seconds. They read the sim and change nothing of how the car drives. Every number is a first
   guess, at the top of the file.
 - `effectsView.ts`: `makeEffects`, both drawn for the game: one mesh for the marks (flat strips just over the
-  paint) and one for the smoke (soft round puffs turned to the camera), so two draw calls. The scene adds them
+  paint) and one for the smoke (soft round puffs turned to the camera, not drawn while none is in the air), so
+  two draw calls at most. Each tyre is placed by the sim's `wheelPlaces`. The scene adds them
   to the world, not to the car.
 - `carView.ts`: the car on a turntable, steered and rolled.
 - `page.ts`: `showCar`, the car's section: the turntable, its Steer and roll knobs, and its sizes.

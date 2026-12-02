@@ -34,7 +34,7 @@ export interface Tuning {
     steerLockDeg: number;
     /** How fast the front wheels turn toward the wheel, degrees a second; twice that back to centre or toward the slide. */
     steerSpeedDeg: number;
-    /** Up to this speed, m/s, the whole lock is there; above it, it shrinks with the square of the speed. */
+    /** Up to this speed, m/s, a crawl, the whole lock is there at once; above it steerGripDeg sets how far the fronts turn. */
     steerFullLockSpeed: number;
     /** Past this much slip at the rear axle, degrees, the back counts as sliding: the steering then lets the fronts follow it (counter-steer). */
     steerSlipDeg: number;
@@ -105,6 +105,8 @@ export interface Tuning {
     blipRpm: number;
     /** The Driver's helps (decision 0005), each 0 to 1, acting only at the edge. */
     helps: {
+      /** The self-aligning steer and the spin guard act only faster than this, m/s. */
+      fromSpeed: number;
       /** Self-aligning steer: let go in a slide, the front wheels line up this much with the way they travel. */
       selfAlign: number;
       /** The spin guard: past spinGuardDeg of body slip, how much it eases the throttle and steers toward the slide. */

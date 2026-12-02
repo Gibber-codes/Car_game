@@ -5,33 +5,39 @@ import type { Wheel } from "./sim/car";
  * They read what the simulation says of each tyre and change nothing of how the car drives.
  */
 
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+/** 0 up to `from`, 1 from `to`, straight between. */
+const ramp = (v: number, from: number, to: number) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
-/** A tyre slides from this much slip (its slip angle in radians and its slip ratio, together): past the tyres' peak at about 0.14, so cornering at the limit of grip leaves nothing. Flat out by SLIDE_FULL. */
-export const SLIDE_START = 0.2;
-export const SLIDE_FULL = 0.5;
-/** Below this, m/s, for both the car and the tyre's own tread, nothing slides: a parked car's slip is noise. */
-export const SLIDE_MIN_SPEED = 2;
+/**
+ * A tyre is past its grip from this much slip (its slip angle in radians and its slip ratio, together), and
+ * well past by SLIDE_FULL. Above the 13° (0.23) the steering itself asks of the fronts with the wheel held
+ * full over at speed (`steerGripDeg`), so cornering at the limit of grip leaves nothing.
+ */
+const SLIDE_START = 0.26;
+const SLIDE_FULL = 0.45;
+/**
+ * And its rubber must be moving over the ground this fast, m/s, flat out by RUB_FULL: smoke and marks come
+ * of rubber dragged at speed. A slow tight turn scrubs the fronts (below 18 km/h the steering gives more lock
+ * than the tyres can use, up to 34° of slip), which is no slide to look at.
+ */
+const RUB_START = 4.5;
+const RUB_FULL = 9;
 
 /**
  * How hard one tyre is sliding, 0 (gripping) to 1: sideways in a Drift, spinning in a Burnout or after a
  * Clutch kick, or locked by the Handbrake or the Brake. Never on grass, which takes no rubber.
- * `speed` is the car's, m/s; `radius` the wheel's, metres.
  */
-export const tyreSlide = (wheel: Pick<Wheel, "slipRatio" | "slipAngle" | "spin" | "surface">, speed: number, radius: number) => {
-  if (wheel.surface === "grass") return 0;
-  if (Math.max(speed, Math.abs(wheel.spin) * radius) < SLIDE_MIN_SPEED) return 0;
-  return clamp01((Math.hypot(wheel.slipRatio, wheel.slipAngle) - SLIDE_START) / (SLIDE_FULL - SLIDE_START));
-};
+export const tyreSlide = (wheel: Pick<Wheel, "slipRatio" | "slipAngle" | "rub" | "surface">) =>
+  wheel.surface === "grass" ? 0 : ramp(Math.hypot(wheel.slipRatio, wheel.slipAngle), SLIDE_START, SLIDE_FULL) * ramp(wheel.rub, RUB_START, RUB_FULL);
 
 /** The most pieces of tyre mark kept, all four tyres together: the oldest go first. At a step or so each, about 1.5 km. */
-export const MARK_CAP = 4096;
+const MARK_CAP = 4096;
 /** A sliding tyre lays a new piece each time it has moved this far, metres. */
 export const MARK_STEP = 0.3;
 /** How wide a mark is, metres: about the tyre's tread. */
 export const MARK_WIDTH = 0.22;
 /** A tyre that moved further than this between two frames was put there (Reset), metres: no mark across. */
-export const MARK_JUMP = 5;
+const MARK_JUMP = 5;
 
 interface MarkEnd {
   x: number;
@@ -89,9 +95,9 @@ export const createMarks = (cap = MARK_CAP) => {
 };
 
 /** The most puffs of smoke in the air at once: past it, each new puff takes the oldest one's place. */
-export const SMOKE_CAP = 96;
+const SMOKE_CAP = 96;
 /** Puffs a second from one tyre sliding flat out. */
-export const SMOKE_RATE = 20;
+const SMOKE_RATE = 20;
 /** How long a puff lasts, seconds. */
 export const SMOKE_LIFE = 1.1;
 /** A puff's width, metres, new and at its end; and how see-through it starts, at a full slide. */
@@ -153,11 +159,14 @@ export const createSmoke = (cap = SMOKE_CAP) => {
     }
   };
 
+  /** Moves every puff on by `dt` seconds, and says how many are still in the air. */
   const step = (dt: number) => {
     const slow = Math.exp(-SMOKE_DRAG * dt);
+    let left = 0;
     for (let i = 0; i < cap; i++) {
       if (age[i]! >= SMOKE_LIFE) continue;
       age[i]! += dt;
+      if (age[i]! < SMOKE_LIFE) left++;
       x[i]! += vx[i]! * dt;
       y[i]! += vy[i]! * dt;
       h[i]! += vh[i]! * dt;
@@ -165,6 +174,7 @@ export const createSmoke = (cap = SMOKE_CAP) => {
       vy[i]! *= slow;
       show(i);
     }
+    return left;
   };
 
   /** How many puffs are in the air. */

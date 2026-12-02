@@ -40,3 +40,39 @@ the Feint now each do something the Throttle alone does not.
 - Every number is a first guess, to be tried on the phone. The Feint is the Driver's rule, not
   weight transfer: the tyres have no load sensitivity (0005), so moving the load side to side does
   not by itself lose the rears' grip.
+
+## Later the same day: the lock tapers from 2.5 m/s, not 5 (DSM-35)
+
+_Gabriel, with the tyre smoke on: "the tire also are loosing traction to quickly noticeable with the
+front tires at lower speeds"; shown the numbers, "Fix the steering"._
+
+With the whole lock there up to 5 m/s, the taper above it (`steerLockDeg` x (`steerFullLockSpeed` /
+speed)^2) still gave 36° of lock at 6 m/s against a tyre peak of 8°: held full over between 18 and
+36 km/h the fronts ran at 20° to 46° of slip, scrubbing the speed off (from 6 m/s on 30% Throttle the
+car fell to 2.9 m/s and came 139° round in 3 s). `steerFullLockSpeed` is now **2.5** (9 km/h): the
+lock is down to `steerGripDeg` by 5 m/s, the fronts stay under about 16° from 18 km/h up, and the same
+turn keeps 6.1 m/s and comes 165° round. Two tests in `test/sim.test.ts` hold it.
+
+- The same number is where the Driver's self-aligning steer and spin guard begin, so both now act
+  from 9 km/h instead of 18 (it was 3 m/s before this decision). Every other test passed unchanged.
+- **Still open, not touched:** below about 11 km/h the number makes no difference and a full-lock
+  turn nearly stalls the car (from rest on 30% Throttle it reaches 0.1 m/s; on full Throttle 1.7).
+  Likely the locked diff (0002) scrubbing in a 2 m circle with the wheelspin limit cutting Throttle.
+
+## And then: no taper at all, and the helps get their own speed (DSM-35)
+
+_A review found the 2.5 had only moved the ploughing down to 11 to 18 km/h; Gabriel: "Yes, drop it"._
+
+- **The lock no longer shrinks with speed.** Above a crawl the fronts turn `steerGripDeg` past the way
+  the front axle travels, and that is the whole rule: as the car comes round, the lock follows, all 52°
+  of it in a turn tight enough. `steerFullLockSpeed` is now **1** m/s and only a floor, where a tyre
+  barely moving has no line of travel to go by. Held full over, the fronts stay under 19° of slip from
+  11 km/h up (they ran at 30°).
+- **`driver.helps.fromSpeed` (5 m/s)** is where the self-aligning steer and the spin guard begin. They
+  had used `steerFullLockSpeed`, so every steering change moved them (3, then 5, then 2.5); 5 is where
+  they were before this card.
+- **What it did not fix:** a full-lock turn below about 18 km/h still loses its speed (from 14 km/h on
+  30% Throttle it ends at 0.9 m/s, 117° round; it was 0.4 and 93°). Measured with the diff open it keeps
+  2.1 m/s and comes 150° round, so it is the locked diff (0002) dragging one rear tyre against the other
+  in a 2 m circle, not the steering. From a standstill with the wheel full over, full Throttle reaches
+  1.7 m/s in 3 s; with the diff open or the wheelspin limit off, about 5. Left as it is: Gabriel's call.

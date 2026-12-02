@@ -12,7 +12,7 @@
     "wheelInertia": 1.2,
     "steerLockDeg": 52,
     "steerSpeedDeg": 260,
-    "steerFullLockSpeed": 5,
+    "steerFullLockSpeed": 1,
     "steerSlipDeg": 3,
     "steerGripDeg": 13,
     "brakeNm": 3400,
@@ -57,6 +57,7 @@
     "burnoutRpm": 4000,
     "blipRpm": 500,
     "helps": {
+      "fromSpeed": 5,
       "selfAlign": 0.6,
       "spinGuard": 0.3,
       "spinGuardDeg": 45,

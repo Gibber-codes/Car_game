@@ -11,8 +11,13 @@ cards and plans, and this page keeps the few lines.
 tarmac or concrete (a Drift, a Burnout, the Handbrake, a locked Brake) puffs soft white smoke and lays a
 black mark; nothing on grass yet. Marks stay through Reset, the oldest wiped past 4,096 pieces (about
 1.5 km); at most 96 puffs. Drawn only (`src/parts/car/effects.ts`, `effectsView.ts`): the sim is untouched.
-Not seen on a real phone, so the frame rate there is unmeasured; the numbers are first guesses. Next:
-Gabriel drives it on his phone.
+Not seen on a real phone, so the frame rate there is unmeasured; the numbers are first guesses. Slow tight
+turns no longer smoke the fronts (the rule now needs rubber sliding at 4.5 m/s or more), and the steering
+no longer ploughs them: the lock does not shrink with speed any more, the fronts just turn `steerGripDeg`
+past where they travel (`steerFullLockSpeed` is 1 m/s, a crawl's floor), and the Driver's helps begin at their
+own `helps.fromSpeed` (decision 0012's addenda), committed and not pushed. Open: a full-lock turn below about
+18 km/h still loses its speed, which a probe pins on the locked diff (see the log). Next: Gabriel drives it
+on his phone.
 
 **How work lands now (2026-12-01):** the base folder stays on `main`, where the game runs on
 :5211. `/proj-control drift-sim` starts a chat per job in a short-lived worktree and merges each into
@@ -44,7 +49,7 @@ deploy carried the map-editor changes then uncommitted in the folder.
 **Car feel, 2026-12-02 (9dddc73, `main`, not pushed, live on Netlify;
 [decision 0012](decisions/0012-road-grip-until-broken-loose.md)):** a road car's grip until a Clutch
 kick, the Handbrake or a Feint (steering swung across at speed on Throttle) breaks it loose; a traction
-help ends the burnout on every pull-away; full lock to 18 km/h; the body rolls, squats and dives. All
+help ends the burnout on every pull-away; the lock follows the car round (no more taper, see above); the body rolls, squats and dives. All
 numbers are first guesses (decision 0012 lists them). 198 unit and 36 phone tests pass. Next: feel it
 on the phone and tune, then push.
 

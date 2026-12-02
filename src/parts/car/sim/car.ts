@@ -40,6 +40,8 @@ export interface Wheel {
   /** The tyre's force on the car in the chassis frame (forward, left), newtons. */
   fx: number;
   fy: number;
+  /** How fast the tread moves over the ground it touches, m/s: 0 rolling straight, more sliding sideways, spinning or locked. */
+  rub: number;
   surface: Surface;
 }
 
@@ -47,7 +49,13 @@ const G = 9.81;
 // How quickly the load follows the acceleration, seconds.
 const LOAD_LAG = 0.05;
 
-const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, surface: "tarmac" };
+const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, rub: 0, surface: "tarmac" };
+
+/** Where each wheel sits from the centre of mass, metres (forward, to the left): the front axle is nearer when the front is heavier. */
+export const wheelPlaces = (car: Pick<Tuning["car"], "wheelbase" | "frontWeight" | "trackWidth">): Record<WheelName, readonly [number, number]> => {
+  const toFront = car.wheelbase * (1 - car.frontWeight), toRear = car.wheelbase * car.frontWeight, half = car.trackWidth / 2;
+  return { frontLeft: [toFront, half], frontRight: [toFront, -half], rearLeft: [-toRear, half], rearRight: [-toRear, -half] };
+};
 
 /** A car at a place, travelling at `speed` in the direction `travel` (radians), its wheels rolling with it. */
 export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: number, y: number, yaw: number, speed: number, travel = yaw): Body => {
@@ -72,10 +80,11 @@ const DEG = Math.PI / 180;
 
 /**
  * The front wheels' angle, radians (+ left), for the wheel `steer` (-1..1) with the front axle
- * travelling at (forward, left) m/s. At a crawl the whole lock is there. At speed a real driver
- * winds on only as much as the tyres can use, so the lock shrinks with speed and the wheels turn
- * no further than steerGripDeg (about the tyres' peak slip) past the way the front axle is travelling: held
- * full over, the car corners at the limit of its grip instead of ploughing on with the fronts scrubbing.
+ * travelling at (forward, left) m/s. A real driver winds on only as much as the tyres can use, so
+ * the wheels turn no further than steerGripDeg (about the tyres' peak slip) past the way the front
+ * axle is travelling: held full over, the car corners at the limit of its grip instead of ploughing on
+ * with the fronts scrubbing, and as it comes round the lock follows, all of it in a turn tight enough.
+ * Only at a crawl (steerFullLockSpeed) is the whole lock there at once: a tyre barely moving has no line of travel to go by.
  * The limit only ever takes lock away, never turns the wheels against the Player, and steering
  * towards the slide (counter-steer) has all of it.
  */
@@ -86,7 +95,7 @@ export const steerAngle = (car: Tuning["car"], steer: number, forward: number, l
   if (want === 0 || speed <= car.steerFullLockSpeed) return want;
   // Reversing, the front axle's line of travel is measured end for end, so the same limit holds.
   const travel = Math.atan2(forward < 0 ? -left : left, speed);
-  const allow = Math.max(car.steerGripDeg * DEG, lock * (car.steerFullLockSpeed / speed) ** 2);
+  const allow = car.steerGripDeg * DEG;
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 
@@ -125,13 +134,8 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const forward = b.vx * cos + b.vy * sin;
   const left = -b.vx * sin + b.vy * cos;
 
-  // Where each wheel sits from the centre of mass: the front axle is nearer when the front is heavier.
-  const toFront = car.wheelbase * (1 - car.frontWeight);
-  const toRear = car.wheelbase * car.frontWeight;
-  const half = car.trackWidth / 2;
-  const at: Record<WheelName, [number, number]> = {
-    frontLeft: [toFront, half], frontRight: [toFront, -half], rearLeft: [-toRear, half], rearRight: [-toRear, -half],
-  };
+  const at = wheelPlaces(car);
+  const toFront = at.frontLeft[0], toRear = -at.rearLeft[0];
 
   // Static loads, then weight moved back under acceleration and to the right-hand wheels in a left turn.
   const weight = car.mass * G;
@@ -264,7 +268,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     fx += cx;
     fy += cy;
     mz += px * cy - py * cx;
-    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, surface: t.surface };
+    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, rub: Math.hypot(t.along - spin[name] * r, t.across), surface: t.surface };
   }
 
   fx -= car.airDrag * forward * speed;

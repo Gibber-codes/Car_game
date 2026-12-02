@@ -13,6 +13,40 @@ new). Seen in the browser at phone size: a Burnout, a Handbrake turn and doughnu
 with and without smoke there, but that pane is throttled, so it is not measured on a real phone. Every
 number is a first guess. Committed on `main`, not pushed.
 
+Later the same day Gabriel saw the front tyres smoke and mark in slow turns. Measured in the sim: with the
+wheel held full over between about 18 and 36 km/h the fronts run at 20° to 46° of slip (the steering allows
+`steerLockDeg` × (`steerFullLockSpeed` / speed)², 36° at 6 m/s, against a tyre peak of 8°), scrubbing at up to
+about 4 m/s; the first rule counted any slip past 0.2 rad, even the 13° full lock asks at speed. `tyreSlide`
+now also needs the rubber moving over the ground at 4.5 m/s or more (flat out by 9), and starts at 0.26 rad.
+A test drives the real car with the wheel held full from 0 to 22 m/s: the fronts never count. A Handbrake
+Drift and a Burnout still smoke flat out. Whether the steering should give that much lock at those speeds
+was put to Gabriel, who said "Fix the steering": `steerFullLockSpeed` 5 → 2.5 in `src/tuning.json`, the one
+sim change (decision 0012's addendum). The lock is down to `steerGripDeg` by 18 km/h, so the fronts stay
+under about 16° of slip from there up, and a tight turn from 22 km/h on 30% Throttle keeps 6.1 m/s and comes
+165° round in 3 s (was 2.9 m/s and 139°). The Driver's self-align and spin guard share the number, so they
+now begin at 9 km/h. Two new tests in `test/sim.test.ts`; 233 unit and 38 phone tests pass; driven in the
+browser. Found and left: below about 11 km/h a full-lock turn nearly stalls the car whatever that number is
+(likely the locked diff with the wheelspin limit).
+
+A `/simplify` pass after that (four reviews: reuse, simplification, efficiency, altitude): each wheel in the
+Snapshot now carries `rub`, how fast its tread moves over the ground, straight from the sim, so `tyreSlide`
+takes the wheel alone and `carSlides`, `tyrePlaces` and `TyreShape` are gone; `wheelPlaces` in `sim/car.ts`
+is the one table of where the wheels sit, used by the sim and the effects (`model.ts` still has its own,
+turned for three.js). The marks draw in one pass (`forceSinglePass`), and the smoke is neither turned to the
+camera nor drawn while no puff is in the air. No change to how the car drives. Left for Gabriel: the review's
+probe says the fronts still plough from 11 to 18 km/h (24° to 34° of slip), and that dropping the lock's taper
+for a floor of about 1 m/s would end it; and the Driver's helps share `steerFullLockSpeed` and could have a
+number of their own. Not taken: sharing the tests' pad and drive helpers, and one slide measure with the sound.
+
+Gabriel said "Yes, drop it": `steerAngle` has no taper now (above `steerFullLockSpeed`, now 1 m/s and only a
+crawl's floor, the fronts turn `steerGripDeg` past where the front axle travels, and the lock follows the car
+round), and the helps begin at their own `driver.helps.fromSpeed` (5 m/s, where they were before this card).
+Held full over, the fronts stay under 19° of slip from 11 km/h up (were 30°). The gain in the turn itself is
+small: from 14 km/h on 30% Throttle the car ends at 0.9 m/s, 117° round (was 0.4 and 93°); from 18 km/h, 3.4
+m/s and 179° (was 2.9 and 165°). A probe with the diff open kept 2.1 m/s and 150° from 14 km/h, so what still
+bogs a slow tight turn is the locked diff (decision 0002), not the steering; left for Gabriel. Three new tests
+in `test/sim.test.ts`; 245 unit tests pass. Decision 0012 has a second addendum. All of it committed on `main`, not pushed.
+
 ## 2026-12-02 (roads drawn on the Map page, gibber-hub chat)
 
 Gabriel wanted to edit the plan on the Map page and build the map from there, drawing two kinds of

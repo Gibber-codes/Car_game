@@ -3,6 +3,7 @@ import { createSim, readSim, stepSim, type Controls } from "../src/parts/car/sim
 import type { Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
 import { steerAngle, turnWheels } from "../src/parts/car/sim/car";
+import { selfAlign } from "../src/parts/car/sim/driver";
 
 /**
  * The tests' own open pad of tarmac, the old Drift pad's rectangle (|x| ≤ 60, |y| ≤ 40), grass beyond,
@@ -379,6 +380,34 @@ describe("grip at normal speeds", () => {
     // At a crawl the whole lock is there: a tight turn, the car pointing well round within the second.
     const slow = record({ steer: 1, throttle: 0.3 }, 2, 4);
     expect(slow.at(-1)!.yaw).toBeGreaterThan(1.2);
+  });
+
+  it("held full over at town speeds too, from 11 km/h up, the fronts never plough: about steerGripDeg of slip, no more", () => {
+    for (const speed of [3, 3.5, 4, 5, 6, 7, 8, 9, 10, 12]) {
+      for (const controls of [{ steer: 1, throttle: 0.3 }, { steer: -1 }]) {
+        // Only while it still goes 9 km/h: nearer a crawl a slip angle says little, the tyre barely moving.
+        const turning = record(controls, 3, speed).filter((s) => s.velocity.forward >= 2.5);
+        for (const w of ["frontLeft", "frontRight"] as const)
+          // The limit is the front axle's; in a turn this tight the inside wheel runs up to 6° more.
+          expect(worst(turning, (s) => s.wheels[w].slipAngle) / deg, `${w} from ${speed} m/s`).toBeLessThan(tuning.car.steerGripDeg + 7);
+      }
+    }
+  });
+
+  it("a tight turn at 22 km/h on a light Throttle keeps its speed and comes well round: the fronts roll, they don't scrub", () => {
+    // With the whole lock still there at this speed the fronts ran at 40° of slip: half the speed gone and 139° round in the same 3 s.
+    const turn = record({ steer: 1, throttle: 0.3 }, 3, 6).at(-1)!;
+    expect(turn.speed).toBeGreaterThan(5);
+    expect(turn.yaw).toBeGreaterThan(150 * deg);
+  });
+
+  it("a tight turn at 14 to 18 km/h comes further round than it did with the fronts ploughing", () => {
+    // While the lock still tapered off from 9 km/h the fronts ran at 30° of slip here: 93° round from 14 km/h, and 2.9 m/s left and 165° from 18.
+    // It still loses speed: in a circle this tight the locked diff drags one rear tyre against the other (decision 0002).
+    expect(record({ steer: 1, throttle: 0.3 }, 3, 4).at(-1)!.yaw).toBeGreaterThan(110 * deg);
+    const turn = record({ steer: 1, throttle: 0.3 }, 3, 5).at(-1)!;
+    expect(turn.speed).toBeGreaterThan(3.2);
+    expect(turn.yaw).toBeGreaterThan(172 * deg);
   });
 
   it("the faster the car, the wider the turn the same held steer gives", () => {
@@ -965,6 +994,15 @@ describe("the Driver's helps", () => {
   type Helps = typeof tuning.driver.helps;
   const withHelps = (helps: Partial<Helps>) => ({ ...tuning, driver: { ...tuning.driver, helps: { ...tuning.driver.helps, ...helps } } });
   const bodySlip = (s: ReturnType<typeof readSim>) => Math.atan2(s.velocity.left, s.velocity.forward);
+
+  it("the self-aligning steer begins at the helps' own speed, well above where the steering's whole lock ends", () => {
+    const { helps } = tuning.driver;
+    // The back sliding left, the fronts travelling left of where the car points.
+    const at = (speed: number) => selfAlign(helps, tuning.car, { forward: speed, speed, engineSpin: 0, frontTravel: 0.3, rearTravel: 0.2, bodySlip: 0.2, rearSpin: 0 }).to;
+    expect(at(helps.fromSpeed - 0.5)).toBe(0);
+    expect(at(helps.fromSpeed + 0.5)).toBeGreaterThan(0);
+    expect(helps.fromSpeed).toBeGreaterThan(tuning.car.steerFullLockSpeed + 2);
+  });
 
   /** A run from a car spawned sliding, its nose `slipDeg` left of where it travels (it slides right), with controls a function of time. */
   const slide = (t: typeof tuning, slipDeg: number, at: (t: number) => Partial<Controls>, seconds: number, speed = 15) => {

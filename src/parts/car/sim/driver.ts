@@ -36,20 +36,20 @@ const slideOf = (car: Tuning["car"], seen: Seen) => (seen.forward > 0 && Math.ab
  * the fronts stop pushing the nose away from the slide; in a slide that is counter-steer. They line
  * up all the way: part way would leave them sliding past their peak, pushing the nose further out.
  * The `selfAlign` knob is how strongly they are pulled there, so how fast; 0 is off (back to centre).
- * Only at the edge, above steerFullLockSpeed: it comes in over steerSlipDeg to twice it of rear slip, where the front wheels'
+ * Only at the edge, faster than the helps' fromSpeed: it comes in over steerSlipDeg to twice it of rear slip, where the front wheels'
  * turnWheels counts the car as sliding, so in normal driving the wheel springs back to centre as before.
  * Drift hold (DSM-7) builds on this: the Driver keeping the counter-steer that holds a Drift in line.
  */
 export const selfAlign = (helps: Helps, car: Tuning["car"], seen: Seen) => {
   const peak = car.steerSlipDeg * DEG;
-  const edge = seen.forward > 0 && seen.speed > car.steerFullLockSpeed && helps.selfAlign > 0 ? clamp01((Math.abs(seen.rearTravel) - peak) / peak) : 0;
+  const edge = seen.forward > 0 && seen.speed > helps.fromSpeed && helps.selfAlign > 0 ? clamp01((Math.abs(seen.rearTravel) - peak) / peak) : 0;
   const to = Math.max(-1, Math.min(1, (edge * seen.frontTravel) / (car.steerLockDeg * DEG))) + 0;
   return { to, rate: 1 - edge * (1 - Math.min(1, helps.selfAlign)) };
 };
 
 /** The spin guard: how much of the Player's steer and throttle it takes over, 0..1, only past spinGuardDeg of body slip. */
-const spinGuard = (helps: Helps, car: Tuning["car"], seen: Seen, gear: number) => {
-  if (gear < 1 || seen.speed <= car.steerFullLockSpeed) return 0;
+const spinGuard = (helps: Helps, seen: Seen, gear: number) => {
+  if (gear < 1 || seen.speed <= helps.fromSpeed) return 0;
   return helps.spinGuard * clamp01((Math.abs(seen.bodySlip) - helps.spinGuardDeg * DEG) / GUARD_RAMP);
 };
 
@@ -107,7 +107,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // In the Driver's reverse the Brake button drives backwards and Throttle brakes; in Manual, the pedals stay as they are.
   const swapped = gear < 0 && !c.manualGears;
   // Past the spin guard's angle it eases the throttle and steers toward the slide, on the Player's inputs.
-  const guard = spinGuard(d.helps, car, seen, gear);
+  const guard = spinGuard(d.helps, seen, gear);
   // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it. In the
   // Driver's reverse it does nothing, since there Throttle is the brake and a snap would dump redline into reverse.
   const kick = c.clutchKick && !swapped;
