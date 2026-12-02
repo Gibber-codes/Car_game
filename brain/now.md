@@ -7,6 +7,12 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**The map after Gabriel's sketch, 2026-12-01, in `dev`, not in `main`
+([decision 0010](decisions/0010-grass-map-with-a-drift-course.md)):** grass to the 8's edges, a
+squiggly Drift course through the whole space with two side roads from the 8, yellow junction
+dashes, and solid bumpers outside the 8's loops. The car starts on the other straight. Not driven on
+a phone yet. This replaces DSM-21's concrete, twisty loop and plain loop below.
+
 **The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), promoted to `main`, not pushed
 ([decision 0009](decisions/0009-clutch-kick-is-a-fast-clutch.md)):** a button just above Throttle
 (the old layout; DSM-26's layout A will move it) and the C key. Hold it, then slide onto Throttle (or

@@ -1,5 +1,15 @@
 # Log
 
+## 2026-12-01 (map redesign, control chat)
+
+The map-drift-course job (`claude/map-drift-course-f1c931`, 9495212, d23c617, e5e4e10) merged into
+`dev`; decision 0010. Grass to the 8's edges, a Drift course after Gabriel's sketch, two side roads,
+yellow junction dashes, solid bumpers (`pastBarrier`, used by `pushOff` in `car.ts`), and a spawn on
+the other straight. The first merge was taken back out of dev (7eefca4) because it made the Drift
+meter e2e fail every time; the car ran off the 8 onto grass and into the wall. The new spawn fixed
+it. The Reset e2e tests now check the car went forward along its heading. On `dev`: 162 tests,
+typecheck and 29 e2e pass.
+
 ## 2026-12-01 (Clutch kick review fixes, control chat)
 
 `/code-review` of `main..dev` before promotion found three faults in the Clutch kick; the
