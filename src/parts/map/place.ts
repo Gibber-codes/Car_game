@@ -1,6 +1,6 @@
 /**
  * Where the car drives: roads laid as centreline paths with widths, inside an oval wall of tyres.
- * Off the road is a path's grass edge, then its concrete apron, then the place's ground inside the wall
+ * Off the road is a path's grass edge, then its concrete apron (wider on the outside of a bend), then the place's ground inside the wall
  * (concrete unless it says grass); without a wall, it is all grass. Metres, ISO frame (+y left).
  */
 export type Point = readonly [x: number, y: number];
@@ -19,6 +19,8 @@ export interface Path {
   grass: number;
   /** How wide the concrete apron (run-off) is beyond the grass edge, metres; none if left out. Bumpers line its outer edge. */
   apron?: number;
+  /** How much wider the apron is on the outside of each bend, metres, where a car sliding wide runs off; none if left out. */
+  runOff?: number;
 }
 
 /** The oval wall of stacked tyres: an ellipse about (x, y) with half-widths rx along x and ry along y. Its inner face is the ellipse. */
@@ -61,7 +63,7 @@ export const distanceTo = (x: number, y: number, [ax, ay]: Point, [bx, by]: Poin
 // A grid of 8 m cells, each holding the stretches whose road (curb included) reaches into it,
 // so the road check, asked four times a substep, looks at a handful of stretches, not a thousand.
 const CELL = 8;
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; left: number; right: number }[]>;
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
   let grid = grids.get(place);
@@ -70,21 +72,82 @@ const gridOf = (place: Place): Grid => {
   for (const path of place.paths) {
     const reach = path.width / 2 + path.curb;
     const edge = reach + path.grass;
-    const apron = edge + (path.apron ?? 0);
-    for (const [a, b] of stretches(path)) {
+    const aprons = apronAt(place, path);
+    const n = path.points.length;
+    stretches(path).forEach(([a, b], k) => {
+      const [p, q] = [aprons[k]!, aprons[(k + 1) % n]!];
+      const left = edge + Math.max(p[0], q[0]), right = edge + Math.max(p[1], q[1]);
+      const apron = Math.max(left, right);
       const [x0, x1] = [Math.min(a[0], b[0]) - apron, Math.max(a[0], b[0]) + apron].map((v) => Math.floor(v / CELL));
       const [y0, y1] = [Math.min(a[1], b[1]) - apron, Math.max(a[1], b[1]) + apron].map((v) => Math.floor(v / CELL));
       for (let i = x0!; i <= x1!; i++)
         for (let j = y0!; j <= y1!; j++) {
           const key = `${i},${j}`;
           const cell = grid.get(key) ?? [];
-          cell.push({ a, b, reach, edge, apron });
+          cell.push({ a, b, reach, edge, apron: path.apron ?? 0, left, right });
           grid.set(key, cell);
         }
-    }
+    });
   }
   grids.set(place, grid);
   return grid;
+};
+
+/**
+ * How wide the concrete is past each point's grass edge, to its left and right, metres: the apron, and
+ * on the outside of a bend (one turning more than about 2° in 6 m) the run-off as well, save where the
+ * run-off would reach another road or another part of the same path (as in the corners by the 8's
+ * crossing), so it only runs out towards open ground.
+ */
+const apronCache = new WeakMap<Path, (readonly [left: number, right: number])[]>();
+export const apronAt = (place: Place, path: Path): (readonly [left: number, right: number])[] => {
+  const cached = apronCache.get(path);
+  if (cached) return cached;
+  const apron = path.apron ?? 0, runOff = path.runOff ?? 0;
+  const n = path.points.length;
+  const at = (i: number) => path.points[path.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]!;
+  const edge = path.width / 2 + path.curb + path.grass;
+  /** Whether a run-off from point i on `side` (+1 left) stays clear of every other road and its edges, and of the same path's far parts. */
+  const clear = (i: number, side: number) => {
+    const [x, y] = path.points[i]!;
+    const [a, c] = [at(i - 1), at(i + 1)];
+    const len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    const [lx, ly] = [(-(c[1] - a[1]) / len) * side, ((c[0] - a[0]) / len) * side];
+    const far = edge + apron + runOff + 1;
+    return [0.5, 1].every((f) => {
+      const [px, py] = [x + lx * far * f, y + ly * far * f];
+      return place.paths.every((o) =>
+        stretches(o).every(([p, q], j) => {
+          if (o === path) {
+            const apart = Math.abs(i - j);
+            if ((path.closed ? Math.min(apart, n - apart) : apart) < far * 2) return true;
+          }
+          return distanceTo(px, py, p, q) > o.width / 2 + o.curb + o.grass + (o === path ? apron : 0);
+        }),
+      );
+    });
+  };
+  const widths = path.points.map((b, i) => {
+    if (!runOff) return [apron, apron] as const;
+    const a = at(i - 3), c = at(i + 3);
+    const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+    const turn = (ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1);
+    // Turning left, the outside is on the right.
+    return [apron + (turn < -0.04 && clear(i, 1) ? runOff : 0), apron + (turn > 0.04 && clear(i, -1) ? runOff : 0)] as const;
+  });
+  // A run-off of a few metres is a stub, not a run-off: those go.
+  const out = widths.map((w) => [...w] as [number, number]);
+  for (const k of [0, 1] as const) {
+    const wide = widths.map((w) => w[k] > apron);
+    for (let i = 0; i < n; i++) {
+      if (!wide[i] || (path.closed ? wide[(i - 1 + n) % n] : i > 0 && wide[i - 1])) continue;
+      let len = 0;
+      while (len < n && wide[(i + len) % n] && (path.closed || i + len < n)) len++;
+      if (len < 6) for (let j = 0; j < len; j++) out[(i + j) % n]![k] = apron;
+    }
+  }
+  apronCache.set(path, out);
+  return out;
 };
 
 /** How far out (x, y) is in the wall's ellipse: under 1 inside, 1 on its face. */
@@ -103,7 +166,19 @@ export const surfaceAt = (place: Place, x: number, y: number): Surface => {
     const d = distanceTo(x, y, s.a, s.b);
     if (d <= s.reach) return "tarmac";
     if (d <= s.edge) edge = true;
-    else if (d <= s.apron) apron = true;
+    else {
+      // Which side of the stretch (x, y) is on: its apron may be wider on one side.
+      const [dx, dy] = [s.b[0] - s.a[0], s.b[1] - s.a[1]];
+      const leftSide = dx * (y - s.a[1]) - dy * (x - s.a[0]) >= 0;
+      const wide = leftSide ? s.left : s.right;
+      if (d <= Math.min(wide, s.edge + s.apron)) apron = true;
+      else if (d <= wide) {
+        // A run-off reaches only square out from its own stretch (and a little either side, to close the
+        // wedges round a bend), never round its ends, where it would spill across a corner.
+        const t = ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1);
+        if (t > -0.6 && t < 1.6) apron = true;
+      }
+    }
   }
   if (apron) return "concrete";
   return edge || !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
@@ -276,12 +351,13 @@ const SIDE = { width: 8, curb: 0, grass: 0 };
 const leftSide = sideRoad(polar(L, 35, 205), 40, polar(L, 13, 175));
 const rightSide = sideRoad(polar(R, 35, -25), -40, polar(R, 13, 5));
 
-/** How wide the 8's concrete apron is each side of its road, metres. */
+/** How wide the 8's concrete apron is each side of its road, metres, and how much wider on the outside of its loops, out to about 2 m from the wall at their tops. */
 const APRON = 3;
+const RUN_OFF = 5;
 
 export const figureEight: Place = {
   paths: [
-    { name: "figure 8", points: eightLine, closed: true, width: WIDTH, curb: 0, grass: 0, apron: APRON },
+    { name: "figure 8", points: eightLine, closed: true, width: WIDTH, curb: 0, grass: 0, apron: APRON, runOff: RUN_OFF },
     { name: "drift course", points: courseLine, closed: true, ...COURSE },
     { name: "left side road", points: leftSide, closed: false, ...SIDE },
     { name: "right side road", points: rightSide, closed: false, ...SIDE },
@@ -291,8 +367,10 @@ export const figureEight: Place = {
   // An oval of tyres round it all, grass inside it.
   wall: { x: 0, y: 0, rx: 104, ry: 60 },
   ground: "grass",
-  // 30 m back down the straight that runs up and right through the crossing, pointing along it.
-  spawn: { x: -30 * Math.cos(SPLAY), y: -30 * Math.sin(SPLAY), yaw: SPLAY },
+  // 30 m back down the straight that runs up and left through the crossing, pointing along it. That
+  // straight leads into the left loop, which turns left, so a slide to the left from the start follows
+  // the 8 onto its run-off rather than across the grass into the wall.
+  spawn: { x: 30 * Math.cos(SPLAY), y: -30 * Math.sin(SPLAY), yaw: Math.PI - SPLAY },
 };
 
 /** Which paths other than `path` have road (curb included) at (x, y). */
@@ -315,15 +393,17 @@ const runs = (line: Point[], closed: boolean, keep: boolean[]): Point[][] => {
   return out;
 };
 
-/** Points along a path, `off` metres to its left (negative for right), one per centreline point. */
-export const offsetLine = (path: Path, off: number): Point[] => {
+/** Points along a path, `off` metres to its left (negative for right), one per centreline point; `off` may differ point by point. */
+export const offsetLine = (path: Path, off: number | ((i: number) => number)): Point[] => {
+  const by = typeof off === "number" ? () => off : off;
   const n = path.points.length;
   return path.points.map(([x, y], i) => {
     const prev = path.points[path.closed ? (i - 1 + n) % n : Math.max(0, i - 1)]!;
     const next = path.points[path.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!;
     const dx = next[0] - prev[0], dy = next[1] - prev[1];
     const len = Math.hypot(dx, dy) || 1;
-    return [x - (dy / len) * off, y + (dx / len) * off] as const;
+    const o = by(i);
+    return [x - (dy / len) * o, y + (dx / len) * o] as const;
   });
 };
 
@@ -351,15 +431,17 @@ export const junctionMarks = (place: Place): Point[][] => {
  */
 export const bumpers = (place: Place): Point[][] =>
   place.paths.flatMap((path) => {
-    const apron = path.apron ?? 0;
-    if (!apron) return [];
-    const out = path.width / 2 + path.curb + path.grass + apron;
-    return [1, -1].flatMap((side) => {
-      const inner = offsetLine(path, side * (out - 0.5));
-      const outer = offsetLine(path, side * (out + 0.5));
-      const ok = offsetLine(path, side * out).map((p, i) =>
+    if (!path.apron && !path.runOff) return [];
+    const aprons = apronAt(place, path);
+    const edge = path.width / 2 + path.curb + path.grass;
+    return ([[1, 0], [-1, 1]] as const).flatMap(([side, k]) => {
+      const out = (i: number) => side * (edge + aprons[i]![k]);
+      const inner = offsetLine(path, (i) => out(i) - side * 0.5);
+      const outer = offsetLine(path, (i) => out(i) + side * 0.5);
+      const line = offsetLine(path, out);
+      const ok = line.map((p, i) =>
         insideWall(place, ...p) && surfaceAt(place, ...inner[i]!) === "concrete" && surfaceAt(place, ...outer[i]!) !== "concrete" && surfaceAt(place, ...outer[i]!) !== "tarmac",
       );
-      return runs(offsetLine(path, side * out), path.closed, ok).filter((r) => r.length > 2);
+      return runs(line, path.closed, ok).filter((r) => r.length > 2);
     });
   });

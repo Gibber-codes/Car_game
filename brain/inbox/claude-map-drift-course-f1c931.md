@@ -34,16 +34,33 @@ Branch `claude/map-drift-course-f1c931`. The layout from above: [claude-map-drif
   edge folding.
 - The bumpers are look only: the car drives through them. Making them push (like the tyre wall's
   `wallReach`) is car work, outside the map part.
-- The spawn didn't move; the car now starts right where the course crosses the 8's lower-left arm.
+
+## The Drift meter fix (after the control chat took the first merge out of dev)
+
+The first version made the phone test "the Drift meter shows…" fail every time on dev. In the page,
+the car steers late (at about 23 m/s), runs off the end of the up-and-right straight onto the grass
+and hits the tyre wall at the top, which ends the Drift. On the old map the whole space was concrete
+(0.9 grip), so it slid round in time. Two changes, both in the map:
+
+- **Run-off**: the 8's apron is 5 m wider on the outside of its loops (`Path.runOff`, `apronAt`),
+  out to about 2 m from the wall at their tops, so a car sliding wide is on concrete, not grass.
+  It stops where it would run into another road or the 8's other arm (the corners by the
+  crossing), and reaches only square out from its own stretch, never round a stretch's end.
+  Bumpers follow its edge.
+- **Spawn**: now on the up-and-left straight (mirrored), which leads into the left loop, which turns
+  left, so a slide to the left from the start follows the 8 onto its run-off. From the old spawn the
+  first loop turns right, and a left slide still ran across the top and into the wall (4 of 6 runs
+  passed with the run-off alone; 6 of 6 with both).
+- The two Reset phone tests checked the car went towards +x; they now check it went forward along
+  its starting heading, the same check whichever way the spawn faces.
 
 ## Checks
 
-`npm test` 160 passed, `npm run typecheck` clean. `npm run e2e` (port 5291): 28 passed, 1 failed: the
-Drift-meter test, which fails the same way (2 of 3 runs) on the untouched base commit, so it's the
-known flake from now.md, not the map. No `tools/check.py` in this project.
+`npm test` 161 passed, `npm run typecheck` clean, `npm run e2e` (port 5291) 29 passed, twice; the
+Drift meter test alone 6 of 6. No `tools/check.py` in this project.
 
 ## Open
 
 - Bumpers that push the car (sim, car part).
-- Gabriel to drive it: are the carousels too tight at 13 m, is 10 m wide enough to slide?
+- Gabriel to drive it: is the new start (the other straight) fine, are the carousels too tight at 13 m, is 10 m wide enough to slide?
 - now.md's DSM-21 notes (twisty track's folding edge) are out of date: the twisty track is gone.

@@ -2,7 +2,8 @@
 
 The track the car drives on: where it is, what each patch of ground is, and how it looks.
 
-- `place.ts`: the figure-8 track (with a 3 m concrete apron each side) and the Drift course winding
+- `place.ts`: the figure-8 track (with a 3 m concrete apron each side, and 5 m of run-off more on
+  the outside of its loops, `apronAt`) and the Drift course winding
   through both loops, joined to the 8 by two side roads, all as centreline paths with widths, inside
   an oval tyre wall with grass inside it; `surfaceAt` (tarmac, concrete on an apron, grass edges, the
   place's ground inside the wall, grass beyond), `eightTurns`, the 8's two turn arcs, `junctionMarks`

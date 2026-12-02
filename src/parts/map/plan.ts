@@ -1,4 +1,4 @@
-import { bumpers, junctionMarks, stretches, type Path, type Place, type Point } from "./place";
+import { apronAt, bumpers, junctionMarks, offsetLine, stretches, type Path, type Place, type Point } from "./place";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, every path's apron, grass
@@ -49,7 +49,7 @@ const boundsOf = (place: Place) => {
   const take = (x: number, y: number, r = 0) => {
     x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r);
   };
-  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass + (p.apron ?? 0));
+  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass + (p.apron ?? 0) + (p.runOff ?? 0));
   if (place.wall) {
     const { x, y, rx, ry } = place.wall;
     take(x - rx - WALL_DEPTH, y - ry - WALL_DEPTH);
@@ -87,6 +87,24 @@ export const planOf = (place: Place) => {
   // Each path's concrete apron, under everything else on it.
   for (const p of place.paths)
     if (p.apron) parts.push(stroke(p, "data-apron", p.width + 2 * (p.curb + p.grass + p.apron), CONCRETE));
+  // And its run-off on the outside of each bend: a band along each side where that side is wider.
+  for (const p of place.paths) {
+    const extra = p.runOff ?? 0;
+    if (!extra) continue;
+    const aprons = apronAt(place, p);
+    const edge = p.width / 2 + p.curb + p.grass + (p.apron ?? 0);
+    for (const [side, k] of [[1, 0], [-1, 1]] as const) {
+      const line = offsetLine(p, side * (edge + extra / 2));
+      const wide = aprons.map((a) => a[k] > (p.apron ?? 0));
+      let run: Point[] = [];
+      const flush = () => {
+        if (run.length > 1) parts.push(`<path data-run-off="${p.name}" d="${polyline(run)}" fill="none" stroke="${CONCRETE}" stroke-width="${n(extra + 0.4)}" stroke-linejoin="round"/>`);
+        run = [];
+      };
+      line.forEach((pt, i) => (wide[i] ? run.push(pt) : flush()));
+      flush();
+    }
+  }
 
   // Layer by layer across all the paths, so a road crossing another's edge is drawn over it.
   for (const p of place.paths) if (p.grass > 0) parts.push(stroke(p, "data-grass", p.width + 2 * (p.curb + p.grass), GRASS));

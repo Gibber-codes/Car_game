@@ -3,7 +3,7 @@ import { expect, test, type CDPSession, type Page } from "@playwright/test";
 interface Seen {
   controls: { steer: number; throttle: number; brake: number; handbrake: number; clutchKick: boolean; manualGears: boolean };
   snapshot: {
-    position: { x: number; y: number }; speed: number; driven: { steer: number; throttle: number };
+    position: { x: number; y: number }; yaw: number; speed: number; driven: { steer: number; throttle: number };
     engine: { gear: number; rpm: number; clutch: number }; meter: { active: boolean; score: number };
   };
 }
@@ -14,6 +14,10 @@ const game = (page: Page) =>
     const g = (window as unknown as { driftSim: { controls(): unknown; snapshot(): unknown } }).driftSim;
     return { controls: g.controls(), snapshot: g.snapshot() } as Seen;
   });
+
+/** How far the car has gone from `start` along the way it pointed there, metres (forward +): the same check whichever way the Track's spawn faces. */
+const along = (start: Seen["snapshot"], now: Seen["snapshot"]) =>
+  (now.position.x - start.position.x) * Math.cos(start.yaw) + (now.position.y - start.position.y) * Math.sin(start.yaw);
 
 const centre = async (page: Page, testId: string) => {
   const box = await page.getByTestId(testId).boundingBox();
@@ -99,25 +103,25 @@ test("steering and the pedals work at once, and a second finger never cancels a 
 
 test("holding Throttle drives the car forward, and Reset puts it back where it started", async ({ page }) => {
   await page.goto("/");
-  const start = (await game(page)).snapshot.position;
+  const start = (await game(page)).snapshot;
   const touch = await fingers(page);
   await touch.press(1, "throttle");
-  await expect.poll(async () => (await game(page)).snapshot.position.x, { timeout: 5000 }).toBeGreaterThan(start.x + 3);
+  await expect.poll(async () => along(start, (await game(page)).snapshot), { timeout: 5000 }).toBeGreaterThan(3);
   await touch.lift(1);
   await touch.press(1, "reset");
   await touch.lift(1);
-  await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start, speed: 0 });
+  await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start.position, speed: 0 });
 });
 
 test("Reset works with Throttle still held by the other thumb", async ({ page }) => {
   await page.goto("/");
-  const start = (await game(page)).snapshot.position;
+  const start = (await game(page)).snapshot;
   const touch = await fingers(page);
   await touch.press(1, "throttle");
-  await expect.poll(async () => (await game(page)).snapshot.position.x, { timeout: 5000 }).toBeGreaterThan(start.x + 3);
+  await expect.poll(async () => along(start, (await game(page)).snapshot), { timeout: 5000 }).toBeGreaterThan(3);
   await touch.press(2, "reset");
   await touch.lift(2);
-  await expect.poll(async () => (await game(page)).snapshot.position.x).toBeLessThan(start.x + 1);
+  await expect.poll(async () => along(start, (await game(page)).snapshot)).toBeLessThan(1);
   await touch.lift(1);
 });
 

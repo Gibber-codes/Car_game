@@ -18,7 +18,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
+import { apronAt, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -423,10 +423,17 @@ export const makeTrack = (place: Place) => {
     group.add(makeTyreWall(place.wall));
   }
   const aprons = place.paths
-    .filter((p) => p.apron)
-    .map((p) => {
-      const out = p.width / 2 + p.curb + p.grass + p.apron!;
-      return ribbon(p, { from: -out, to: out }, 0.01);
+    .filter((p) => p.apron || p.runOff)
+    .flatMap((p) => {
+      const edge = p.width / 2 + p.curb + p.grass;
+      const out = edge + (p.apron ?? 0);
+      const widths = apronAt(place, p);
+      // The apron each side, and the run-off on the outside of each bend, laid just over the apron's edge.
+      const runOff = (side: 1 | -1, k: 0 | 1) => {
+        const [a, b] = [side * (out - 0.1), side * (out + (p.runOff ?? 0))].sort((x, y) => x - y);
+        return ribbon(p, { from: a!, to: b!, keep: (i) => widths[i]![k] > (p.apron ?? 0) && widths[(i + 1) % widths.length]![k] > (p.apron ?? 0) }, 0.01);
+      };
+      return [ribbon(p, { from: -out, to: out }, 0.01), ...(p.runOff ? [runOff(1, 0), runOff(-1, 1)] : [])];
     });
   if (aprons.length) group.add(new Mesh(merge(aprons), concrete()), makeBumpers(place));
 

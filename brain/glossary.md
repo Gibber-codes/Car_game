@@ -132,7 +132,7 @@ _Avoid_: follow cam
 
 **Track**:
 The place to drive since DSM-20 (2026-12-01): a figure 8 of 18 m road, about 160 m end to end
-(DSM-21), crossing in the middle, with a 3 m concrete **apron** each side, inside an oval **tyre wall**
+(DSM-21), crossing in the middle, with a 3 m concrete **apron** each side and **run-off** round its loops, inside an oval **tyre wall**
 with grass inside it. The **Drift course** winds through both loops, and two **side roads** join it to
 the 8. It is centreline paths with widths (`figureEight` in `src/parts/map/place.ts`); a point is road
 within half a width of a path, concrete on an apron (0.9 grip), else the place's ground inside the
@@ -150,9 +150,11 @@ _Avoid_: twisty track (gone), squiggle
 An 8 m road from the far end of one of the 8's loops onto the **Drift course** inside it.
 _Avoid_: link, off shoot
 
-**Apron** and **bumpers**:
-The concrete run-off each side of the 8, and the low black-and-white kerbs along its outer edge,
-gapped where a road runs through. The bumpers are only looked at for now: the car drives over them.
+**Apron**, **run-off** and **bumpers**:
+The 3 m of concrete each side of the 8; the run-off, 5 m more on the outside of its loops (out to
+about 2 m from the wall at their tops), where a car sliding wide runs out; and the low black-and-white
+kerbs along their outer edge, gapped where a road runs through. The bumpers are only looked at for
+now: the car drives over them.
 
 **Curb**:
 The red-and-white edge of an inner track, 1 m wide and flat; it grips like road.

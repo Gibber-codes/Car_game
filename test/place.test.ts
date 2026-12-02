@@ -32,10 +32,35 @@ const radii = (path: Path) => {
 describe("the figure-8 track", () => {
   it("a point on the 8's centreline is road; just past its edge is its concrete apron, and past that grass", () => {
     expect(onRoad(figureEight, ...beside(eight, 0))).toBe(true);
-    for (const side of [1, -1]) {
-      expect(surfaceAt(figureEight, ...beside(eight, side * 10.5))).toBe("concrete");
-      expect(surfaceAt(figureEight, ...beside(eight, side * 14))).toBe("grass");
+    // A quarter of the way round, on one of its loops: the inside of the bend has the plain apron.
+    const turn = eightTurns.find((t) => Math.sign(t.centre[0]) === Math.sign(beside(eight, 0)[0]))!;
+    const farther = (off: number) => Math.hypot(beside(eight, off)[0] - turn.centre[0], beside(eight, off)[1] - turn.centre[1]);
+    const outside = farther(1) > farther(-1) ? 1 : -1;
+    expect(surfaceAt(figureEight, ...beside(eight, -outside * 10.5))).toBe("concrete");
+    expect(surfaceAt(figureEight, ...beside(eight, -outside * 14))).toBe("grass");
+    // The outside of the bend has the run-off too, then grass before the wall.
+    const out = eight.width / 2 + eight.apron! + eight.runOff!;
+    expect(surfaceAt(figureEight, ...beside(eight, outside * 10.5))).toBe("concrete");
+    expect(surfaceAt(figureEight, ...beside(eight, outside * (out - 0.5)))).toBe("concrete");
+    expect(surfaceAt(figureEight, ...beside(eight, outside * (out + 0.5)))).toBe("grass");
+  });
+
+  it("the run-off is only on the outside of the loops: round the far end and the tops, not inside, nor on the straights", () => {
+    expect(eight.runOff).toBeGreaterThan(0);
+    for (const turn of eightTurns) {
+      const away = Math.sign(turn.centre[0]);
+      const r = turn.radius + eight.width / 2 + eight.apron! + 2;
+      // Outside the loop at its far end and its top and bottom: concrete.
+      for (const deg of [0, 90, -90]) {
+        const a = (deg * Math.PI) / 180;
+        expect(surfaceAt(figureEight, turn.centre[0] + away * r * Math.cos(a), turn.centre[1] + r * Math.sin(a)), `${turn.name} ${deg}°`).toBe("concrete");
+      }
+      // Inside the loop, as far in: grass.
+      const inner = turn.radius - eight.width / 2 - eight.apron! - 2;
+      expect(surfaceAt(figureEight, turn.centre[0] + away * inner, turn.centre[1])).toBe("grass");
     }
+    // Beside a straight, past its apron, between the loops: grass.
+    expect(surfaceAt(figureEight, 0, 30)).toBe("grass");
   });
 
   it("the road is 18 m wide: just inside its edge is road, just past it concrete", () => {
