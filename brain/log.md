@@ -1,5 +1,22 @@
 # Log
 
+## 2026-12-01 (on Netlify, control chat)
+
+Gabriel asked to share the game. `netlify.toml` (build `npm run build`, publish `dist/`) and
+`.netlify/` in `.gitignore` landed on `main` (0b093f7); the site `drift-sim` was made on
+gabinatorislucky's team with the Netlify CLI and `main` deployed live: https://drift-sim.netlify.app.
+The game and its four pages answer 200, and the game draws with no console errors. Deploys go up by
+hand (`npx netlify-cli deploy --prod`); `npx` hit npm's ECOMPROMISED lock once, so a scratch copy of
+the CLI was used. `main` is pushed.
+
+## 2026-12-01 (dev folded into main, gibber-hub control chat)
+
+The `dev` branch (7 commits: the map redesign and decision 0010) merged into `main` in the base
+folder; 162 tests and the typecheck pass. The `dev` and `design` worktrees were stopped through the
+hub and removed with their branches. The base folder is `main` from now on (gibber-hub decision
+0039). Left: `.claude/worktrees/dsm-17-…`, `dsm-21-…` and `map-drift-course-…` stay because a stray
+Vite (port 5322) holds them. `main` is 7 ahead of `origin`, not pushed.
+
 ## 2026-12-01 (map redesign, control chat)
 
 The map-drift-course job (`claude/map-drift-course-f1c931`, 9495212, d23c617, e5e4e10) merged into

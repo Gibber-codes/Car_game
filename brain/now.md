@@ -7,13 +7,22 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**The map after Gabriel's sketch, 2026-12-01, in `dev`, not in `main`
+**How work lands now (2026-12-01):** the base folder stays on `main`, where the game runs on
+:5211. `/proj-control drift-sim` starts a chat per job in a short-lived worktree and merges each into
+`main`; "promote" tags `v1`, `v2`… and moves a `public` branch (none yet). The `dev` branch and the
+`design` worktree are gone (gibber-hub decision 0039). The hub's Workflow item on the rail shows it.
+
+**Shared on Netlify, 2026-12-01:** https://drift-sim.netlify.app, the site `drift-sim` on
+gabinatorislucky's team. Not automatic: `npx netlify-cli deploy --prod` from this folder on `main`
+puts it up (`netlify.toml` builds `dist/`); the folder's link is `.netlify/state.json`, ignored by git.
+
+**The map after Gabriel's sketch, 2026-12-01, in `main`, pushed
 ([decision 0010](decisions/0010-grass-map-with-a-drift-course.md)):** grass to the 8's edges, a
 squiggly Drift course through the whole space with two side roads from the 8, yellow junction
 dashes, and solid bumpers outside the 8's loops. The car starts on the other straight. Not driven on
 a phone yet. This replaces DSM-21's concrete, twisty loop and plain loop below.
 
-**The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), promoted to `main`, not pushed
+**The Clutch kick works, 2026-12-01, in `dev` (clutch-kick job, f2273fb), promoted to `main`, pushed
 ([decision 0009](decisions/0009-clutch-kick-is-a-fast-clutch.md)):** a button just above Throttle
 (the old layout; DSM-26's layout A will move it) and the C key. Hold it, then slide onto Throttle (or
 hold W) and let go: the clutch snaps in and the rears break loose. It matters most in third and up.
@@ -21,7 +30,7 @@ Not felt on a phone. C stays the Clutch kick (Gabriel, 2026-12-01, DSM-34); the 
 (DSM-5) need another key.
 This is much of DSM-27, so DSM-7's Clutch kick is now surely the Player's.
 
-**Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), promoted to `main`, not pushed:** the
+**Chase cam films the Drift, 2026-12-01, in `dev` (camera-view job, 444e84b), promoted to `main`, pushed:** the
 cam settles behind where the car is going, up to 45° off the nose, once the car goes forwards past
 2 m/s (fully by 6 m/s), so a Drift is filmed down the road with the car sideways. Its numbers are in
 `src/tuning.json` under `chase`. Not yet tried on a phone; at about 90° sideways it swings back behind
