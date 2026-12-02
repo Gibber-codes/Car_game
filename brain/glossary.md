@@ -36,7 +36,7 @@ The **Driver** working the clutch, always on: there is no clutch pedal. The one 
 _Avoid_: automatic
 
 **Manual gears**:
-A setting: the **Player** changes gear instead of the **Driver**, with a **Gear flick**.
+A setting, on by default: the **Player** changes gear instead of the **Driver**, with a **Gear flick**.
 _Avoid_: stick, paddle mode, auto gears
 
 **Line lock**:
@@ -82,8 +82,8 @@ stays down never shifts. There are no ▲ ▼ buttons.
 _Avoid_: swipe, paddles, shift buttons
 
 **Mirror**:
-A setting for left-handed play: the **Steer buttons** and the **Pedals** swap sides; the **Gauges**
-and the **Drift meter** stay put.
+A setting: the two **Thumb sides** trade halves of the screen, so the right thumb steers and the left
+works the **Pedals**; the **Gauges** and the **Drift meter** stay put. Kept on the phone.
 _Avoid_: left-handed mode, flip
 
 **Button size**:

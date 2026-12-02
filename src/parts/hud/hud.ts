@@ -25,6 +25,7 @@ const MARKUP = `
     <div>
       <label><input type="checkbox" data-testid="manual-gears" /> Manual gears (flick up or down on the steering to shift)</label>
       <label><input type="checkbox" data-testid="brake-hands" /> Brake with the steering, Handbrake with the pedals</label>
+      <label><input type="checkbox" data-testid="mirror" /> Mirror: steer with the right thumb, pedals with the left</label>
       <label><input type="checkbox" data-testid="sound" /> Sound</label>
       <div class="install" data-testid="install" hidden>
         <button type="button" data-testid="install-game">Install the game</button>
@@ -50,6 +51,7 @@ export const mountHud = (root: HTMLElement) => {
     sheet: el("settings-sheet"),
     manualGears: el<HTMLInputElement>("manual-gears"),
     brakeHands: el<HTMLInputElement>("brake-hands"),
+    mirror: el<HTMLInputElement>("mirror"),
     closeSettings: el("close-settings"),
   };
   const gauges: GaugeParts = {

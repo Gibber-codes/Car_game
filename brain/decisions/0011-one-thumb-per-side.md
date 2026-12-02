@@ -28,5 +28,5 @@ your hands with the other"._
 
 ## What it leaves open
 
-- `REACH` and `FLICK` are first guesses, to be settled on the phone. Mirror (left-handed) is still
-  planned, not built; the HUD's layout data (`layout.ts`, layout A) is not yet read by the game.
+- `REACH` and `FLICK` are first guesses, to be settled on the phone. Mirror, the right thumb steering,
+  was built on 2026-12-02, when Manual gears became the default; the HUD's layout data (`layout.ts`, layout A) is not yet read by the game.

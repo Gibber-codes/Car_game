@@ -58,6 +58,19 @@ const fingers = async (page: Page) => {
   };
 };
 
+const openSettings = async (page: Page) => {
+  const touch = await fingers(page);
+  await touch.press(9, "settings");
+  await touch.lift(9);
+};
+
+/** Turns Manual gears off, for what the Driver's own gears do. */
+const autoGears = async (page: Page) => {
+  await openSettings(page);
+  await page.getByTestId("manual-gears").uncheck();
+  await page.getByTestId("close-settings").click();
+};
+
 test("the game loads on a phone in landscape with its 3D view and buttons", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
@@ -146,6 +159,7 @@ test("a thumb rolled from ◀ onto ▶ without lifting steers right", async ({ p
 
 test("the Gauges show the speed, the revs and the gear as the car pulls away", async ({ page }) => {
   await page.goto("/");
+  await autoGears(page);
   await expect.poll(async () => Number(await page.getByTestId("rpm").getAttribute("data-rpm"))).toBeGreaterThan(700);
   await expect(page.getByTestId("gear")).toHaveText("1");
   const touch = await fingers(page);
@@ -158,6 +172,7 @@ test("the Gauges show the speed, the revs and the gear as the car pulls away", a
 
 test("holding Brake at a standstill shows R on the Gauges", async ({ page }) => {
   await page.goto("/");
+  await autoGears(page);
   const touch = await fingers(page);
   await touch.press(1, "brake");
   await expect(page.getByTestId("gear")).toHaveText("R", { timeout: 5000 });
@@ -169,14 +184,18 @@ test("the game still starts when the phone blocks saved settings", async ({ page
     Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } });
   });
   await page.goto("/");
-  await expect.poll(async () => (await game(page)).controls.manualGears).toBe(false);
+  await expect.poll(async () => (await game(page)).controls.manualGears).toBe(true);
 });
 
-const openSettings = async (page: Page) => {
-  const touch = await fingers(page);
-  await touch.press(9, "settings");
-  await touch.lift(9);
-};
+test("on a fresh phone Manual gears is on, and turned off it stays off after a reload", async ({ page }) => {
+  await page.goto("/");
+  await openSettings(page);
+  await expect(page.getByTestId("manual-gears")).toBeChecked();
+  await page.getByTestId("manual-gears").uncheck();
+  await page.getByTestId("close-settings").click();
+  await page.reload();
+  await expect.poll(async () => (await game(page)).controls.manualGears).toBe(false);
+});
 
 /**
  * A thumb swiped `dy` px from the middle of a button and lifted, sent inside the page at a phone's pace.
@@ -200,6 +219,7 @@ const swipe = (page: Page, testId: string, dy: number) =>
 
 test("a Gear flick (a swipe up or down, lifted) on the steering shifts, only with Manual gears on", async ({ page }) => {
   await page.goto("/");
+  await autoGears(page);
   await swipe(page, "steer-left", -60);
   await page.waitForTimeout(200);
   expect((await game(page)).snapshot.engine.gear).toBe(1);
@@ -293,8 +313,34 @@ test("Brake with the steering trades the Brake and the Handbrake between the thu
   expect(await x("brake")).toBeLessThan(half);
 });
 
+test("Mirror trades the two sides' halves, works the same, and is remembered", async ({ page }) => {
+  await page.goto("/");
+  const half = page.viewportSize()!.width / 2;
+  const x = async (id: string) => (await page.getByTestId(id).boundingBox())!.x;
+  await openSettings(page);
+  await page.getByTestId("mirror").check();
+  await page.getByTestId("close-settings").click();
+  for (const id of ["steer-left", "steer-right", "handbrake"]) expect(await x(id), id).toBeGreaterThan(half);
+  for (const id of ["throttle", "brake", "clutch-kick"]) expect(await x(id), id).toBeLessThan(half);
+  expect(await x("steer-left")).toBeLessThan(await x("steer-right"));
+
+  const touch = await fingers(page);
+  await touch.press(1, "steer-left");
+  await touch.slide(1, "handbrake");
+  await touch.press(2, "throttle");
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, handbrake: 1, throttle: 1 });
+  await touch.lift(1);
+  await touch.lift(2);
+  await swipe(page, "steer-right", -60);
+  await expect.poll(async () => (await game(page)).snapshot.engine.gear).toBe(2);
+
+  await page.reload();
+  expect(await x("throttle")).toBeLessThan(half);
+});
+
 test("the Drift meter shows the angle, speed and score during a Drift, and only then", async ({ page }) => {
   await page.goto("/");
+  await autoGears(page);
   await expect(page.getByTestId("drift-meter")).toBeHidden();
   const touch = await fingers(page);
   await touch.press(1, "throttle");

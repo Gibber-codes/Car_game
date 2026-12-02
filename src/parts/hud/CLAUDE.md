@@ -5,8 +5,8 @@ What is drawn over the game and what the player presses.
 - `gauges.ts`: the Gauges (speed, rpm, gear) and the Drift meter on screen, read from the sim's
   snapshot.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
-  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with
-  the steering, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default), Brake with
+  the steering and Mirror, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`) and whether its swipe was a Gear
   flick (`flickOf`, `FLICK`); `test/thumb.test.ts` holds it.

@@ -18,6 +18,12 @@
 .slot-hands { left: var(--edge); bottom: calc(var(--low) + 30vh + 1.5vh); width: 31.5vw; height: 14vh; }
 /* Beside Throttle, so the pedal thumb rocks across between them. */
 .slot-feet { right: calc(var(--edge) + 16.5vw); bottom: var(--low); width: 14vw; height: 30vh; }
+/* Mirror, the right thumb steering: every button on its side's mirror place. */
+.mirror .steer.left { left: auto; right: calc(var(--edge) + 16.5vw); }
+.mirror .steer.right { left: auto; right: var(--edge); }
+.mirror .slot-hands { left: auto; right: var(--edge); }
+.mirror .throttle, .mirror .kick { right: auto; left: var(--edge); }
+.mirror .slot-feet { right: auto; left: calc(var(--edge) + 16.5vw); }
 .reset { top: 12px; left: var(--edge); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
 .settings-btn { top: 12px; left: calc(var(--edge) + 110px); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }

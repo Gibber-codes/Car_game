@@ -76,21 +76,24 @@ export interface Buttons {
   sheet: HTMLElement;
   manualGears: HTMLInputElement;
   brakeHands: HTMLInputElement;
+  mirror: HTMLInputElement;
   closeSettings: HTMLElement;
 }
 
 const MANUAL_KEY = "drift-sim.manualGears";
 const BRAKE_HANDS_KEY = "drift-sim.brakeHands";
+const MIRROR_KEY = "drift-sim.mirror";
 /** How long a Gear flick holds its shift, ms: the Driver shifts once on the press, whatever the frame rate. */
 const SHIFT_MS = 60;
 
-/** A setting kept on this phone; a phone that blocks saved settings gets the default (off) each time. */
-const kept = (key: string) => ({
+/** A setting kept on this phone; one never set, or on a phone that blocks saved settings, is `fresh`. */
+const kept = (key: string, fresh = false) => ({
   read: () => {
     try {
-      return localStorage.getItem(key) === "on";
+      const saved = localStorage.getItem(key);
+      return saved === null ? fresh : saved === "on";
     } catch {
-      return false;
+      return fresh;
     }
   },
   write: (on: boolean) => {
@@ -118,8 +121,8 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   // On the touch itself, not a click: a phone sends no click while another finger is down.
   b.reset.addEventListener("pointerdown", onReset);
 
-  // Manual gears: the Gear flick on the hands' side shifts only when it is on.
-  const manualKept = kept(MANUAL_KEY);
+  // Manual gears, on by default: the Gear flick on the hands' side shifts only when it is on.
+  const manualKept = kept(MANUAL_KEY, true);
   let manual = manualKept.read();
   b.manualGears.checked = manual;
   b.manualGears.addEventListener("change", () => {
@@ -141,6 +144,17 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     brakeHands = b.brakeHands.checked;
     brakeKept.write(brakeHands);
     showBrakes();
+  });
+  // Mirror: the hands' side and the feet's trade halves of the screen, so the right thumb steers.
+  const mirrorKept = kept(MIRROR_KEY);
+  const showSides = (on: boolean) => {
+    b.mirror.checked = on;
+    document.body.classList.toggle("mirror", on);
+  };
+  showSides(mirrorKept.read());
+  b.mirror.addEventListener("change", () => {
+    mirrorKept.write(b.mirror.checked);
+    showSides(b.mirror.checked);
   });
   b.settings.addEventListener("pointerdown", () => (b.sheet.hidden = false));
   b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
