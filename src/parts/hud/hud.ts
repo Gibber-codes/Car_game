@@ -11,6 +11,7 @@ const MARKUP = `
   <div class="btn kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn reset" data-testid="reset" role="button">Reset car</div>
   <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
+  <div class="btn record" data-testid="record" role="button">Record</div>
   <div class="gauges">
     <div class="speed" data-testid="speed">0 km/h</div>
     <div class="revs" data-testid="rpm" data-rpm="0"><div></div></div>
@@ -67,6 +68,7 @@ export const mountHud = (root: HTMLElement) => {
     buttons,
     gauges,
     sound: el<HTMLInputElement>("sound"),
+    record: el("record"),
     install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
   };
 };

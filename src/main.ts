@@ -8,6 +8,7 @@ import { setUpInstall, stayAwake } from "./install";
 import { theTrack } from "./parts/map/drawn";
 import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
+import { createRecorder, recordingText } from "./recording";
 import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
@@ -37,10 +38,39 @@ let sim = createSim(tuning as Tuning, theTrack, spawn);
 let last = performance.now();
 let first = true;
 
+const recorder = createRecorder(tuning as Tuning);
 const reset = () => {
   sim = createSim(tuning as Tuning, theTrack, spawn);
   first = true;
+  recorder.reset();
 };
+
+// Record: a drive sent to the dev server, which keeps it in recordings/ for Claude to read (DSM-6).
+const recordBtn = hud.record;
+const showRecord = (text: string, on = false) => {
+  recordBtn.textContent = text;
+  recordBtn.classList.toggle("on", on);
+};
+const sendRecording = async () => {
+  const rec = recorder.stop();
+  if (!rec) return showRecord("Record");
+  showRecord("Saving…");
+  try {
+    const res = await fetch("/api/recordings", { method: "POST", headers: { "Content-Type": "application/json" }, body: recordingText(rec) });
+    const out = (await res.json().catch(() => ({}))) as { saved?: string; error?: string };
+    showRecord(res.ok ? "Saved" : `Not saved: ${out.error ?? res.status}`);
+  } catch {
+    showRecord("Not saved: no dev server");
+  }
+  setTimeout(() => recorder.recording() || showRecord("Record"), 4000);
+};
+const toggleRecord = () => {
+  if (recorder.recording()) return void sendRecording();
+  recorder.start();
+  showRecord("● Stop", true);
+};
+recordBtn.addEventListener("pointerdown", toggleRecord);
+addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
 const gauges = createGauges(hud.gauges, (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
 
@@ -75,8 +105,11 @@ const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  sim = stepSim(sim, controls.read(), dt);
+  const pressed = controls.read();
+  sim = stepSim(sim, pressed, dt);
   const snap = readSim(sim);
+  // Past the longest drive it stops and saves by itself.
+  if (recorder.recording() && !recorder.add(dt, pressed, snap)) void sendRecording();
   view.update(snap, first ? 0 : dt);
   first = false;
   gauges.show(snap);

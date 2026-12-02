@@ -4,6 +4,7 @@ import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
 import { designSystem } from "./designSystem";
 import { mapRoads } from "./mapRoads";
+import { recordings } from "./recordings";
 import { serviceWorker } from "./serviceWorker";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -21,7 +22,7 @@ const hubName = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [hubName(), designSystem(), mapRoads(), serviceWorker()],
+  plugins: [hubName(), designSystem(), mapRoads(), recordings(), serviceWorker()],
   // The game, the Style guide beside it, and a page for each part (src/parts/<part>/page.ts), opened from This hub's rail.
   build: {
     rollupOptions: {

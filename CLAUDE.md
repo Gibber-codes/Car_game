@@ -69,6 +69,11 @@ Shared by every part, in `src/`:
   Behind the Sound setting, kept on the phone; the AudioContext is made only on a tap once Sound is
   on.
 - `landscape.ts`: locks the phone to landscape on the first touch.
+- `recording.ts`: a Recording (DSM-6): Record (the HUD's button, or V) keeps every frame's controls,
+  dt and snapshot, the Tuning once and where Reset was pressed, for at most 2 minutes; Stop posts it
+  to `recordings.ts` (a Vite plugin beside `vite.config.ts`, dev server only), which checks its shape
+  and size and writes it as one new file, named for the time, in the git-ignored `recordings/`.
+  Taken from the phone over the Wi-Fi too, only from the game's own page. Claude reads them there.
 - `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
   one page (the HUD's new layout, the map's plan and the car's turntable, from their parts). `src/design/styles.ts`
   and `pages.css` are what the design pages share. Styled

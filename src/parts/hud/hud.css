@@ -26,6 +26,8 @@
 .mirror .slot-feet { right: auto; left: calc(var(--edge) + 16.5vw); }
 .reset { top: 12px; left: var(--edge); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
 .settings-btn { top: 12px; left: calc(var(--edge) + 110px); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
+.record { top: 12px; left: calc(var(--edge) + 210px); padding: 8px 14px; border-radius: 12px; font-size: 13px; white-space: nowrap; }
+.record.on { background: rgba(220, 40, 40, .55); border-color: #ff8080; }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 .revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
