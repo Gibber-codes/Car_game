@@ -1,5 +1,5 @@
 import type { Controls } from "../car/sim";
-import { FLICK, flickOf, pick, type Sample } from "./thumb";
+import { FLICK, flickOf, gasAt, pick, type Sample } from "./thumb";
 
 /**
  * The thumbs on the buttons, one side each (decision 0011): the hands' side (the Steer buttons and the
@@ -71,6 +71,8 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
      */
     holds: (el: HTMLElement, settle = 0) =>
       [...fingers.values()].some((f) => f.on === el && (!f.slid || performance.now() - f.since >= settle)) ? 1 : 0,
+    /** How high the latest finger on `el` is now, px from the top of the screen, or null if none is on it. */
+    heightOn: (el: HTMLElement) => [...fingers.values()].reverse().find((f) => f.on === el)?.path.at(-1)?.y ?? null,
     /** The latest finger down on any of `els`. */
     latest: (els: HTMLElement[]) => [...fingers.values()].reverse().find((f) => f.on !== null && els.includes(f.on))?.on,
   };
@@ -114,7 +116,8 @@ const kept = (key: string, fresh = false) => ({
 });
 
 /**
- * The Player's controls from the thumbs and the keys, as plain on and off: the Driver, inside the
+ * The Player's controls from the thumbs and the keys, as plain on and off but for the Throttle, which
+ * opens by how high the thumb is on it (`gasAt`): the Driver, inside the
  * simulation, winds the wheel and eases the pedals. Steering is +1 left. With Manual gears on, a Gear
  * flick on the hands' side (or E and Q) shifts. C is the Clutch kick: held, it kicks; let go with W
  * held, that is the slide onto Throttle, the snap.
@@ -197,10 +200,17 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   const above = () => (brakeHands ? b.brake : b.handbrake);
   const settle = (el: HTMLElement) => (el === above() ? FLICK.ms : 0);
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
+  // How far the thumb opens the Throttle by how high it is on it, shown as the button's fill.
+  const gas = () => {
+    const y = touch.heightOn(b.throttle);
+    const open = y === null ? 0 : gasAt(b.throttle.getBoundingClientRect(), y);
+    b.throttle.style.setProperty("--gas", `${Math.round(open * 100)}%`);
+    return open;
+  };
 
   const controls = (take: boolean): Controls => ({
     steer: steering() || key("a", "arrowleft") - key("d", "arrowright"),
-    throttle: Math.max(touch.holds(b.throttle), key("w", "arrowup")),
+    throttle: Math.max(gas(), key("w", "arrowup")),
     brake: Math.max(touch.holds(b.brake, settle(b.brake)), key("s", "arrowdown")),
     handbrake: Math.max(touch.holds(b.handbrake, settle(b.handbrake)), key(" ")),
     clutchKick: touch.holds(b.clutchKick) === 1 || key("c") === 1,

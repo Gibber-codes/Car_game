@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLICK, flickOf, pick, REACH, type Box, type Sample } from "../src/parts/hud/thumb";
+import { FLICK, flickOf, GAS, gasAt, pick, REACH, type Box, type Sample } from "../src/parts/hud/thumb";
 
 // The hands' side on a phone held sideways: ◀ and ▶ at the bottom, the Handbrake across both above.
 const hands: Box[] = [
@@ -59,5 +59,24 @@ describe("a Gear flick, read as the thumb lifts", () => {
   it("knows a thumb stayed put until its next move, however late that is reported", () => {
     // Down, then one late move up and the lift: it went up just before the lift, so it was a flick.
     expect(flickOf(path([100, 300, 0], [100, 240, 200], [100, 240, 205]))).toBe("up");
+  });
+});
+
+describe("how far the Throttle opens", () => {
+  const throttle = { top: 100, bottom: 300 };
+
+  it("is full anywhere on its top half, as a plain press was", () => {
+    expect(gasAt(throttle, 100)).toBe(1);
+    expect(gasAt(throttle, 200)).toBe(1);
+    expect(gasAt(throttle, 300 - 200 * GAS.fullFrom)).toBeCloseTo(1);
+  });
+
+  it("eases down as the thumb slides toward its bottom edge, never to nothing while held", () => {
+    const high = gasAt(throttle, 230);
+    const low = gasAt(throttle, 280);
+    expect(high).toBeLessThan(1);
+    expect(low).toBeLessThan(high);
+    expect(gasAt(throttle, 300)).toBe(GAS.least);
+    expect(gasAt(throttle, 330)).toBe(GAS.least);
   });
 });

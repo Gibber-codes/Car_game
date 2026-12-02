@@ -132,6 +132,25 @@ test("holding Throttle drives the car forward, and Reset puts it back where it s
   await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start.position, speed: 0 });
 });
 
+test("a thumb slid down the Throttle feathers it, and slid back up opens it fully", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  const box = (await page.getByTestId("throttle").boundingBox())!;
+  await touch.press(1, "throttle");
+  await expect.poll(async () => (await game(page)).controls.throttle).toBe(1);
+  const gas = async () => (await game(page)).controls.throttle;
+  await touch.nudge(1, 0, box.height / 2 - 4);
+  await expect.poll(gas).toBeLessThan(0.3);
+  expect(await gas()).toBeGreaterThan(0);
+  await touch.nudge(1, 0, -box.height * 0.3);
+  await expect.poll(gas).toBeGreaterThan(0.3);
+  expect(await gas()).toBeLessThan(1);
+  await touch.nudge(1, 0, -box.height * 0.3);
+  await expect.poll(gas).toBe(1);
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls.throttle).toBe(0);
+});
+
 test("Reset works with Throttle still held by the other thumb", async ({ page }) => {
   await page.goto("/");
   const start = (await game(page)).snapshot;

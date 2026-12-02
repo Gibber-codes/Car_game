@@ -1,6 +1,6 @@
 /**
  * One thumb per side, slid between its buttons (decision 0011): which button a thumb is on, and
- * whether it just made a Gear flick. Pure, so the tests read it without a page.
+ * whether it just made a Gear flick, and how far the Throttle opens. Pure, so the tests read it without a page.
  */
 export interface Box {
   id: string;
@@ -50,4 +50,17 @@ export const flickOf = (path: readonly Sample[]): "up" | "down" | null => {
   const dy = last.y - first.y;
   if (Math.abs(dy) < FLICK.px || Math.abs(dy) < 2 * Math.abs(dx)) return null;
   return dy < 0 ? "up" : "down";
+};
+
+/**
+ * How far the Throttle opens for a thumb on it: full from `fullFrom` of the way up the button to its
+ * top, easing down to `least` at its bottom edge, and `least` for a thumb slid just below it. So a
+ * press high on it is full gas, as before, and a slide down feathers it. First guesses.
+ */
+export const GAS = { least: 0.1, fullFrom: 0.45 };
+
+export const gasAt = (b: Pick<Box, "top" | "bottom">, y: number) => {
+  const up = (b.bottom - y) / Math.max(b.bottom - b.top, 1);
+  const share = Math.min(Math.max(up / GAS.fullFrom, 0), 1);
+  return GAS.least + (1 - GAS.least) * share;
 };

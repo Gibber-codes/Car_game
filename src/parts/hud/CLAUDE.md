@@ -8,8 +8,10 @@ What is drawn over the game and what the player presses.
   per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default), Brake with
   the steering and Mirror, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
   eases them and works the clutch.
-- `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`) and whether its swipe was a Gear
-  flick (`flickOf`, `FLICK`); `test/thumb.test.ts` holds it.
+- `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
+  flick (`flickOf`, `FLICK`), and how far the Throttle opens by the thumb's height on it (`gasAt`,
+  `GAS`: full on its top half, feathered down to 10% at its bottom edge, shown as the button's fill);
+  `test/thumb.test.ts` holds it.
 - `hud.ts` and `hud.css`: the HUD's markup and look. `mountHud` puts it on a page and hands back its
   parts; the game (`src/main.ts`) and the HUD page both mount it, so they draw the same.
 - `page.ts`: `showHud`, the HUD page (`/hud.html`): the HUD over a plain screen, sliders that fake
