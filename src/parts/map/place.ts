@@ -1,7 +1,8 @@
 /**
- * Where the car drives: roads laid as centreline paths with widths, inside an oval wall of tyres.
- * Off the road is a path's grass edge, then its concrete apron (wider on the outside of a bend), then the place's ground inside the wall
- * (concrete unless it says grass); without a wall, it is all grass. Metres, ISO frame (+y left).
+ * Where the car drives: roads laid as centreline paths with widths, inside an oval wall of tyres, with
+ * bumpers (tyre barriers) standing off the outside of some bends. Off the road is a path's grass edge,
+ * then its concrete apron if it has one, then the place's ground inside the wall (concrete unless it
+ * says grass); without a wall, it is all grass. Metres, ISO frame (+y left).
  */
 export type Point = readonly [x: number, y: number];
 
@@ -17,10 +18,10 @@ export interface Path {
   curb: number;
   /** How wide the grass edge is beyond the curb, metres; 0 for none. */
   grass: number;
-  /** How wide the concrete apron (run-off) is beyond the grass edge, metres; none if left out. Bumpers line its outer edge. */
+  /** How wide the concrete apron is beyond the grass edge, metres; none if left out. */
   apron?: number;
-  /** How much wider the apron is on the outside of each bend, metres, where a car sliding wide runs off; none if left out. */
-  runOff?: number;
+  /** How far past the road's edge (curb, grass edge and apron included) the bumpers stand on the outside of each bend, metres; none if left out. */
+  bumpers?: number;
 }
 
 /** The oval wall of stacked tyres: an ellipse about (x, y) with half-widths rx along x and ry along y. Its inner face is the ellipse. */
@@ -63,7 +64,20 @@ export const distanceTo = (x: number, y: number, [ax, ay]: Point, [bx, by]: Poin
 // A grid of 8 m cells, each holding the stretches whose road (curb included) reaches into it,
 // so the road check, asked four times a substep, looks at a handful of stretches, not a thousand.
 const CELL = 8;
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; left: number; right: number }[]>;
+const cellOf = (x: number, y: number) => `${Math.floor(x / CELL)},${Math.floor(y / CELL)}`;
+/** Puts `item` in every cell the box round a–b, `reach` wider each way, touches. */
+const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item: T) => {
+  const [x0, x1] = [Math.min(a[0], b[0]) - reach, Math.max(a[0], b[0]) + reach].map((v) => Math.floor(v / CELL));
+  const [y0, y1] = [Math.min(a[1], b[1]) - reach, Math.max(a[1], b[1]) + reach].map((v) => Math.floor(v / CELL));
+  for (let i = x0!; i <= x1!; i++)
+    for (let j = y0!; j <= y1!; j++) {
+      const key = `${i},${j}`;
+      const cell = grid.get(key) ?? [];
+      cell.push(item);
+      grid.set(key, cell);
+    }
+};
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number }[]>;
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
   let grid = grids.get(place);
@@ -72,82 +86,11 @@ const gridOf = (place: Place): Grid => {
   for (const path of place.paths) {
     const reach = path.width / 2 + path.curb;
     const edge = reach + path.grass;
-    const aprons = apronAt(place, path);
-    const n = path.points.length;
-    stretches(path).forEach(([a, b], k) => {
-      const [p, q] = [aprons[k]!, aprons[(k + 1) % n]!];
-      const left = edge + Math.max(p[0], q[0]), right = edge + Math.max(p[1], q[1]);
-      const apron = Math.max(left, right);
-      const [x0, x1] = [Math.min(a[0], b[0]) - apron, Math.max(a[0], b[0]) + apron].map((v) => Math.floor(v / CELL));
-      const [y0, y1] = [Math.min(a[1], b[1]) - apron, Math.max(a[1], b[1]) + apron].map((v) => Math.floor(v / CELL));
-      for (let i = x0!; i <= x1!; i++)
-        for (let j = y0!; j <= y1!; j++) {
-          const key = `${i},${j}`;
-          const cell = grid.get(key) ?? [];
-          cell.push({ a, b, reach, edge, apron: path.apron ?? 0, left, right });
-          grid.set(key, cell);
-        }
-    });
+    const apron = edge + (path.apron ?? 0);
+    for (const [a, b] of stretches(path)) file(grid, a, b, apron, { a, b, reach, edge, apron });
   }
   grids.set(place, grid);
   return grid;
-};
-
-/**
- * How wide the concrete is past each point's grass edge, to its left and right, metres: the apron, and
- * on the outside of a bend (one turning more than about 2° in 6 m) the run-off as well, save where the
- * run-off would reach another road or another part of the same path (as in the corners by the 8's
- * crossing), so it only runs out towards open ground.
- */
-const apronCache = new WeakMap<Path, (readonly [left: number, right: number])[]>();
-export const apronAt = (place: Place, path: Path): (readonly [left: number, right: number])[] => {
-  const cached = apronCache.get(path);
-  if (cached) return cached;
-  const apron = path.apron ?? 0, runOff = path.runOff ?? 0;
-  const n = path.points.length;
-  const at = (i: number) => path.points[path.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]!;
-  const edge = path.width / 2 + path.curb + path.grass;
-  /** Whether a run-off from point i on `side` (+1 left) stays clear of every other road and its edges, and of the same path's far parts. */
-  const clear = (i: number, side: number) => {
-    const [x, y] = path.points[i]!;
-    const [a, c] = [at(i - 1), at(i + 1)];
-    const len = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
-    const [lx, ly] = [(-(c[1] - a[1]) / len) * side, ((c[0] - a[0]) / len) * side];
-    const far = edge + apron + runOff + 1;
-    return [0.5, 1].every((f) => {
-      const [px, py] = [x + lx * far * f, y + ly * far * f];
-      return place.paths.every((o) =>
-        stretches(o).every(([p, q], j) => {
-          if (o === path) {
-            const apart = Math.abs(i - j);
-            if ((path.closed ? Math.min(apart, n - apart) : apart) < far * 2) return true;
-          }
-          return distanceTo(px, py, p, q) > o.width / 2 + o.curb + o.grass + (o === path ? apron : 0);
-        }),
-      );
-    });
-  };
-  const widths = path.points.map((b, i) => {
-    if (!runOff) return [apron, apron] as const;
-    const a = at(i - 3), c = at(i + 3);
-    const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
-    const turn = (ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1);
-    // Turning left, the outside is on the right.
-    return [apron + (turn < -0.04 && clear(i, 1) ? runOff : 0), apron + (turn > 0.04 && clear(i, -1) ? runOff : 0)] as const;
-  });
-  // A run-off of a few metres is a stub, not a run-off: those go.
-  const out = widths.map((w) => [...w] as [number, number]);
-  for (const k of [0, 1] as const) {
-    const wide = widths.map((w) => w[k] > apron);
-    for (let i = 0; i < n; i++) {
-      if (!wide[i] || (path.closed ? wide[(i - 1 + n) % n] : i > 0 && wide[i - 1])) continue;
-      let len = 0;
-      while (len < n && wide[(i + len) % n] && (path.closed || i + len < n)) len++;
-      if (len < 6) for (let j = 0; j < len; j++) out[(i + j) % n]![k] = apron;
-    }
-  }
-  apronCache.set(path, out);
-  return out;
 };
 
 /** How far out (x, y) is in the wall's ellipse: under 1 inside, 1 on its face. */
@@ -157,32 +100,22 @@ export const wallReach = (wall: Wall, x: number, y: number) => ((x - wall.x) / w
 export const insideWall = (place: Place, x: number, y: number) => !place.wall || wallReach(place.wall, x, y) < 1;
 
 /**
- * What the ground at (x, y) is: road within half a width of a path or on its curb; else concrete on any
- * path's apron; else grass on a path's grass edge; else the place's ground inside a wall, grass outside it.
+ * What the ground at (x, y) is: road within half a width of a path or on its curb; else grass on a
+ * path's grass edge; else concrete on a path's apron; else the place's ground inside a wall, grass outside it.
  */
 export const surfaceAt = (place: Place, x: number, y: number): Surface => {
   let edge = false, apron = false;
-  for (const s of gridOf(place).get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) ?? []) {
+  for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const d = distanceTo(x, y, s.a, s.b);
     if (d <= s.reach) return "tarmac";
     if (d <= s.edge) edge = true;
-    else {
-      // Which side of the stretch (x, y) is on: its apron may be wider on one side.
-      const [dx, dy] = [s.b[0] - s.a[0], s.b[1] - s.a[1]];
-      const leftSide = dx * (y - s.a[1]) - dy * (x - s.a[0]) >= 0;
-      const wide = leftSide ? s.left : s.right;
-      if (d <= Math.min(wide, s.edge + s.apron)) apron = true;
-      else if (d <= wide) {
-        // A run-off reaches only square out from its own stretch (and a little either side, to close the
-        // wedges round a bend), never round its ends, where it would spill across a corner.
-        const t = ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1);
-        if (t > -0.6 && t < 1.6) apron = true;
-      }
-    }
+    else if (d <= s.apron) apron = true;
   }
+  if (edge) return "grass";
   if (apron) return "concrete";
-  return edge || !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
+  return !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
 };
+
 
 /** Whether (x, y) is road (a curb counts). */
 export const onRoad = (place: Place, x: number, y: number) => surfaceAt(place, x, y) === "tarmac";
@@ -238,17 +171,19 @@ const eightLine: Point[] = [
   ...line(along(Math.PI + SPLAY, TANGENT), [0, 0]),
 ];
 
+
 /**
- * A smooth line through `through` (a closed Catmull-Rom spline, centripetal so it never loops on itself
- * between points), laid out again at about a metre apart.
+ * A smooth line through `through` (a Catmull-Rom spline, centripetal so it never loops on itself between
+ * points), closed or open, laid out again at about a metre apart. An open one runs from the first point
+ * to the last.
  */
-const smooth = (through: Point[]): Point[] => {
+const smooth = (through: Point[], closed: boolean): Point[] => {
   const n = through.length;
-  const at = (k: number) => through[((k % n) + n) % n]!;
+  const at = (k: number) => (closed ? through[((k % n) + n) % n]! : through[Math.max(0, Math.min(n - 1, k))]!);
   const fine: Point[] = [];
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    const gap = (a: Point, b: Point) => Math.max(1e-6, Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5);
+    const gap = (a: Point, b: Point) => Math.max(1e-3, Math.hypot(b[0] - a[0], b[1] - a[1]) ** 0.5);
     const t0 = 0, t1 = t0 + gap(p0, p1), t2 = t1 + gap(p1, p2), t3 = t2 + gap(p2, p3);
     const mix = (a: Point, b: Point, ta: number, tb: number, t: number): Point => [
       ((tb - t) * a[0] + (t - ta) * b[0]) / (tb - ta),
@@ -260,21 +195,23 @@ const smooth = (through: Point[]): Point[] => {
       fine.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
     }
   }
+  if (!closed) fine.push(through[n - 1]!);
   // Even steps of about a metre along it.
+  const m = fine.length;
   const lengths = [0];
-  for (let i = 1; i <= fine.length; i++) {
-    const [a, b] = [fine[i - 1]!, fine[i % fine.length]!];
+  for (let i = 1; i < (closed ? m + 1 : m); i++) {
+    const [a, b] = [fine[i - 1]!, fine[i % m]!];
     lengths.push(lengths[i - 1]! + Math.hypot(b[0] - a[0], b[1] - a[1]));
   }
-  const total = lengths[fine.length]!;
+  const total = lengths.at(-1)!;
   const steps = Math.round(total);
   const out: Point[] = [];
   let j = 0;
-  for (let k = 0; k < steps; k++) {
+  for (let k = 0; k < (closed ? steps : steps + 1); k++) {
     const s = (total * k) / steps;
-    while (lengths[j + 1]! < s) j++;
-    const [a, b] = [fine[j]!, fine[(j + 1) % fine.length]!];
-    const f = (s - lengths[j]!) / (lengths[j + 1]! - lengths[j]! || 1);
+    while (j + 2 < lengths.length && lengths[j + 1]! < s) j++;
+    const [a, b] = [fine[j]!, fine[(j + 1) % m]!];
+    const f = Math.min(1, (s - lengths[j]!) / (lengths[j + 1]! - lengths[j]! || 1));
     out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
   }
   return out;
@@ -283,35 +220,52 @@ const smooth = (through: Point[]): Point[] => {
 /** A point `r` from a centre at angle `deg` degrees. */
 const polar = ([cx, cy]: Point, r: number, deg: number): Point => [cx + r * Math.cos((deg * Math.PI) / 180), cy + r * Math.sin((deg * Math.PI) / 180)];
 
-// The Drift course: one closed route winding through the whole place, crossing each of the 8's loops
-// twice, square on, where they meet their straights. It starts with a long sweeper under the top wall,
-// dives into the left loop for a carousel round its middle, crosses the 8 to wiggle along the bottom
-// between the loops, coils round the right loop with three tight dents, and crosses back to the top.
-// Each loop is entered and left with a flick the other way, so the carousels are linked S-bends.
+// The Drift course: one long, irregular route from the 8 back to the 8, after Gabriel's sketch. It leaves
+// the top of the left loop for the top wall, runs right under it into a hook, drops through the gap
+// between the loops and across the 8 into the right loop, where it loops over itself, swinging out
+// right round the loop's middle and back across its own way in, then crosses the 8 again. It wiggles along the bottom
+// between the loops, crosses the 8 again, snakes through the middle of the left loop in S-bends and
+// rejoins the 8 at the left loop's far end.
 const COURSE = { width: 10, curb: 1, grass: 0 };
 const [L, R]: [Point, Point] = [[-CENTRE, 0], [CENTRE, 0]];
-/** Square across a loop's road at `deg` round it, from its outer edge to its inner one (or back). */
-const across = (c: Point, deg: number, inward: boolean) => (inward ? [polar(c, 44, deg), polar(c, 26, deg)] : [polar(c, 26, deg), polar(c, 44, deg)]);
-const TOP: Point = [0, 32];
-const BOTTOM: Point = [0, -32];
-const courseLine = smooth([
-  // The top sweeper, right to left under the wall.
-  ...[30, 60, 90, 120, 150].map((deg) => polar(TOP, 16, deg)),
-  ...across(L, 50, true),
-  // The left carousel, anticlockwise the long way round the loop's middle, one steady radius.
-  polar(L, 19, 75),
-  ...[105, 140, 175, 210, 240, 268].map((deg) => polar(L, 13, deg)),
-  polar(L, 19, 293),
-  ...across(L, -50, false),
-  // The bottom sweeper, left to right between the loops, leaning a little out to the left.
-  ...([[205, 16], [240, 16.6], [270, 16], [300, 15.6], [335, 16]] as const).map(([deg, r]) => polar(BOTTOM, r, deg)),
-  ...across(R, 230, true),
-  // The right carousel: anticlockwise round the loop's middle.
-  polar(R, 19, 247),
-  ...[270, 300, 330, 0, 30, 60, 85].map((deg) => polar(R, 13, deg)),
-  polar(R, 18, 110),
-  ...across(R, 130, false),
-]);
+/**
+ * Linked arcs of radius `r` from `start`, heading `heading` degrees: each turn in `turns` an arc turning
+ * that many degrees (+ left), one into the next, as points every 15°. The first point is `start` itself.
+ */
+const snake = (start: Point, heading: number, r: number, turns: number[]): Point[] => {
+  const out: Point[] = [start];
+  let [x, y] = start, h = heading;
+  for (const turn of turns) {
+    const side = Math.sign(turn);
+    // The arc's centre is r to the side it turns towards.
+    const [cx, cy] = [x + r * Math.cos(((h + 90 * side) * Math.PI) / 180), y + r * Math.sin(((h + 90 * side) * Math.PI) / 180)];
+    const from = h - 90 * side;
+    const steps = Math.ceil(Math.abs(turn) / 15);
+    for (let k = 1; k <= steps; k++) out.push(polar([cx, cy], r, from + (turn * k) / steps));
+    [x, y] = out.at(-1)!;
+    h += turn;
+  }
+  return out;
+};
+
+/** The S-bends in the left loop: three linked arcs, the heading swinging 60° either side of the way through. */
+const S_BENDS = snake([-24, -7], 115, 8.5, [120, -120, 115]);
+
+/** The course's line, through these points in order. */
+const COURSE_THROUGH: Point[] = [
+  // Off the top of the left loop, out to the top wall and right along it into the hook.
+  polar(L, LOOP, 82), [-36, 43.5], [-26, 49.5], [-14, 51.5], [-4, 52],
+  [5, 51], [10.5, 46], [12, 38], [11, 29],
+  // Down through the gap and across the 8 where its straight meets the right loop.
+  [15, 18], [22, 10],
+  // The loop in the right loop's middle: down, swinging out right, up and back over its own way in.
+  [32, -2], [44, -10], [56, -8], [61, 2], [55, 13], [43, 14], [35, 8], [33, -3],
+  // Across the 8 and wiggling back along the bottom between the loops.
+  [30, -14], [24, -26], [17, -38], [10, -46.5], [1, -49], [-6.5, -43.5], [-8.5, -31],
+  // Across the 8 into the left loop, S-bends through its middle, and out onto the 8 at its far end.
+  [-14, -18], ...S_BENDS, polar(L, LOOP, 192),
+];
+const courseLine = smooth(COURSE_THROUGH, false);
 
 /** The point on `line` nearest (x, y), and which way the line runs there. */
 const nearest = (line: Point[], x: number, y: number) => {
@@ -319,7 +273,7 @@ const nearest = (line: Point[], x: number, y: number) => {
   line.forEach(([px, py], i) => {
     if (Math.hypot(px - x, py - y) < Math.hypot(line[best]![0] - x, line[best]![1] - y)) best = i;
   });
-  const [a, b] = [line[(best - 1 + line.length) % line.length]!, line[(best + 1) % line.length]!];
+  const [a, b] = [line[Math.max(0, best - 1)]!, line[Math.min(line.length - 1, best + 1)]!];
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
   return { at: line[best]!, dir: [(b[0] - a[0]) / len, (b[1] - a[1]) / len] as Point };
 };
@@ -345,20 +299,19 @@ const sideRoad = (from: Point, lean: number, to: Point): Point[] => {
   });
 };
 
-// One side road from the far end of each loop into the course inside it, leaning in off the 8 the way
-// the 8 is driven there, so either loop can join the course and the course can rejoin the 8.
+// A side road from the top of the left loop's far end into the S-bends, and one from the right loop's
+// far end into the swing out right, so either loop can join the course and the course can rejoin the 8.
 const SIDE = { width: 8, curb: 0, grass: 0 };
-const leftSide = sideRoad(polar(L, 35, 205), 40, polar(L, 13, 175));
-const rightSide = sideRoad(polar(R, 35, -25), -40, polar(R, 13, 5));
+const leftSide = sideRoad(polar(L, LOOP, 140), 40, [-52, 0]);
+const rightSide = sideRoad(polar(R, LOOP, 5), -60, [58, -7]);
 
-/** How wide the 8's concrete apron is each side of its road, metres, and how much wider on the outside of its loops, out to about 2 m from the wall at their tops. */
-const APRON = 3;
-const RUN_OFF = 5;
+/** How far past the 8's road edge its bumpers stand on the outside of its loops, metres: grass between. */
+const BUMPER_GAP = 5;
 
 export const figureEight: Place = {
   paths: [
-    { name: "figure 8", points: eightLine, closed: true, width: WIDTH, curb: 0, grass: 0, apron: APRON, runOff: RUN_OFF },
-    { name: "drift course", points: courseLine, closed: true, ...COURSE },
+    { name: "figure 8", points: eightLine, closed: true, width: WIDTH, curb: 0, grass: 0, bumpers: BUMPER_GAP },
+    { name: "drift course", points: courseLine, closed: false, ...COURSE },
     { name: "left side road", points: leftSide, closed: false, ...SIDE },
     { name: "right side road", points: rightSide, closed: false, ...SIDE },
   ],
@@ -369,7 +322,7 @@ export const figureEight: Place = {
   ground: "grass",
   // 30 m back down the straight that runs up and left through the crossing, pointing along it. That
   // straight leads into the left loop, which turns left, so a slide to the left from the start follows
-  // the 8 onto its run-off rather than across the grass into the wall.
+  // the 8 rather than running across the grass into the wall.
   spawn: { x: 30 * Math.cos(SPLAY), y: -30 * Math.sin(SPLAY), yaw: Math.PI - SPLAY },
 };
 
@@ -393,17 +346,15 @@ const runs = (line: Point[], closed: boolean, keep: boolean[]): Point[][] => {
   return out;
 };
 
-/** Points along a path, `off` metres to its left (negative for right), one per centreline point; `off` may differ point by point. */
-export const offsetLine = (path: Path, off: number | ((i: number) => number)): Point[] => {
-  const by = typeof off === "number" ? () => off : off;
+/** Points along a path, `off` metres to its left (negative for right), one per centreline point. */
+export const offsetLine = (path: Path, off: number): Point[] => {
   const n = path.points.length;
   return path.points.map(([x, y], i) => {
     const prev = path.points[path.closed ? (i - 1 + n) % n : Math.max(0, i - 1)]!;
     const next = path.points[path.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!;
     const dx = next[0] - prev[0], dy = next[1] - prev[1];
     const len = Math.hypot(dx, dy) || 1;
-    const o = by(i);
-    return [x - (dy / len) * o, y + (dx / len) * o] as const;
+    return [x - (dy / len) * off, y + (dx / len) * off] as const;
   });
 };
 
@@ -424,24 +375,86 @@ export const junctionMarks = (place: Place): Point[][] => {
   });
 };
 
+/** How deep a bumper is, metres: a double row of tyres, deep enough that a corner pushed in never comes out the far side. */
+export const BUMPER_DEPTH = 1.6;
+
 /**
- * The bumpers: low kerbs along the outer edge of each apron, wherever that edge has the concrete on
- * one side and the place's ground on the other (so gapped where a road runs through), inside the wall.
- * Each a line of points about a metre apart.
+ * The bumpers: barriers of tyres standing a path's `bumpers` metres off its road on the outside of each
+ * bend (one turning more than about 2° in 6 m), wherever they would stand on open ground: gapped where a
+ * road (another, or the same path's far side) or its edge comes within a few metres, and a few metres
+ * clear of the wall. Each a line of points about a metre apart along the bumper's middle; runs of under
+ * 6 m are left out.
  */
-export const bumpers = (place: Place): Point[][] =>
-  place.paths.flatMap((path) => {
-    if (!path.apron && !path.runOff) return [];
-    const aprons = apronAt(place, path);
-    const edge = path.width / 2 + path.curb + path.grass;
-    return ([[1, 0], [-1, 1]] as const).flatMap(([side, k]) => {
-      const out = (i: number) => side * (edge + aprons[i]![k]);
-      const inner = offsetLine(path, (i) => out(i) - side * 0.5);
-      const outer = offsetLine(path, (i) => out(i) + side * 0.5);
-      const line = offsetLine(path, out);
-      const ok = line.map((p, i) =>
-        insideWall(place, ...p) && surfaceAt(place, ...inner[i]!) === "concrete" && surfaceAt(place, ...outer[i]!) !== "concrete" && surfaceAt(place, ...outer[i]!) !== "tarmac",
+const bumperCache = new WeakMap<Place, Point[][]>();
+export const bumpers = (place: Place): Point[][] => {
+  const cached = bumperCache.get(place);
+  if (cached) return cached;
+  const out = place.paths.flatMap((path) => {
+    if (!path.bumpers) return [];
+    const n = path.points.length;
+    const at = (i: number) => path.points[path.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]!;
+    const off = path.width / 2 + path.curb + path.grass + (path.apron ?? 0) + path.bumpers + BUMPER_DEPTH / 2;
+    const room = BUMPER_DEPTH / 2 + 3;
+    /** Whether a bumper at p, standing off point i, has open ground round it. */
+    const open = ([x, y]: Point, i: number) =>
+      (!place.wall || wallReach({ ...place.wall, rx: place.wall.rx - room, ry: place.wall.ry - room }, x, y) < 1) &&
+      place.paths.every((o) =>
+        stretches(o).every(([p, q], j) => {
+          if (o === path) {
+            const apart = Math.abs(i - j);
+            if ((path.closed ? Math.min(apart, n - apart) : apart) < off * 2) return true;
+          }
+          return distanceTo(x, y, p, q) > o.width / 2 + o.curb + o.grass + (o.apron ?? 0) + room;
+        }),
       );
-      return runs(line, path.closed, ok).filter((r) => r.length > 2);
+    return ([1, -1] as const).flatMap((side) => {
+      const line = offsetLine(path, side * off);
+      const keep = path.points.map((b, i) => {
+        const a = at(i - 3), c = at(i + 3);
+        const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
+        const turn = (ux * vy - uy * vx) / (Math.hypot(ux, uy) * Math.hypot(vx, vy) || 1);
+        // Turning left, the outside is on the right.
+        return side * turn < -0.04 && open(line[i]!, i);
+      });
+      return runs(line, path.closed, keep).filter((r) => r.length >= 6);
     });
   });
+  bumperCache.set(place, out);
+  return out;
+};
+
+type BarrierGrid = Map<string, { a: Point; b: Point }[]>;
+const barrierGrids = new WeakMap<Place, BarrierGrid>();
+const barrierGridOf = (place: Place) => {
+  let grid = barrierGrids.get(place);
+  if (grid) return grid;
+  grid = new Map();
+  for (const line of bumpers(place))
+    for (let i = 0; i + 1 < line.length; i++) file(grid, line[i]!, line[i + 1]!, BUMPER_DEPTH, { a: line[i]!, b: line[i + 1]! });
+  barrierGrids.set(place, grid);
+  return grid;
+};
+
+/**
+ * How far (x, y) is into something solid, metres (negative clear of it), and the way back out: the tyre
+ * wall past its face, or a bumper within half its depth of its middle line, whichever it is deepest in.
+ * With no bumper near, the wall's (minus infinity without a wall).
+ */
+export const pastBarrier = (place: Place, x: number, y: number) => {
+  let best = { depth: -Infinity, nx: 0, ny: 0 };
+  const wall = place.wall;
+  if (wall) {
+    const gx = (2 * (x - wall.x)) / (wall.rx * wall.rx), gy = (2 * (y - wall.y)) / (wall.ry * wall.ry);
+    const g = Math.hypot(gx, gy) || 1;
+    best = { depth: (wallReach(wall, x, y) - 1) / g, nx: -gx / g, ny: -gy / g };
+  }
+  for (const { a, b } of barrierGridOf(place).get(cellOf(x, y)) ?? []) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const [px, py] = [x - a[0] - t * dx, y - a[1] - t * dy];
+    const d = Math.hypot(px, py);
+    const depth = BUMPER_DEPTH / 2 - d;
+    if (depth > best.depth) best = { depth, nx: d > 1e-9 ? px / d : 0, ny: d > 1e-9 ? py / d : 0 };
+  }
+  return best;
+};

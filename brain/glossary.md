@@ -132,29 +132,32 @@ _Avoid_: follow cam
 
 **Track**:
 The place to drive since DSM-20 (2026-12-01): a figure 8 of 18 m road, about 160 m end to end
-(DSM-21), crossing in the middle, with a 3 m concrete **apron** each side and **run-off** round its loops, inside an oval **tyre wall**
-with grass inside it. The **Drift course** winds through both loops, and two **side roads** join it to
-the 8. It is centreline paths with widths (`figureEight` in `src/parts/map/place.ts`); a point is road
-within half a width of a path, concrete on an apron (0.9 grip), else the place's ground inside the
-wall (grass here; concrete if a place doesn't say), grass beyond it. The old **Drift pad** (an open
-rectangle of tarmac) is gone from the game; the physics tests keep a square pad of their own.
+(DSM-21), crossing in the middle, inside an oval **tyre wall** with grass inside it, right up to the
+road's edges, and **bumpers** off the outside of its loops. The **Drift course** winds through the
+whole space, and two **side roads** join it to the 8. It is centreline paths with widths (`figureEight`
+in `src/parts/map/place.ts`); a point is road within half a width of a path (or on its curb), else the
+place's ground inside the wall (grass here; concrete if a place doesn't say, as the physics tests'
+yard), grass beyond it. The old **Drift pad** (an open rectangle of tarmac) is gone from the game; the
+physics tests keep a square pad of their own.
 _Avoid_: map, level
 
 **Drift course**:
-A 10 m road with curbs, one closed route crossing each loop of the 8 twice: a sweeper under the top
-wall, a carousel round the middle of each loop (entered and left with a flick the other way), and a
-sweeper along the bottom. Where it crosses or joins the 8, the 8's edges are **yellow dashes**.
+A 10 m road with curbs, one long irregular route from the 8 back to the 8, after Gabriel's sketch: off
+the top of the left loop, along the top wall into a hook, down across the 8 into the right loop, where
+it loops over itself (swinging out right and back across its own way in), across the 8 and wiggling
+along the bottom, across the 8 again, S-bends through the left loop's middle, and onto the 8 at its far
+end. Where it crosses or joins the 8, the 8's edges are **yellow dashes**.
 _Avoid_: twisty track (gone), squiggle
 
 **Side road**:
 An 8 m road from the far end of one of the 8's loops onto the **Drift course** inside it.
 _Avoid_: link, off shoot
 
-**Apron**, **run-off** and **bumpers**:
-The 3 m of concrete each side of the 8; the run-off, 5 m more on the outside of its loops (out to
-about 2 m from the wall at their tops), where a car sliding wide runs out; and the low black-and-white
-kerbs along their outer edge, gapped where a road runs through. The bumpers are only looked at for
-now: the car drives over them.
+**Bumpers**:
+Barriers of tyres, 1.6 m deep and three tyres high, standing 5 m off the outside of the 8's loops on
+the grass, gapped where a road runs through. Solid: the car hits them as it hits the **tyre wall**
+(the same spring, `pastBarrier` in the map).
+_Avoid_: kerbs (those are **curbs**)
 
 **Curb**:
 The red-and-white edge of an inner track, 1 m wide and flat; it grips like road.

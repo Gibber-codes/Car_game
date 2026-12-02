@@ -18,7 +18,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { apronAt, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
+import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -317,11 +317,10 @@ const makeGrass = (place: Place) => {
   return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
 };
 
-/** How tall and wide a bumper's kerb is, metres. */
-const BUMPER_HEIGHT = 0.16;
-const BUMPER_WIDTH = 0.5;
+/** How tall a bumper is, metres: three tyres, as the wall. */
+const BUMPER_HEIGHT = TYRE_STACK * TYRE_HEIGHT;
 
-/** The bumpers: low kerbs along the aprons' outer edges, in black and white blocks a metre or so long. */
+/** The bumpers: barriers of tyres as deep as the sim's, black with white blocks a metre or so long and a white top band. */
 const makeBumpers = (place: Place) => {
   const pos: number[] = [];
   const col: number[] = [];
@@ -330,7 +329,7 @@ const makeBumpers = (place: Place) => {
     for (let i = 0; i + 1 < line.length; i++) {
       const [ax, ay] = line[i]!, [bx, by] = line[i + 1]!;
       const len = Math.hypot(bx - ax, by - ay) || 1;
-      const [lx, ly] = [(-(by - ay) / len) * (BUMPER_WIDTH / 2), ((bx - ax) / len) * (BUMPER_WIDTH / 2)];
+      const [lx, ly] = [(-(by - ay) / len) * (BUMPER_DEPTH / 2), ((bx - ax) / len) * (BUMPER_DEPTH / 2)];
       const at = (x: number, y: number, side: number, h: number) => [x + lx * side, h, -(y + ly * side)];
       const [a0, a1, b0, b1] = [at(ax, ay, 1, 0), at(ax, ay, -1, 0), at(bx, by, 1, 0), at(bx, by, -1, 0)];
       const [a2, a3, b2, b3] = [at(ax, ay, 1, BUMPER_HEIGHT), at(ax, ay, -1, BUMPER_HEIGHT), at(bx, by, 1, BUMPER_HEIGHT), at(bx, by, -1, BUMPER_HEIGHT)];
@@ -338,8 +337,9 @@ const makeBumpers = (place: Place) => {
       pos.push(...a2, ...a3, ...b3, ...a2, ...b3, ...b2);
       pos.push(...a0, ...a2, ...b2, ...a0, ...b2, ...b0);
       pos.push(...a1, ...b1, ...b3, ...a1, ...b3, ...a3);
-      const { r, g, b } = block++ % 2 ? WHITE : RUBBER;
-      for (let k = 0; k < 18; k++) col.push(r, g, b);
+      const side = block++ % 2 ? WHITE : RUBBER;
+      for (let k = 0; k < 6; k++) col.push(WHITE.r, WHITE.g, WHITE.b);
+      for (let k = 0; k < 12; k++) col.push(side.r, side.g, side.b);
     }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
@@ -423,19 +423,13 @@ export const makeTrack = (place: Place) => {
     group.add(makeTyreWall(place.wall));
   }
   const aprons = place.paths
-    .filter((p) => p.apron || p.runOff)
-    .flatMap((p) => {
-      const edge = p.width / 2 + p.curb + p.grass;
-      const out = edge + (p.apron ?? 0);
-      const widths = apronAt(place, p);
-      // The apron each side, and the run-off on the outside of each bend, laid just over the apron's edge.
-      const runOff = (side: 1 | -1, k: 0 | 1) => {
-        const [a, b] = [side * (out - 0.1), side * (out + (p.runOff ?? 0))].sort((x, y) => x - y);
-        return ribbon(p, { from: a!, to: b!, keep: (i) => widths[i]![k] > (p.apron ?? 0) && widths[(i + 1) % widths.length]![k] > (p.apron ?? 0) }, 0.01);
-      };
-      return [ribbon(p, { from: -out, to: out }, 0.01), ...(p.runOff ? [runOff(1, 0), runOff(-1, 1)] : [])];
+    .filter((p) => p.apron)
+    .map((p) => {
+      const out = p.width / 2 + p.curb + p.grass + p.apron!;
+      return ribbon(p, { from: -out, to: out }, 0.01);
     });
-  if (aprons.length) group.add(new Mesh(merge(aprons), concrete()), makeBumpers(place));
+  if (aprons.length) group.add(new Mesh(merge(aprons), concrete()));
+  if (bumpers(place).length) group.add(makeBumpers(place));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
   const edges = place.paths

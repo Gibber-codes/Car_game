@@ -1,4 +1,4 @@
-import { surfaceAt, wallReach, type Place, type Surface } from "../../map/place";
+import { pastBarrier, surfaceAt, type Place, type Surface } from "../../map/place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -275,7 +275,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   let vy = b.vy + (ax * sin + ay * cos) * h;
   let yawRate = b.yawRate + (mz / car.yawInertia) * h;
 
-  const hit = place.wall && wall ? pushOff(b, car, place.wall, wall) : { fx: 0, fy: 0, mz: 0, corners: NO_CORNERS, hit: 0 };
+  const hit = wall ? pushOff(b, car, place, wall) : { fx: 0, fy: 0, mz: 0, corners: NO_CORNERS, hit: 0 };
   vx += (hit.fx / car.mass) * h;
   vy += (hit.fy / car.mass) * h;
   yawRate += (hit.mz / car.yawInertia) * h;
@@ -293,11 +293,11 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
 
   const yaw = b.yaw + yawRate * h;
   let x = b.x + vx * h, y = b.y + vy * h;
-  // The tyres' bump stop: however hard the hit, no corner ends deeper in than the wall's give. A corner
-  // past it puts the car back to the give and loses its speed into the wall.
-  if (place.wall && wall)
+  // The tyres' bump stop: however hard the hit, no corner ends deeper in the wall or a bumper than the
+  // wall's give. A corner past it puts the car back to the give and loses its speed into the barrier.
+  if (wall)
     for (const [rx, ry] of cornerOffsets(car, yaw)) {
-      const past = pastFace(place.wall, x + rx, y + ry);
+      const past = pastBarrier(place, x + rx, y + ry);
       if (past.depth <= wall.give) continue;
       x += (past.depth - wall.give) * past.nx;
       y += (past.depth - wall.give) * past.ny;
@@ -332,24 +332,17 @@ const cornerOffsets = (car: Tuning["car"], yaw: number) => {
   return ([[front, half], [front, -half], [back, half], [back, -half]] as const).map(([cx, cy]) => [cx * cos - cy * sin, cx * sin + cy * cos] as const);
 };
 
-/** How far (x, y) is past the wall's face, metres (negative inside), from the ellipse's slope there, and the way back in. */
-const pastFace = (face: NonNullable<Place["wall"]>, x: number, y: number) => {
-  const gx = (2 * (x - face.x)) / (face.rx * face.rx), gy = (2 * (y - face.y)) / (face.ry * face.ry);
-  const g = Math.hypot(gx, gy) || 1;
-  return { depth: (wallReach(face, x, y) - 1) / g, nx: -gx / g, ny: -gy / g };
-};
-
 /**
- * The tyre wall's push on the car, world frame: each corner of the body that is past the wall's face
- * is pushed back square to it by a spring and a damper that only ever pushes, so a hit soaks up most
+ * The tyre wall's and the bumpers' push on the car (`pastBarrier`, from the map), world frame: each
+ * corner of the body that is in one is pushed back square to it by a spring and a damper that only ever pushes, so a hit soaks up most
  * of the speed and gives a little back, and is dragged along the face by the scrape. Each corner is
  * tracked on its own, so the back striking after the nose is a hit of its own; `hit` is the fastest a
  * corner struck this substep, m/s, 0 if none did.
  */
-const pushOff = (b: Body, car: Tuning["car"], face: NonNullable<Place["wall"]>, wall: Tuning["wall"]) => {
+const pushOff = (b: Body, car: Tuning["car"], place: Place, wall: Tuning["wall"]) => {
   let fx = 0, fy = 0, mz = 0, hit = 0;
   const corners = cornerOffsets(car, b.yaw).map(([rx, ry], k) => {
-    const { depth, nx, ny } = pastFace(face, b.x + rx, b.y + ry);
+    const { depth, nx, ny } = pastBarrier(place, b.x + rx, b.y + ry);
     const was = b.wall.corners[k] ?? false;
     const vx = b.vx - b.yawRate * ry, vy = b.vy + b.yawRate * rx;
     const toward = -(vx * nx + vy * ny);

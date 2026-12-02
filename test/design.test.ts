@@ -38,9 +38,9 @@ describe("the track from above", () => {
     expect(svg).toContain(`${2 * wall!.ry} m`);
   });
 
-  it("draws the 8's concrete apron, its bumpers and a yellow dashed line for each junction", () => {
+  it("draws the bumpers and a yellow dashed line for each junction, and no concrete apron", () => {
     const svg = planOf(figureEight);
-    expect(svg).toContain(`data-apron="figure 8"`);
+    expect(svg).not.toContain(`data-apron`);
     expect(svg.match(/data-bumper /g)?.length).toBe(bumpers(figureEight).length);
     expect(svg.match(/data-junction /g)?.length).toBe(junctionMarks(figureEight).length);
   });

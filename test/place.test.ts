@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bumpers, eightTurns, figureEight, insideWall, junctionMarks, offsetLine, onRoad, surfaceAt, type Path, type Place, type Point } from "../src/parts/map/place";
+import { BUMPER_DEPTH, bumpers, eightTurns, figureEight, insideWall, junctionMarks, offsetLine, onRoad, pastBarrier, surfaceAt, type Path, type Place, type Point } from "../src/parts/map/place";
 
 /** A point `off` metres to the left of a path `share` of the way along it. */
 const beside = (path: Path, off: number, share = 0.15) => {
@@ -30,40 +30,14 @@ const radii = (path: Path) => {
 };
 
 describe("the figure-8 track", () => {
-  it("a point on the 8's centreline is road; just past its edge is its concrete apron, and past that grass", () => {
+  it("a point on the 8's centreline is road, and grass runs right up to its edges: no concrete anywhere", () => {
     expect(onRoad(figureEight, ...beside(eight, 0))).toBe(true);
-    // A quarter of the way round, on one of its loops: the inside of the bend has the plain apron.
-    const turn = eightTurns.find((t) => Math.sign(t.centre[0]) === Math.sign(beside(eight, 0)[0]))!;
-    const farther = (off: number) => Math.hypot(beside(eight, off)[0] - turn.centre[0], beside(eight, off)[1] - turn.centre[1]);
-    const outside = farther(1) > farther(-1) ? 1 : -1;
-    expect(surfaceAt(figureEight, ...beside(eight, -outside * 10.5))).toBe("concrete");
-    expect(surfaceAt(figureEight, ...beside(eight, -outside * 14))).toBe("grass");
-    // The outside of the bend has the run-off too, then grass before the wall.
-    const out = eight.width / 2 + eight.apron! + eight.runOff!;
-    expect(surfaceAt(figureEight, ...beside(eight, outside * 10.5))).toBe("concrete");
-    expect(surfaceAt(figureEight, ...beside(eight, outside * (out - 0.5)))).toBe("concrete");
-    expect(surfaceAt(figureEight, ...beside(eight, outside * (out + 0.5)))).toBe("grass");
+    for (const side of [1, -1]) for (const off of [9.5, 12, 14]) expect(surfaceAt(figureEight, ...beside(eight, side * off, 0.8))).toBe("grass");
+    expect(figureEight.paths.every((p) => !p.apron)).toBe(true);
+    for (const off of [9.5, -9.5]) for (const p of offsetLine(eight, off)) expect(surfaceAt(figureEight, ...p)).not.toBe("concrete");
   });
 
-  it("the run-off is only on the outside of the loops: round the far end and the tops, not inside, nor on the straights", () => {
-    expect(eight.runOff).toBeGreaterThan(0);
-    for (const turn of eightTurns) {
-      const away = Math.sign(turn.centre[0]);
-      const r = turn.radius + eight.width / 2 + eight.apron! + 2;
-      // Outside the loop at its far end and its top and bottom: concrete.
-      for (const deg of [0, 90, -90]) {
-        const a = (deg * Math.PI) / 180;
-        expect(surfaceAt(figureEight, turn.centre[0] + away * r * Math.cos(a), turn.centre[1] + r * Math.sin(a)), `${turn.name} ${deg}°`).toBe("concrete");
-      }
-      // Inside the loop, as far in: grass.
-      const inner = turn.radius - eight.width / 2 - eight.apron! - 2;
-      expect(surfaceAt(figureEight, turn.centre[0] + away * inner, turn.centre[1])).toBe("grass");
-    }
-    // Beside a straight, past its apron, between the loops: grass.
-    expect(surfaceAt(figureEight, 0, 30)).toBe("grass");
-  });
-
-  it("the road is 18 m wide: just inside its edge is road, just past it concrete", () => {
+  it("the road is 18 m wide: just inside its edge is road, just past it not", () => {
     expect(eight.width).toBe(18);
     expect(onRoad(figureEight, ...beside(eight, 8.9))).toBe(true);
     expect(onRoad(figureEight, ...beside(eight, 9.1))).toBe(false);
@@ -114,9 +88,9 @@ describe("the figure-8 track", () => {
 });
 
 describe("the ground", () => {
-  it("inside the wall, away from the roads and the 8's apron, is grass", () => {
+  it("inside the wall, away from the roads, is grass", () => {
     expect(figureEight.ground).toBe("grass");
-    for (const [x, y] of [[-97, 0], [97, 0], [0, 57], [0, -57], [-45, 0], [45, 0]] as const) expect(surfaceAt(figureEight, x, y), `${x}, ${y}`).toBe("grass");
+    for (const [x, y] of [[-97, 0], [97, 0], [0, -57], [-45, 20], [45, -20], [0, 35]] as const) expect(surfaceAt(figureEight, x, y), `${x}, ${y}`).toBe("grass");
   });
 
   it("a place that doesn't say keeps concrete inside its wall, as the physics tests' yard does", () => {
@@ -126,12 +100,13 @@ describe("the ground", () => {
 });
 
 describe("the drift course", () => {
-  it("is one closed route, its points about a metre apart with no gaps, a few hundred metres round", () => {
-    expect(course.closed).toBe(true);
+  it("is one long route from the 8 back to the 8, its points about a metre apart with no gaps", () => {
+    expect(course.closed).toBe(false);
     const n = course.points.length;
-    for (let i = 0; i < n; i++) expect(gap(course.points[i]!, course.points[(i + 1) % n]!)).toBeLessThan(1.5);
+    for (let i = 0; i + 1 < n; i++) expect(gap(course.points[i]!, course.points[i + 1]!)).toBeLessThan(1.5);
     expect(n).toBeGreaterThan(300);
-    expect(n).toBeLessThan(900);
+    expect(nearestOn(eight, course.points[0]!)).toBeLessThan(1);
+    expect(nearestOn(eight, course.points.at(-1)!)).toBeLessThan(1);
   });
 
   it("is wide enough to slide through, with curbs, and never bends so tight that its inside edge folds", () => {
@@ -140,24 +115,32 @@ describe("the drift course", () => {
     expect(Math.min(...radii(course))).toBeGreaterThan(course.width / 2 + course.curb + 1);
   });
 
-  it("never runs into itself: parts far apart along it are more than a road apart on the ground", () => {
+  it("runs into itself only once, at the loop where it crosses its own way in, inside the right loop", () => {
     const n = course.points.length;
     const clear = course.width + 2 * course.curb + 1;
-    for (let i = 0; i < n; i += 2)
-      for (let j = i + 1; j < n; j += 2) {
-        const along = Math.min(j - i, n - (j - i));
-        if (along > 40) expect(gap(course.points[i]!, course.points[j]!), `points ${i} and ${j}`).toBeGreaterThan(clear);
-      }
+    const close: [number, number][] = [];
+    for (let i = 0; i < n; i++)
+      for (let j = i + 40; j < n; j++) if (gap(course.points[i]!, course.points[j]!) < clear) close.push([i, j]);
+    expect(close.length).toBeGreaterThan(0);
+    // Every close pass is part of the one crossing: within a road's width or so of it, both ways.
+    const [i0, j0] = close[0]!;
+    for (const [i, j] of close) {
+      expect(Math.abs(i - i0), `points ${i} and ${j}`).toBeLessThan(40);
+      expect(Math.abs(j - j0), `points ${i} and ${j}`).toBeLessThan(40);
+    }
+    const right = eightTurns.find((t) => t.centre[0] > 0)!;
+    expect(gap(course.points[i0]!, right.centre)).toBeLessThan(right.radius - eight.width / 2);
   });
 
-  it("crosses the 8 four times, once in each quarter, and winds through both loops, the top and the bottom", () => {
+  it("crosses the 8 three times between its ends, and winds through both loops, the top and the bottom", () => {
     const onEight = course.points.map((p) => nearestOn(eight, p) <= eight.width / 2);
-    const crossings = course.points.filter((_, i) => onEight[i] && !onEight[(i - 1 + onEight.length) % onEight.length]);
-    expect(crossings).toHaveLength(4);
-    expect(new Set(crossings.map(([x, y]) => `${Math.sign(x)},${Math.sign(y)}`)).size).toBe(4);
+    // Leaving the 8 at the start and joining it at the end are not crossings.
+    const from = onEight.indexOf(false), to = onEight.lastIndexOf(false);
+    const crossings = course.points.filter((_, i) => i > from && i <= to && onEight[i] && !onEight[i - 1]);
+    expect(crossings).toHaveLength(3);
     for (const turn of eightTurns) expect(nearestOn(course, turn.centre)).toBeLessThan(16);
-    expect(Math.max(...course.points.map(([, y]) => y))).toBeGreaterThan(40);
-    expect(Math.min(...course.points.map(([, y]) => y))).toBeLessThan(-40);
+    expect(Math.max(...course.points.map(([, y]) => y))).toBeGreaterThan(48);
+    expect(Math.min(...course.points.map(([, y]) => y))).toBeLessThan(-45);
   });
 });
 
@@ -178,8 +161,8 @@ describe("the side roads", () => {
 describe("the junctions and bumpers", () => {
   it("yellow dashes carry the 8's edges over every crossing and join, each on the 8's road and on another", () => {
     const marks = junctionMarks(figureEight);
-    // Four crossings, each over both edges, and two side roads, each over the inside edge.
-    expect(marks).toHaveLength(10);
+    // Three crossings, each over both edges; the course's two ends and the two side roads, each over an edge.
+    expect(marks.length).toBeGreaterThanOrEqual(10);
     for (const m of marks)
       for (const p of m) {
         expect(nearestOn(eight, p)).toBeLessThan(eight.width / 2);
@@ -187,18 +170,39 @@ describe("the junctions and bumpers", () => {
       }
   });
 
-  it("bumpers line the 8's apron inside and outside its loops, at the apron's outer edge, never on a road or past the wall", () => {
-    const points = bumpers(figureEight).flat();
-    expect(points.length).toBeGreaterThan(400);
-    const edge = eight.width / 2 + (eight.apron ?? 0);
+  it("bumpers stand off the outside of the 8's loops, on grass, clear of every road and of the wall", () => {
+    const lines = bumpers(figureEight);
+    const points = lines.flat();
+    expect(points.length).toBeGreaterThan(100);
+    const off = eight.width / 2 + eight.bumpers! + BUMPER_DEPTH / 2;
     for (const p of points) {
-      expect(surfaceAt(figureEight, ...p)).not.toBe("tarmac");
+      expect(surfaceAt(figureEight, ...p)).toBe("grass");
       expect(insideWall(figureEight, ...p)).toBe(true);
-      expect(nearestOn(eight, p)).toBeGreaterThan(edge - 0.6);
+      expect(nearestOn(eight, p)).toBeGreaterThan(off - 0.6);
+      for (const o of figureEight.paths.slice(1)) expect(nearestOn(o, p)).toBeGreaterThan(o.width / 2 + o.curb + BUMPER_DEPTH / 2);
     }
+    // Outside each loop, never inside one.
     for (const turn of eightTurns) {
-      expect(points.some(([x, y]) => Math.hypot(x - turn.centre[0], y - turn.centre[1]) > 40)).toBe(true);
-      expect(points.some(([x, y]) => Math.hypot(x - turn.centre[0], y - turn.centre[1]) < 30)).toBe(true);
+      const mine = points.filter(([x]) => Math.sign(x) === Math.sign(turn.centre[0]));
+      expect(mine.length).toBeGreaterThan(20);
+      for (const [x, y] of mine) expect(Math.hypot(x - turn.centre[0], y - turn.centre[1])).toBeGreaterThan(turn.radius + eight.width / 2);
     }
+  });
+
+  it("are solid: pastBarrier finds a point on a bumper's middle line inside it, pointing out, and one clear of it outside", () => {
+    const line = bumpers(figureEight)[0]!;
+    const [a, b] = [line[2]!, line[3]!];
+    const mid: Point = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const inside = pastBarrier(figureEight, ...mid);
+    expect(inside.depth).toBeCloseTo(BUMPER_DEPTH / 2, 1);
+    // Two metres to one side, square to the line: clear.
+    const len = gap(a, b);
+    const side: Point = [mid[0] - ((b[1] - a[1]) / len) * 2, mid[1] + ((b[0] - a[0]) / len) * 2];
+    expect(pastBarrier(figureEight, ...side).depth).toBeLessThan(0);
+    // Half a metre to that side, in it, pushed that way.
+    const near: Point = [mid[0] - ((b[1] - a[1]) / len) * 0.5, mid[1] + ((b[0] - a[0]) / len) * 0.5];
+    const push = pastBarrier(figureEight, ...near);
+    expect(push.depth).toBeCloseTo(BUMPER_DEPTH / 2 - 0.5, 1);
+    expect(push.nx * (near[0] - mid[0]) + push.ny * (near[1] - mid[1])).toBeGreaterThan(0);
   });
 });

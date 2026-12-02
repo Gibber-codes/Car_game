@@ -494,6 +494,40 @@ describe("concrete", () => {
   });
 });
 
+describe("bumpers", () => {
+  /** A ring road 20 m round the middle of a big yard, with bumpers standing 2 m off its outside, or none. */
+  const ring = (withBumpers: boolean): Place => ({
+    paths: [{
+      name: "ring",
+      points: Array.from({ length: 126 }, (_, i) => [20 * Math.cos((2 * Math.PI * i) / 126), 20 * Math.sin((2 * Math.PI * i) / 126)] as const),
+      closed: true, width: 8, curb: 0, grass: 0, ...(withBumpers ? { bumpers: 2 } : {}),
+    }],
+    grassGrip: 0.55, cones: [], spawn: { x: 0, y: 0, yaw: 0 }, wall: { x: 0, y: 0, rx: 80, ry: 80 },
+  });
+  /** Straight out across the ring at 15 m/s, off the throttle, for three seconds: the furthest the car's middle gets and the hardest it struck. */
+  const runOut = (place: Place) => {
+    let sim = createSim(tuning, place, { x: 18, y: 0, yaw: 0, speed: 15 });
+    let furthest = 0, impact = 0;
+    for (let i = 0; i < 3 * 60; i++) {
+      sim = stepSim(sim, idle, 1 / 60);
+      furthest = Math.max(furthest, readSim(sim).position.x);
+      impact = Math.max(impact, readSim(sim).wall.impact);
+    }
+    return { furthest, impact };
+  };
+
+  it("are solid like the tyre wall: run straight at them, the car is stopped on the road's side, never through", () => {
+    const bumper = 20 + 4 + 2; // their road-side face
+    const hit = runOut(ring(true));
+    // The nose is about 2 m ahead of the middle: it stops within a soft half metre of the face.
+    expect(hit.furthest).toBeLessThan(bumper - 1.4);
+    expect(hit.furthest).toBeGreaterThan(bumper - 3);
+    expect(hit.impact).toBeGreaterThan(10);
+    // Without them the same run goes well past where they stood.
+    expect(runOut(ring(false)).furthest).toBeGreaterThan(bumper + 5);
+  });
+});
+
 describe("the tyre wall", () => {
   it("into the wall at 15 m/s the car stops, rebounds a little and stays inside the oval", () => {
     let sim = createSim(tuning, yard, { x: 52, y: 0, yaw: 0, speed: 15 });
