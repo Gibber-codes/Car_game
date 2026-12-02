@@ -40,4 +40,5 @@ half of the screen, below the top row, is cut into sections in the same places: 
 (30vh) with the Handbrake above them to the top row; Throttle at the outer bottom (46vh) with the Clutch
 kick above it, and the Brake beside both, top to bottom. Edge to edge with 6 px gaps, see-through, a faint
 edge and a small name. A thumb anywhere on its side now holds something. Brake with the steering and
-Mirror move the sections as they moved the buttons.
+Mirror move the sections as they moved the buttons. Each side takes its outer 36% of the width (`--side` in `hud.css`),
+leaving the middle clear so the car is never behind an area (Gabriel, the same day).
