@@ -23,8 +23,10 @@ your hands with the other"._
   than a lift and a press.
 - The flick ends on a lift because the Handbrake sits right above the steering: a quick slide up onto
   it is the same move as a flick until the thumb either stays or lifts. Yanking the Handbrake must
-  never shift. The cost: shifting lifts the steering thumb for a moment, and a flick up from the
-  steering crosses the Handbrake for a frame or two.
+  never shift. The cost: shifting lifts the steering thumb for a moment. A thumb slid up onto the
+  button above the steering holds it only once it has stayed there `FLICK.ms` (150 ms), so a flick
+  that crosses it never pulls it; a press straight onto it holds at once.
+- Each flick is handed to the game as one read with the shift on, so a long frame never drops one.
 
 ## What it leaves open
 

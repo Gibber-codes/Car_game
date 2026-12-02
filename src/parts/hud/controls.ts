@@ -11,26 +11,33 @@ import { FLICK, flickOf, pick, type Sample } from "./thumb";
  */
 const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" | "down") => void) => {
   // Each finger, latest down last: its side, the button it holds, its latest moves for the flick.
-  const fingers = new Map<number, { side: number; on: HTMLElement | null; path: Sample[] }>();
+  const fingers = new Map<number, { side: number; on: HTMLElement | null; slid: boolean; since: number; path: Sample[] }>();
   const every = sides().flat();
   const holding = () => new Set([...fingers.values()].map((f) => f.on));
   const show = () => {
     const held = holding();
     for (const el of every) el.classList.toggle("down", held.has(el));
   };
-  const place = (f: { side: number; on: HTMLElement | null }, x: number, y: number) => {
+  const place = (f: { side: number; on: HTMLElement | null; slid: boolean; since: number }, x: number, y: number, t: number) => {
     const els = sides()[f.side]!;
     const boxes = els.map((el, i) => {
       const r = el.getBoundingClientRect();
       return { id: String(i), left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     });
     const id = pick(boxes, x, y);
-    f.on = id === null ? null : els[Number(id)]!;
+    const on = id === null ? null : els[Number(id)]!;
+    if (on !== f.on) [f.on, f.slid, f.since] = [on, true, t];
   };
   for (const el of every) {
     el.addEventListener("pointerdown", (e) => {
       fingers.delete(e.pointerId);
-      fingers.set(e.pointerId, { side: sides().findIndex((s) => s.includes(el)), on: el, path: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
+      fingers.set(e.pointerId, {
+        side: sides().findIndex((s) => s.includes(el)),
+        on: el,
+        slid: false,
+        since: e.timeStamp,
+        path: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
+      });
       // The finger's moves keep coming here once it slides off this button, until it lifts.
       try {
         el.setPointerCapture(e.pointerId);
@@ -40,7 +47,7 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
     el.addEventListener("pointermove", (e) => {
       const f = fingers.get(e.pointerId);
       if (!f) return;
-      place(f, e.clientX, e.clientY);
+      place(f, e.clientX, e.clientY, e.timeStamp);
       // Kept back to one sample older than a flick's length, which says where the thumb was then.
       const old = f.path.findLastIndex((p) => p.t <= e.timeStamp - FLICK.ms);
       f.path = [...f.path.slice(Math.max(old, 0)), { x: e.clientX, y: e.clientY, t: e.timeStamp }];
@@ -58,7 +65,12 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
       });
   }
   return {
-    holds: (el: HTMLElement) => (holding().has(el) ? 1 : 0),
+    /**
+     * Whether a finger holds `el`; one slid onto it counts only after `settle` ms there, so a thumb
+     * that only crosses it (a Gear flick up across the Handbrake) never pulls it.
+     */
+    holds: (el: HTMLElement, settle = 0) =>
+      [...fingers.values()].some((f) => f.on === el && (!f.slid || performance.now() - f.since >= settle)) ? 1 : 0,
     /** The latest finger down on any of `els`. */
     latest: (els: HTMLElement[]) => [...fingers.values()].reverse().find((f) => f.on !== null && els.includes(f.on))?.on,
   };
@@ -83,8 +95,6 @@ export interface Buttons {
 const MANUAL_KEY = "drift-sim.manualGears";
 const BRAKE_HANDS_KEY = "drift-sim.brakeHands";
 const MIRROR_KEY = "drift-sim.mirror";
-/** How long a Gear flick holds its shift, ms: the Driver shifts once on the press, whatever the frame rate. */
-const SHIFT_MS = 60;
 
 /** A setting kept on this phone; one never set, or on a phone that blocks saved settings, is `fresh`. */
 const kept = (key: string, fresh = false) => ({
@@ -160,33 +170,48 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
 
   const HANDS = 0;
-  const shiftTill = { up: -Infinity, down: -Infinity };
+  // Each Gear flick is owed to the game as one read with the shift on, then one with it off, so the
+  // Driver sees a fresh press for every flick, however long the frames.
+  const owed = { up: 0, down: 0 };
+  const gave = { up: false, down: false };
   const touch = thumbs(
     () => [
       [b.steerLeft, b.steerRight, brakeHands ? b.brake : b.handbrake],
       [b.throttle, b.clutchKick, brakeHands ? b.handbrake : b.brake],
     ],
     (side, way) => {
-      if (side === HANDS && manual) shiftTill[way] = performance.now() + SHIFT_MS;
+      if (side === HANDS && manual) owed[way]++;
     },
   );
   const steering = () => {
     const on = touch.latest([b.steerLeft, b.steerRight]);
     return on === b.steerLeft ? 1 : on === b.steerRight ? -1 : 0;
   };
-  const flicked = (way: "up" | "down") => performance.now() < shiftTill[way];
+  const flicked = (way: "up" | "down", take: boolean) => {
+    if (!take) return gave[way];
+    gave[way] = !gave[way] && owed[way] > 0;
+    if (gave[way]) owed[way]--;
+    return gave[way];
+  };
+  // The button above the steering: a thumb crossing it on a flick up must not pull it.
+  const above = () => (brakeHands ? b.brake : b.handbrake);
+  const settle = (el: HTMLElement) => (el === above() ? FLICK.ms : 0);
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
 
+  const controls = (take: boolean): Controls => ({
+    steer: steering() || key("a", "arrowleft") - key("d", "arrowright"),
+    throttle: Math.max(touch.holds(b.throttle), key("w", "arrowup")),
+    brake: Math.max(touch.holds(b.brake, settle(b.brake)), key("s", "arrowdown")),
+    handbrake: Math.max(touch.holds(b.handbrake, settle(b.handbrake)), key(" ")),
+    clutchKick: touch.holds(b.clutchKick) === 1 || key("c") === 1,
+    manualGears: manual,
+    shiftUp: manual && (flicked("up", take) || key("e") === 1),
+    shiftDown: manual && (flicked("down", take) || key("q") === 1),
+  });
   return {
-    read: (): Controls => ({
-      steer: steering() || key("a", "arrowleft") - key("d", "arrowright"),
-      throttle: Math.max(touch.holds(b.throttle), key("w", "arrowup")),
-      brake: Math.max(touch.holds(b.brake), key("s", "arrowdown")),
-      handbrake: Math.max(touch.holds(b.handbrake), key(" ")),
-      clutchKick: touch.holds(b.clutchKick) === 1 || key("c") === 1,
-      manualGears: manual,
-      shiftUp: manual && (flicked("up") || key("e") === 1),
-      shiftDown: manual && (flicked("down") || key("q") === 1),
-    }),
+    /** The controls for the next step of the game: each Gear flick is handed over once. */
+    read: () => controls(true),
+    /** The same, for a look from outside (the phone tests, the console), taking nothing. */
+    peek: () => controls(false),
   };
 };

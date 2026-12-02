@@ -142,10 +142,14 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const snapping = !kick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
   const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? d.kickInPerSecond : d.clutchInPerSecond) * h);
   // Driving on grip the wheelspin limit keeps Throttle from lighting up the rears, as a road car's
-  // traction control does; a Clutch kick, the Handbrake a Feint or a slide lets them loose (decision 0012).
+  // traction control does; a Clutch kick, the Handbrake, a Feint or a slide lets them loose (decision 0012).
+  // A Feint is the wheel swung across after only a moment on the other side; a correction out of a
+  // held bend is not one. A slide counts only rolling forward faster than the tyres' slip floor, where
+  // body slip means a slide and not a reverse or a crawl.
   const side = Math.sign(c.steer);
   const feint = side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
-  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
+  const sliding = seen.forward > car.tyre.clampSpeed && Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
+  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || sliding;
   const loose = breaking ? d.helps.tractionHoldSeconds : Math.max(0, was.loose - h);
 
   return {
@@ -168,7 +172,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     settling,
     loose,
     steerSide: side || was.steerSide,
-    sideAge: side ? 0 : was.sideAge + h,
+    sideAge: side !== 0 && side !== was.steerSide ? 0 : was.sideAge + h,
   };
 };
 

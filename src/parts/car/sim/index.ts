@@ -36,7 +36,7 @@ export interface Tuning {
     steerSpeedDeg: number;
     /** Up to this speed, m/s, the whole lock is there; above it, it shrinks with the square of the speed. */
     steerFullLockSpeed: number;
-    /** At speed the front wheels turn no further than this past the way the front axle is travelling, degrees: about the tyres' peak slip angle. */
+    /** Past this much slip at the rear axle, degrees, the back counts as sliding: the steering then lets the fronts follow it (counter-steer). */
     steerSlipDeg: number;
     /** At speed, how far past the way the front axle travels the Player's full wheel may still turn the fronts, degrees: near the tyres' peak slip, so full lock corners at the limit of grip. */
     steerGripDeg: number;
@@ -115,7 +115,7 @@ export interface Tuning {
       /** The wheelspin limit stands aside past this much body slip, degrees, and for tractionHoldSeconds after a Clutch kick or the Handbrake, so a Drift once started is the Player's. */
       tractionOffDeg: number;
       tractionHoldSeconds: number;
-      /** A Feint: the wheel swung from one side to the other within feintSeconds, faster than feintSpeed m/s, also lets the rears loose. */
+      /** A Feint: the wheel swung across after no more than feintSeconds on the other side, faster than feintSpeed m/s, also lets the rears loose. */
       feintSeconds: number;
       feintSpeed: number;
     };
@@ -184,7 +184,7 @@ export interface Driven {
   settling: boolean;
   /** Seconds left that the wheelspin limit stands aside after a Clutch kick, the Handbrake or a slide. */
   loose: number;
-  /** The side the wheel was last turned to (+1 left, -1 right, 0 never), and how long since it was held there, for the Feint. */
+  /** The side the wheel was last turned to (+1 left, -1 right, 0 never), and seconds since it came onto that side, for the Feint. */
   steerSide: number;
   sideAge: number;
 }

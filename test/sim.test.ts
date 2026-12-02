@@ -1144,6 +1144,8 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
   const worst = (run: ReturnType<typeof script>) => Math.max(...run.map(slipOf));
   const rearSpin = (s: ReturnType<typeof readSim>) => (s.wheels.rearLeft.slipRatio + s.wheels.rearRight.slipRatio) / 2;
   // Manual gears, a tap up into second first, where a driver takes these corners.
+  // A dab the other way, well inside feintSeconds.
+  const FEINT_HOLD = tuning.driver.helps.feintSeconds * 0.8;
   const second = (at: (t: number) => Partial<Controls>, seconds: number, speed: number) => {
     const run = script((t) => ({ manualGears: true, shiftUp: t < 0.02, ...at(t) }), seconds, speed);
     expect(run.at(-1)!.engine.gear).toBe(2);
@@ -1166,8 +1168,19 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
   it("a Clutch kick, the Handbrake or a Feint in that corner starts a slide", () => {
     expect(worst(corner((t) => ({ clutchKick: t > 0.6 && t < 0.8 })))).toBeGreaterThan(25);
     expect(worst(corner((t) => ({ handbrake: t > 0.5 && t < 0.8 ? 1 : 0 })))).toBeGreaterThan(25);
-    const feint = second((t) => ({ steer: t < 0.6 ? -1 : 1, throttle: t > 0.4 && t < 0.7 ? 0 : 1 }), 2.5, 14);
+    const feint = second((t) => ({ steer: t < FEINT_HOLD ? -1 : 1, throttle: t > 0.3 && t < 0.6 ? 0 : 1 }), 2.5, 14);
     expect(worst(feint)).toBeGreaterThan(25);
+  });
+
+  it("a correction out of a held bend is no Feint: full Throttle keeps its line", () => {
+    const corrected = second((t) => ({ steer: t < 1.5 ? 1 : -1, throttle: 1 }), 2.5, 12);
+    expect(worst(corrected)).toBeLessThan(10);
+  });
+
+  it("rolling backwards or at a crawl, body slip never lifts the wheelspin limit", () => {
+    const backing = script((t) => (t < 1.5 ? { brake: 1 } : { brake: 1, steer: 1 }), 3, 0);
+    expect(backing.at(-1)!.velocity.forward).toBeLessThan(-0.5);
+    expect(backing.at(-1)!.driven.loose).toBe(0);
   });
 
   it("at town speeds held full over turns as tight as the tyres allow", () => {

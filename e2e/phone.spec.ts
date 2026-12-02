@@ -251,6 +251,24 @@ test("a quick slide up onto the Handbrake, held, pulls it and never shifts", asy
   expect((await game(page)).snapshot.engine.gear).toBe(1);
 });
 
+test("a thumb that only crosses the Handbrake on a flick up never pulls it", async ({ page }) => {
+  await page.goto("/");
+  const pulled = await page.evaluate(() => {
+    const steer = document.querySelector<HTMLElement>('[data-testid="steer-left"]')!.getBoundingClientRect();
+    const hand = document.querySelector<HTMLElement>('[data-testid="handbrake"]')!.getBoundingClientRect();
+    const el = document.querySelector<HTMLElement>('[data-testid="steer-left"]')!;
+    const x = steer.left + steer.width / 2;
+    const at = (type: string, y: number) => el.dispatchEvent(new PointerEvent(type, { pointerId: 8, pointerType: "touch", clientX: x, clientY: y, bubbles: true }));
+    at("pointerdown", steer.top + steer.height / 2);
+    at("pointermove", hand.top + hand.height / 2);
+    const g = (window as unknown as { driftSim: { controls(): { handbrake: number } } }).driftSim;
+    const during = g.controls().handbrake;
+    at("pointerup", hand.top + hand.height / 2);
+    return during;
+  });
+  expect(pulled).toBe(0);
+});
+
 test("one thumb slides from ◀ to ▶ and up onto the Handbrake without lifting", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);

@@ -11,10 +11,12 @@ start from a Clutch kick, the Handbrake or "whipping your back end", the **Feint
   (`wheelspinLimit` 0.08), like a road car's traction control: full Throttle from a standstill pulls
   away with the rears a little faster than the road, not a Burnout. It stands aside for
   `tractionHoldSeconds` (1 s) after a **Clutch kick**, the Handbrake or a **Feint**, and while the
-  car slides more than `tractionOffDeg` (10°), so a **Drift** once started is the Player's to hold.
+  car slides more than `tractionOffDeg` (10°) rolling forward faster than the tyres' `clampSpeed`
+  (never reversing or at a crawl), so a **Drift** once started is the Player's to hold.
   The Line lock's Burnout is untouched.
-- **A Feint**: the wheel swung from one side to the other within `feintSeconds` (0.3 s), faster than
-  `feintSpeed` (8 m/s).
+- **A Feint**: the wheel swung across after no more than `feintSeconds` (0.3 s) on the other side,
+  faster than `feintSpeed` (8 m/s). Straightening out of a bend held longer is no Feint (a review
+  found every swap counted, so any correction lifted the limit).
 - **The rears grip as well as the fronts** (`rearGrip` 1, was 0.94), so full Throttle held through
   a corner keeps its line.
 - **More steering at town speeds.** The whole lock is there up to `steerFullLockSpeed` (5 m/s, was
