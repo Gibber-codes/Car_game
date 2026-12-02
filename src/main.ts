@@ -3,6 +3,8 @@ import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
 import { mountHud } from "./parts/hud/hud";
 import { lockLandscapeOnFirstTouch } from "./landscape";
+import { stopZoom } from "./noZoom";
+import { setUpInstall, stayAwake } from "./install";
 import { figureEight } from "./parts/map/place";
 import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
@@ -10,8 +12,11 @@ import { createSound, type Store } from "./sound";
 import { createScene } from "./view/scene";
 
 
+stopZoom();
 lockLandscapeOnFirstTouch();
 const hud = mountHud(document.body);
+setUpInstall(hud.install);
+stayAwake();
 
 const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));

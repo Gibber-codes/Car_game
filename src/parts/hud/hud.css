@@ -37,4 +37,7 @@
 .sheet > div { background: #1a1d24; border-radius: 16px; padding: 18px 22px; min-width: 260px; display: grid; gap: 14px; }
 .sheet label { display: flex; align-items: center; gap: 10px; font-size: 17px; }
 .sheet input { width: 22px; height: 22px; }
+.install { display: grid; gap: 8px; }
+.install[hidden], .install [hidden] { display: none; }
+.install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }

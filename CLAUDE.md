@@ -52,6 +52,12 @@ Shared by every part, in `src/`:
 - `main.ts`: wires the parts into the game screen.
 - `view/scene.ts`: the 3D scene and the Chase cam, no renderer; it places the map's track and the
   car's model.
+- `noZoom.ts`: stops the page zooming on a phone (a pinch from two thumbs on the buttons, a quick
+  second tap, a long press's menu), which iOS Safari allows whatever the viewport tag says.
+- `install.ts`: the game on the home screen: registers the service worker, the Install row in
+  Settings (Chrome's prompt, or the iPhone's Share then Add to Home Screen), and keeps the screen on.
+  `serviceWorker.ts` (beside `vite.config.ts`) writes `sw.js` into the build, keeping every file
+  so the installed game plays with no signal; the icons are in `public/`.
 - `tuning.json`: every number (the Tuning), first guesses until tuned.
 - `sound.ts`: the Sound, made in code with Web Audio (no sound files): the engine note (rpm / 30
   Hz), tyre squeal from the slip on tarmac, a clunk on each gear change, and a thump when the car

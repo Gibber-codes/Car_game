@@ -2,3 +2,20 @@
 [build]
   command = "npm run build"
   publish = "dist"
+
+# The service worker is checked on every visit, so a new build reaches an installed game.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+
+# Hashed names never change, so they keep for a year.
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"

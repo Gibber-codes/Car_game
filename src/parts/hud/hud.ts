@@ -27,6 +27,10 @@ const MARKUP = `
     <div>
       <label><input type="checkbox" data-testid="manual-gears" /> Manual gears</label>
       <label><input type="checkbox" data-testid="sound" /> Sound</label>
+      <div class="install" data-testid="install" hidden>
+        <button type="button" data-testid="install-game">Install the game</button>
+        <p data-testid="install-ios">To install: tap Share, then Add to Home Screen.</p>
+      </div>
       <button type="button" data-testid="close-settings">Close settings</button>
     </div>
   </div>`;
@@ -59,5 +63,10 @@ export const mountHud = (root: HTMLElement) => {
     driftScore: el("drift-score"),
     driftSpeed: el("drift-speed"),
   };
-  return { buttons, gauges, sound: el<HTMLInputElement>("sound") };
+  return {
+    buttons,
+    gauges,
+    sound: el<HTMLInputElement>("sound"),
+    install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
+  };
 };
