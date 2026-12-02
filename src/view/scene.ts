@@ -22,6 +22,13 @@ export const MAX_TURN_PER_FRAME = 1.2;
 // The Chase cam's numbers, guesses to tune by feel.
 const CHASE = tuning.chase;
 
+/**
+ * How far the body leans on its springs, radians per m/s² of the car's acceleration: it rolls away from
+ * a turn and squats under Throttle, dives under Brake, so the car is seen to carry its weight (decision 0012).
+ * About 3° of roll and 1.5° of pitch at 1 g, as a road car's; at most `LEAN.most`.
+ */
+export const LEAN = { roll: 0.0055, pitch: 0.0028, most: 0.09 };
+
 /** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y) becomes (x, 0, -y). */
 const toThree = (o: Object3D, x: number, y: number, yaw: number) => {
   o.position.set(x, 0, -y);
@@ -76,7 +83,7 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     return cone;
   });
 
-  const { car, wheels } = makeCar(shape);
+  const { car, body, wheels } = makeCar(shape);
   scene.add(car);
   const lock = (shape.steerLockDeg * Math.PI) / 180;
 
@@ -92,6 +99,9 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
   const update = (snap: Snapshot, dt: number) => {
     const { x, y, yaw } = snap.drawn;
     toThree(car, x, y, yaw);
+    // The car's frame has z to its right, so a turn left (accel.left +) rolls the top that way, and Throttle lifts the nose.
+    body.rotation.x = clamp(snap.accel.left * LEAN.roll, -LEAN.most, LEAN.most);
+    body.rotation.z = clamp(snap.accel.forward * LEAN.pitch, -LEAN.most, LEAN.most);
     // The fronts show the Player's wheel times full lock (the snapshot has no front wheel angle yet).
     wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = snap.driven.steer * lock;
     for (const name of WHEEL_NAMES) {
@@ -115,5 +125,5 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     camera.updateProjectionMatrix();
   };
 
-  return { scene, camera, car, wheels, cones, update, resize };
+  return { scene, camera, car, body, wheels, cones, update, resize };
 };

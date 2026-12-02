@@ -112,6 +112,12 @@ with full throttle, so the revs climb; sliding the thumb down onto Throttle snap
 off without the slide lets the clutch back in gently.
 _Avoid_: clutch dump, kick button
 
+**Feint**:
+Swinging the steering from one side to the other at speed with Throttle on, to throw the back out and
+start a **Drift**, as a rally driver's Scandinavian flick does. One of the three ways the **Player**
+breaks the car loose, with the **Clutch kick** and the Handbrake ([decision 0012](decisions/0012-road-grip-until-broken-loose.md)).
+_Avoid_: flick (that is the **Gear flick**), swing, pendulum
+
 **Burnout**:
 The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
 and Throttle together and the **Line lock** does the rest.

@@ -67,9 +67,14 @@ const makeWheel = (r: number, parts: ReturnType<typeof wheelParts>): WheelModel 
   return { pivot, spinner };
 };
 
-/** The car's model with its origin at the centre of mass on the ground, where the simulation's position is. */
+/**
+ * The car's model with its origin at the centre of mass on the ground, where the simulation's position is.
+ * `body` holds everything but the wheels, so it can lean on its springs while the wheels stay on the road.
+ */
 export const makeCar = (shape: CarShape) => {
   const car = new Group();
+  const body = new Group();
+  car.add(body);
   const r = shape.wheelRadius;
   const toFront = shape.wheelbase * (1 - shape.frontWeight);
   const toRear = shape.wheelbase * shape.frontWeight;
@@ -91,7 +96,7 @@ export const makeCar = (shape: CarShape) => {
   const lowH = deckBottom - sill;
   const lowY = (sill + deckBottom) / 2;
   const span = (from: number, to: number, m: Material, w: number) => box(to - from, lowH, w, m, (from + to) / 2, lowY);
-  car.add(
+  body.add(
     // The deck over the wheels, full width and length.
     box(length, deckTop - deckBottom, width, paint, mid, (deckBottom + deckTop) / 2),
     // Below it: a narrow core all along, and full-width sills and aprons wherever no wheel is.
@@ -122,5 +127,5 @@ export const makeCar = (shape: CarShape) => {
     car.add(wheel.pivot);
     wheels[name] = wheel;
   }
-  return { car, wheels };
+  return { car, body, wheels };
 };

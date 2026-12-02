@@ -74,7 +74,7 @@ const DEG = Math.PI / 180;
  * The front wheels' angle, radians (+ left), for the wheel `steer` (-1..1) with the front axle
  * travelling at (forward, left) m/s. At a crawl the whole lock is there. At speed a real driver
  * winds on only as much as the tyres can use, so the lock shrinks with speed and the wheels turn
- * no further than about the tyres' peak slip angle past the way the front axle is travelling: held
+ * no further than steerGripDeg (about the tyres' peak slip) past the way the front axle is travelling: held
  * full over, the car corners at the limit of its grip instead of ploughing on with the fronts scrubbing.
  * The limit only ever takes lock away, never turns the wheels against the Player, and steering
  * towards the slide (counter-steer) has all of it.
@@ -86,7 +86,7 @@ export const steerAngle = (car: Tuning["car"], steer: number, forward: number, l
   if (want === 0 || speed <= car.steerFullLockSpeed) return want;
   // Reversing, the front axle's line of travel is measured end for end, so the same limit holds.
   const travel = Math.atan2(forward < 0 ? -left : left, speed);
-  const allow = Math.max(car.steerSlipDeg * DEG, lock * (car.steerFullLockSpeed / speed) ** 2);
+  const allow = Math.max(car.steerGripDeg * DEG, lock * (car.steerFullLockSpeed / speed) ** 2);
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 

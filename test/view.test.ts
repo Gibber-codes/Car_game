@@ -34,6 +34,21 @@ describe("the 3D view", () => {
     expect(screenX(view, nose)).toBeLessThan(-0.02);
   });
 
+  it("the body leans on its springs: away from a turn, back under Throttle, forward under Brake (decision 0012)", () => {
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    // Where a point on the body is drawn, in the car's own frame (x forward, y up, z to its right).
+    const drawn = (accel: { forward: number; left: number }, p: Vector3) => {
+      view.update({ ...at(0, 0, 0), accel }, 0);
+      return view.car.worldToLocal(view.body.localToWorld(p.clone()));
+    };
+    const roof = new Vector3(0, 1.4, 0), nose = new Vector3(2, 0.6, 0);
+    expect(drawn({ forward: 0, left: 0 }, roof).z).toBeCloseTo(0);
+    // Turning left at about 0.9 g the roof leans out to the right.
+    expect(drawn({ forward: 0, left: 9 }, roof).z).toBeGreaterThan(0.05);
+    expect(drawn({ forward: 6, left: 0 }, nose).y).toBeGreaterThan(nose.y + 0.025);
+    expect(drawn({ forward: -8, left: 0 }, nose).y).toBeLessThan(nose.y - 0.03);
+  });
+
   it("the Chase cam turns the short way when the car's heading wraps past half a turn", () => {
     const view = createScene(figureEight, 16 / 9, tuning.car);
     view.update(at(0, 0, 3.1), 0);

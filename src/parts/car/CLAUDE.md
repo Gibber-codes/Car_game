@@ -8,10 +8,10 @@ The one car: how it drives and how it looks.
   combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts`
   (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver:
   steering, pedals, clutch and the Player's Clutch kick, gears, reverse, Line lock, and its helps: self-aligning steer, the spin
-  guard, the wheelspin limit). Its numbers are in `src/tuning.json`.
+  guard, the wheelspin limit, on until a Clutch kick, the Handbrake or a Feint lets the rears loose, decision 0012). Its numbers are in `src/tuning.json`.
 - `model.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no
   outside asset or licence). Its fronts show the Player's wheel times full lock, all four spin
-  with the sim's wheel spin.
+  with the sim's wheel spin; `body` (all but the wheels) is what the game leans on its springs.
 - `carView.ts`: the car on a turntable, steered and rolled.
 - `page.ts`: `showCar`, the car's section: the turntable, its Steer and roll knobs, and its sizes.
   The Car page (`/car.html`) and the Style guide both use it.

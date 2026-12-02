@@ -38,6 +38,8 @@ export interface Tuning {
     steerFullLockSpeed: number;
     /** At speed the front wheels turn no further than this past the way the front axle is travelling, degrees: about the tyres' peak slip angle. */
     steerSlipDeg: number;
+    /** At speed, how far past the way the front axle travels the Player's full wheel may still turn the fronts, degrees: near the tyres' peak slip, so full lock corners at the limit of grip. */
+    steerGripDeg: number;
     /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
     brakeNm: number;
     brakeBias: number;
@@ -110,6 +112,12 @@ export interface Tuning {
       spinGuardDeg: number;
       /** The wheelspin limit: the throttle is cut as the rears spin this much faster than the road. 1 is off. */
       wheelspinLimit: number;
+      /** The wheelspin limit stands aside past this much body slip, degrees, and for tractionHoldSeconds after a Clutch kick or the Handbrake, so a Drift once started is the Player's. */
+      tractionOffDeg: number;
+      tractionHoldSeconds: number;
+      /** A Feint: the wheel swung from one side to the other within feintSeconds, faster than feintSpeed m/s, also lets the rears loose. */
+      feintSeconds: number;
+      feintSpeed: number;
     };
   };
   /** The tyre wall: each of the car's corners pushed back by a soft spring and damper, and dragged along it. */
@@ -174,6 +182,11 @@ export interface Driven {
   kickHeld: boolean;
   snapping: boolean;
   settling: boolean;
+  /** Seconds left that the wheelspin limit stands aside after a Clutch kick, the Handbrake or a slide. */
+  loose: number;
+  /** The side the wheel was last turned to (+1 left, -1 right, 0 never), and how long since it was held there, for the Feint. */
+  steerSide: number;
+  sideAge: number;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -223,6 +236,8 @@ export interface Snapshot {
   engine: { rpm: number; gear: number; clutch: number; lineLock: boolean };
   /** The Drift meter: whether a Drift is on, its Drift angle (radians, + travelling left of where it points), speed (m/s) and score. */
   meter: { active: boolean; angle: number; speed: number; score: number };
+  /** The body's acceleration along and across where it points (forward +, left +), m/s², smoothed as the load moves: the body leans with it. */
+  accel: { forward: number; left: number };
   wall: WallContact;
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
   drawn: { x: number; y: number; yaw: number };
@@ -248,7 +263,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
-    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, settling: false,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
@@ -307,6 +322,7 @@ export const readSim = (sim: Sim): Snapshot => {
     wheels: b.wheels,
     meter: { active: sim.meter.active, angle: driftAngle(forward, left, sim.tuning.meter), speed: Math.hypot(forward, left), score: sim.meter.score },
     engine: { rpm: b.engineSpin * RPM, gear: sim.driven.gear, clutch: sim.driven.clutch, lineLock: sim.driven.lineLock },
+    accel: { forward: b.ax, left: b.ay },
     wall: { touching: b.wall.touching, impact: sim.impact },
     drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };

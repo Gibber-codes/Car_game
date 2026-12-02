@@ -54,8 +54,8 @@ const spinGuard = (helps: Helps, car: Tuning["car"], seen: Seen, gear: number) =
 };
 
 /** The wheelspin limit: the most throttle the Driver lets through as the rears spin faster than the road; 1 or more is off. */
-const wheelspinCap = (helps: Helps, seen: Seen) =>
-  helps.wheelspinLimit >= 1 ? 1 : clamp01(1 - (seen.rearSpin - helps.wheelspinLimit) / WHEELSPIN_BAND);
+const wheelspinCap = (helps: Helps, seen: Seen, loose: number) =>
+  helps.wheelspinLimit >= 1 || loose > 0 ? 1 : clamp01(1 - (seen.rearSpin - helps.wheelspinLimit) / WHEELSPIN_BAND);
 
 /**
  * The Driver between the Player's buttons and the car. It winds the wheel and eases the pedals; works
@@ -141,12 +141,18 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
   const snapping = !kick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
   const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? d.kickInPerSecond : d.clutchInPerSecond) * h);
+  // Driving on grip the wheelspin limit keeps Throttle from lighting up the rears, as a road car's
+  // traction control does; a Clutch kick, the Handbrake a Feint or a slide lets them loose (decision 0012).
+  const side = Math.sign(c.steer);
+  const feint = side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
+  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
+  const loose = breaking ? d.helps.tractionHoldSeconds : Math.max(0, was.loose - h);
 
   return {
     steer: toward(was.steer, steerTo, steerRate * h),
     // Mid-shift, the clutch out, it blips the throttle to bring the revs up to the new gear's, so the
     // clutch bites without the engine dragging the rear wheels: a downshift under braking stays straight.
-    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : Math.min(pedal(was.throttle, wantThrottle), lineLock ? 1 : wheelspinCap(d.helps, seen)),
+    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : Math.min(pedal(was.throttle, wantThrottle), lineLock ? 1 : wheelspinCap(d.helps, seen, loose)),
     brake: pedal(was.brake, lineLock ? 1 : wantBrake),
     handbrake: c.handbrake,
     gear,
@@ -160,6 +166,9 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     kickHeld: kick,
     snapping,
     settling,
+    loose,
+    steerSide: side || was.steerSide,
+    sideAge: side ? 0 : was.sideAge + h,
   };
 };
 

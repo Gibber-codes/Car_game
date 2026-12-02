@@ -362,7 +362,8 @@ describe("grip at normal speeds", () => {
     for (const speed of [15, 25]) {
       const corner = record({ steer: 1, throttle: 0.3 }, 5, speed);
       const settled = corner.slice(2 * 120);
-      for (const w of WHEELS) expect(worst(settled, (s) => s.wheels[w].slipAngle) / deg, `${w} at ${speed} m/s`).toBeLessThan(9);
+      // The fronts a little past the tyres' peak, as a road car's are held full over (decision 0012); the rears well within it.
+      for (const w of WHEELS) expect(worst(settled, (s) => s.wheels[w].slipAngle) / deg, `${w} at ${speed} m/s`).toBeLessThan(w.startsWith("front") ? tuning.car.steerGripDeg + 2 : 9);
       expect(worst(corner, bodySlip) / deg, `body slip at ${speed} m/s`).toBeLessThan(8);
       // Turning left the whole way, at a steady rate, and still going most of the speed it started at.
       expect(Math.min(...settled.map((s) => s.yawRate)), `${speed} m/s`).toBeGreaterThan(0.1);
@@ -370,10 +371,11 @@ describe("grip at normal speeds", () => {
     }
   });
 
-  it("held full over at speed, the steering winds on only what the fronts can use: they never plough on past their grip", () => {
+  it("held full over at speed, the steering winds on only steerGripDeg past where the fronts travel: a little understeer, never a plough", () => {
     const corner = record({ steer: 1 }, 3, 30);
-    expect(worst(corner, (s) => s.wheels.frontLeft.slipAngle) / deg).toBeLessThan(tuning.car.steerSlipDeg + 2);
-    expect(worst(corner, (s) => s.wheels.frontRight.slipAngle) / deg).toBeLessThan(tuning.car.steerSlipDeg + 2);
+    expect(worst(corner, (s) => s.wheels.frontLeft.slipAngle) / deg).toBeLessThan(tuning.car.steerGripDeg + 2);
+    expect(worst(corner, (s) => s.wheels.frontRight.slipAngle) / deg).toBeLessThan(tuning.car.steerGripDeg + 2);
+    expect(corner.at(-1)!.speed).toBeGreaterThan(30 * 0.7);
     // At a crawl the whole lock is there: a tight turn, the car pointing well round within the second.
     const slow = record({ steer: 1, throttle: 0.3 }, 2, 4);
     expect(slow.at(-1)!.yaw).toBeGreaterThan(1.2);
@@ -994,15 +996,16 @@ describe("the Driver's helps", () => {
     expect(firstNear(part) / 120).toBeLessThan(0.15);
   });
 
-  it("self-aligning steer is what catches the back on a weave at speed and the swing after a Handbrake flick", () => {
+  it("a weave at speed stays straight, and self-aligning steer is what catches the swing after a Handbrake flick", () => {
     // The weave and flick in "grip at normal speeds" and "the Drift meter" stay straight with it on; with it off the back steps out.
     const weave = (selfAlign: number) => script((t) => ({ steer: t < 0.5 ? 1 : t < 1.2 ? -1 : t < 1.6 ? 1 : 0, throttle: 0.3 }), 4, 25, withHelps({ selfAlign }));
     const flick = (selfAlign: number) => script((t) => (t < 0.4 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.1 ? { steer: -1, throttle: 0.3 } : { throttle: 0.3 }), 4, 20, withHelps({ selfAlign, spinGuard: 0 }));
     const worst = (run: ReturnType<typeof script>) => Math.max(...run.map((s) => Math.abs(bodySlip(s)))) / deg;
     expect(worst(weave(0.6))).toBeLessThan(10);
-    expect(worst(weave(0))).toBeGreaterThan(12);
+    // The car grips like a road car (decision 0012): the weave never reaches the edge, so it stays straight even without the help.
+    expect(worst(weave(0))).toBeLessThan(10);
     expect(Math.abs(bodySlip(flick(0.6).at(-1)!)) / deg).toBeLessThan(1);
-    expect(worst(flick(0))).toBeGreaterThan(90);
+    expect(worst(flick(0))).toBeGreaterThan(45);
   });
 
   it("self-aligning steer only acts at the edge: let go out of a corner the rears hold, the wheel springs back the same", () => {
@@ -1010,8 +1013,10 @@ describe("the Driver's helps", () => {
     const on = run(withHelps({ selfAlign: 1 })), off = run(withHelps({ selfAlign: 0 }));
     // The rear axle's line of travel against where the car points stays within the tyres' peak slip.
     const rearTravel = (s: ReturnType<typeof readSim>) => Math.atan2(s.velocity.left - s.yawRate * tuning.car.wheelbase * tuning.car.frontWeight, s.velocity.forward);
-    expect(Math.max(...off.map((s) => Math.abs(rearTravel(s)))) / deg).toBeLessThan(tuning.car.steerSlipDeg);
-    expect(on.map((s) => s.steerAngle)).toEqual(off.map((s) => s.steerAngle));
+    // Held full over, the fronts turn the car to the very edge of where self-align starts (decision 0012).
+    expect(Math.max(...off.map((s) => Math.abs(rearTravel(s)))) / deg).toBeLessThan(tuning.car.steerSlipDeg + 0.5);
+    // At most a touch of it, where the swing as the wheel springs back brushes the edge.
+    expect(Math.max(...on.map((s, i) => Math.abs(s.steerAngle - off[i]!.steerAngle))) / deg).toBeLessThan(0.5);
   });
 
   it("in the game, counter-steer from full lock reaches centre and on into the slide at twice the wheels' steering rate", () => {
@@ -1130,5 +1135,44 @@ describe("the Clutch kick", () => {
     expect(Math.hypot(held.position.x, held.position.y)).toBeLessThan(0.05);
     expect(held.engine.rpm).toBeGreaterThan(engine.redlineRpm * 0.9);
     expect(Math.max(...run.slice(at(1)).map(rearSlip))).toBeGreaterThan(3);
+  });
+});
+
+describe("a road car's grip until the Player breaks it loose (decision 0012)", () => {
+  const deg = Math.PI / 180;
+  const slipOf = (s: ReturnType<typeof readSim>) => Math.abs(Math.atan2(s.velocity.left, Math.max(0.1, s.velocity.forward))) / deg;
+  const worst = (run: ReturnType<typeof script>) => Math.max(...run.map(slipOf));
+  const rearSpin = (s: ReturnType<typeof readSim>) => (s.wheels.rearLeft.slipRatio + s.wheels.rearRight.slipRatio) / 2;
+  // Manual gears, a tap up into second first, where a driver takes these corners.
+  const second = (at: (t: number) => Partial<Controls>, seconds: number, speed: number) => {
+    const run = script((t) => ({ manualGears: true, shiftUp: t < 0.02, ...at(t) }), seconds, speed);
+    expect(run.at(-1)!.engine.gear).toBe(2);
+    return run;
+  };
+  // Into a left turn at 12 m/s, Throttle full from the turn on.
+  const corner = (more: (t: number) => Partial<Controls> = () => ({})) =>
+    second((t) => ({ steer: t > 0.3 ? 1 : 0, throttle: t > 0.3 ? 1 : 0.3, ...more(t) }), 2.5, 12);
+
+  it("full Throttle from a standstill pulls away without a burnout: the rears spin only a little faster than the road", () => {
+    const launch = script(() => ({ manualGears: true, throttle: 1 }), 3, 0);
+    expect(Math.max(...launch.slice(120).map(rearSpin))).toBeLessThan(0.2);
+    expect(launch.at(-1)!.speed).toBeGreaterThan(12);
+  });
+
+  it("full Throttle held through a corner keeps its line", () => {
+    expect(worst(corner())).toBeLessThan(10);
+  });
+
+  it("a Clutch kick, the Handbrake or a Feint in that corner starts a slide", () => {
+    expect(worst(corner((t) => ({ clutchKick: t > 0.6 && t < 0.8 })))).toBeGreaterThan(25);
+    expect(worst(corner((t) => ({ handbrake: t > 0.5 && t < 0.8 ? 1 : 0 })))).toBeGreaterThan(25);
+    const feint = second((t) => ({ steer: t < 0.6 ? -1 : 1, throttle: t > 0.4 && t < 0.7 ? 0 : 1 }), 2.5, 14);
+    expect(worst(feint)).toBeGreaterThan(25);
+  });
+
+  it("at town speeds held full over turns as tight as the tyres allow", () => {
+    const s = second(() => ({ steer: 1, throttle: 0.25 }), 2.5, 14).at(-1)!;
+    // About 0.9 g of cornering: a radius well under the 34 m the old steering gave.
+    expect(s.speed / s.yawRate).toBeLessThan(25);
   });
 });
