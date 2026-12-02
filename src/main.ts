@@ -87,4 +87,4 @@ const frame = (now: number) => {
 requestAnimationFrame(frame);
 
 // A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit on demand.
-Object.assign(window, { driftSim: { controls: () => controls.peek(), snapshot: () => readSim(sim), effects: view.effects.seen, thump: sound.thump } });
+Object.assign(window, { driftSim: { controls: () => controls.peek(), snapshot: () => readSim(sim), thump: sound.thump } });
