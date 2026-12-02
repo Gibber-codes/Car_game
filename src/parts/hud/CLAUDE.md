@@ -4,9 +4,12 @@ What is drawn over the game and what the player presses.
 
 - `gauges.ts`: the Gauges (speed, rpm, gear) and the Drift meter on screen, read from the sim's
   snapshot.
-- `controls.ts`: the Steer buttons, Pedals (throttle, brake, handbrake), the Clutch kick button (and
-  its slide down onto Throttle, the snap), Reset and keys (C is the Clutch kick) into the Player's
-  controls, plain on and off; the car's `sim/driver.ts` eases them and works the clutch.
+- `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with
+  the steering, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
+  eases them and works the clutch.
+- `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`) and whether its swipe was a Gear
+  flick (`flickOf`, `FLICK`); `test/thumb.test.ts` holds it.
 - `hud.ts` and `hud.css`: the HUD's markup and look. `mountHud` puts it on a page and hands back its
   parts; the game (`src/main.ts`) and the HUD page both mount it, so they draw the same.
 - `page.ts`: `showHud`, the HUD page (`/hud.html`): the HUD over a plain screen, sliders that fake

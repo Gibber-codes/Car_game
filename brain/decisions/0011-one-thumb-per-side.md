@@ -1,0 +1,32 @@
+# 0011: One thumb per side, slid between its buttons
+
+_2026-12-01. Gabriel, in chat: "control everything with your feet with one finger and everything with
+your hands with the other"._
+
+## What
+
+- **The left thumb is the hands, the right thumb the feet.** Left: ◀ and ▶, with the Handbrake across
+  both just above them. Right: Throttle, Brake beside it, the Clutch kick button above Throttle.
+- **A thumb slides between its side's buttons without lifting** and holds whichever it is on, or the
+  nearest within 40 px (`REACH` in `src/parts/hud/thumb.ts`); further off, it holds nothing. A thumb
+  never presses the other side's buttons. This replaces 0007's rule that a thumb slid onto Throttle
+  from the Clutch kick stays Throttle: sliding back up kicks again.
+- **Brake with the steering**, a setting kept on the phone, trades the Brake and the Handbrake between
+  the sides and places. Off by default.
+- **The Gear flick is a swipe ended by a lift**: at least 40 px up or down in the last 150 ms before the
+  thumb lifts, twice as far up or down as across (`FLICK`). Only with Manual gears. The ▲ ▼ buttons are
+  gone, as 0007 planned.
+
+## Why
+
+- One thumb per side is how the two hands and the two feet work in a car, and a slide is quicker
+  than a lift and a press.
+- The flick ends on a lift because the Handbrake sits right above the steering: a quick slide up onto
+  it is the same move as a flick until the thumb either stays or lifts. Yanking the Handbrake must
+  never shift. The cost: shifting lifts the steering thumb for a moment, and a flick up from the
+  steering crosses the Handbrake for a frame or two.
+
+## What it leaves open
+
+- `REACH` and `FLICK` are first guesses, to be settled on the phone. Mirror (left-handed) is still
+  planned, not built; the HUD's layout data (`layout.ts`, layout A) is not yet read by the game.

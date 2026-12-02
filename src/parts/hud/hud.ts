@@ -5,12 +5,10 @@ import type { GaugeParts } from "./gauges";
 const MARKUP = `
   <div class="btn steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
   <div class="btn steer right" data-testid="steer-right" aria-label="Steer right">▶</div>
-  <div class="btn handbrake" data-testid="handbrake">Handbrake</div>
-  <div class="btn brake" data-testid="brake">Brake</div>
+  <div class="btn handbrake slot-hands" data-testid="handbrake">Handbrake</div>
+  <div class="btn brake slot-feet" data-testid="brake">Brake</div>
   <div class="btn throttle" data-testid="throttle">Throttle</div>
   <div class="btn kick" data-testid="clutch-kick">Clutch kick</div>
-  <div class="btn shift down" data-testid="shift-down" aria-label="Shift down" hidden>▼</div>
-  <div class="btn shift up" data-testid="shift-up" aria-label="Shift up" hidden>▲</div>
   <div class="btn reset" data-testid="reset" role="button">Reset car</div>
   <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
   <div class="gauges">
@@ -25,7 +23,8 @@ const MARKUP = `
   </div>
   <div class="sheet" data-testid="settings-sheet" hidden>
     <div>
-      <label><input type="checkbox" data-testid="manual-gears" /> Manual gears</label>
+      <label><input type="checkbox" data-testid="manual-gears" /> Manual gears (flick up or down on the steering to shift)</label>
+      <label><input type="checkbox" data-testid="brake-hands" /> Brake with the steering, Handbrake with the pedals</label>
       <label><input type="checkbox" data-testid="sound" /> Sound</label>
       <div class="install" data-testid="install" hidden>
         <button type="button" data-testid="install-game">Install the game</button>
@@ -47,11 +46,10 @@ export const mountHud = (root: HTMLElement) => {
     brake: el("brake"),
     handbrake: el("handbrake"),
     reset: el("reset"),
-    shiftUp: el("shift-up"),
-    shiftDown: el("shift-down"),
     settings: el("settings"),
     sheet: el("settings-sheet"),
     manualGears: el<HTMLInputElement>("manual-gears"),
+    brakeHands: el<HTMLInputElement>("brake-hands"),
     closeSettings: el("close-settings"),
   };
   const gauges: GaugeParts = {

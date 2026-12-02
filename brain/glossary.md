@@ -45,8 +45,15 @@ standstill, so the rear tyres spin into a **Burnout**.
 
 ## The controls
 
+**Thumb sides**:
+The screen's two halves, one thumb each ([decision 0011](decisions/0011-one-thumb-per-side.md)): the
+**hands' side** on the left (the **Steer buttons** and the Handbrake) and the **feet's side** on the right
+(Throttle, Brake and the **Clutch kick button**). A thumb holds whichever of its side's buttons it is
+on, so it slides from one to the next without lifting; it never presses the other side's.
+_Avoid_: zone, pad
+
 **Steer buttons**:
-The ◀ and ▶ buttons under the left thumb. Holding one winds the wheel toward full lock; letting go
+The ◀ and ▶ buttons under the left thumb, with the Handbrake across both just above them. Holding one winds the wheel toward full lock; letting go
 springs it back to centre, or hands it to **Drift hold** during a **Drift**. The only way to steer
 for now; a **Steering choice** comes later.
 _Avoid_: steering pad, slider, wheel
@@ -57,16 +64,21 @@ is the wheel's angle) or tilting the phone.
 _Avoid_: control scheme, input mode
 
 **Pedals**:
-The Throttle, Brake and Handbrake buttons under the right thumb. Throttle and Brake ease in rather
-than slamming on; held Brake at a standstill drives backwards.
+The Throttle and Brake buttons under the right thumb, with the **Clutch kick button** above Throttle.
+Throttle and Brake ease in rather than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
 
 **Clutch kick button**:
 The button just above Throttle where a **Clutch kick** starts.
 
+**Brake with the steering**:
+A setting: the Brake and the Handbrake trade **Thumb sides** and places, the Brake going above the
+**Steer buttons** and the Handbrake beside Throttle. Kept on the phone.
+
 **Gear flick**:
-With **Manual gears** on, a quick flick up on the **Steer buttons** shifts up and a flick down shifts
-down; rocking sideways still steers. There are no ▲ ▼ buttons.
+With **Manual gears** on, a quick swipe up on the hands' side, ended by lifting the thumb, shifts up,
+and one down shifts down; rocking sideways still steers, and a quick slide up onto the Handbrake that
+stays down never shifts. There are no ▲ ▼ buttons.
 _Avoid_: swipe, paddles, shift buttons
 
 **Mirror**:

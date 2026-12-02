@@ -1,99 +1,55 @@
 import type { Controls } from "../car/sim";
+import { FLICK, flickOf, pick, type Sample } from "./thumb";
 
 /**
- * A button held by any finger on it: each finger counts until it lifts, so a second one never cancels
- * the first. `alsoDown` is anything else that holds it (Throttle: a finger slid from the Clutch kick);
- * its `show` is the one place the button's pressed look is set.
+ * The thumbs on the buttons, one side each (decision 0011): the hands' side (the Steer buttons and the
+ * Handbrake) and the feet's (the Pedals and the Clutch kick button). A finger belongs to the side it
+ * touched first and holds whichever of that side's buttons it is on, so a thumb slides from one to the
+ * next without lifting; slid well off the side's buttons, it holds nothing. Each finger counts until it
+ * lifts, so a second never cancels the first. `onFlick` hears each Gear flick (a swipe up or down
+ * ended by lifting the thumb) and the side it was on.
  */
-const holdable = (el: HTMLElement, alsoDown = () => false) => {
-  const fingers = new Set<number>();
-  const show = () => el.classList.toggle("down", fingers.size > 0 || alsoDown());
-  el.addEventListener("pointerdown", (e) => {
-    fingers.add(e.pointerId);
-    // Keeps the lift coming here if the finger slides off; a button that can't capture still works.
-    try {
-      el.setPointerCapture(e.pointerId);
-    } catch {}
-    show();
-  });
-  for (const end of ["pointerup", "pointercancel"] as const)
-    el.addEventListener(end, (e) => {
-      fingers.delete(e.pointerId);
-      show();
-    });
-  return Object.assign(() => (fingers.size > 0 ? 1 : 0), { show });
-};
-
-/**
- * The Clutch kick button, and the slide from it onto Throttle (decision 0007). A finger down on it is
- * the kick held (the Driver dips the clutch and holds full throttle); slid down onto Throttle, that
- * finger lets the kick go and holds Throttle instead, so the Driver snaps the clutch in. Once on
- * Throttle it stays Throttle until it lifts: sliding back up never kicks again. Lifted without the
- * slide, the kick just ends, and the Driver lets the clutch back in gently.
- */
-const kicking = (kick: HTMLElement, throttle: HTMLElement, showThrottle: () => void) => {
-  // Each finger that started on the button: whether it has slid onto Throttle.
-  const fingers = new Map<number, boolean>();
-  const onThrottle = (x: number, y: number) => {
-    const r = throttle.getBoundingClientRect();
-    return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
-  };
-  const kicked = () => [...fingers.values()].some((on) => !on);
-  const slid = () => [...fingers.values()].some((on) => on);
+const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" | "down") => void) => {
+  // Each finger, latest down last: its side, the button it holds, its latest moves for the flick.
+  const fingers = new Map<number, { side: number; on: HTMLElement | null; path: Sample[] }>();
+  const every = sides().flat();
+  const holding = () => new Set([...fingers.values()].map((f) => f.on));
   const show = () => {
-    kick.classList.toggle("down", kicked());
-    showThrottle();
+    const held = holding();
+    for (const el of every) el.classList.toggle("down", held.has(el));
   };
-  kick.addEventListener("pointerdown", (e) => {
-    fingers.set(e.pointerId, false);
-    // The slide's moves keep coming here once the finger leaves the button.
-    try {
-      kick.setPointerCapture(e.pointerId);
-    } catch {}
-    show();
-  });
-  kick.addEventListener("pointermove", (e) => {
-    if (fingers.get(e.pointerId) !== false || !onThrottle(e.clientX, e.clientY)) return;
-    fingers.set(e.pointerId, true);
-    show();
-  });
-  for (const end of ["pointerup", "pointercancel"] as const)
-    kick.addEventListener(end, (e) => {
-      fingers.delete(e.pointerId);
-      show();
+  const place = (f: { side: number; on: HTMLElement | null }, x: number, y: number) => {
+    const els = sides()[f.side]!;
+    const boxes = els.map((el, i) => {
+      const r = el.getBoundingClientRect();
+      return { id: String(i), left: r.left, top: r.top, right: r.right, bottom: r.bottom };
     });
-  return { kick: kicked, throttle: () => (slid() ? 1 : 0) };
-};
-
-/**
- * The two Steer buttons as one: a finger steers toward whichever side of the gap between them it
- * is on, so a thumb rocked from ◀ to ▶ without lifting steers right. The latest finger down wins.
- */
-const steering = (left: HTMLElement, right: HTMLElement) => {
-  const fingers = new Map<number, number>();
-  const side = (x: number) => {
-    const gap = (left.getBoundingClientRect().right + right.getBoundingClientRect().left) / 2;
-    return x < gap ? 1 : -1;
+    const id = pick(boxes, x, y);
+    f.on = id === null ? null : els[Number(id)]!;
   };
-  const current = () => [...fingers.values()].at(-1) ?? 0;
-  const show = () => {
-    left.classList.toggle("down", current() === 1);
-    right.classList.toggle("down", current() === -1);
-  };
-  for (const el of [left, right]) {
+  for (const el of every) {
     el.addEventListener("pointerdown", (e) => {
       fingers.delete(e.pointerId);
-      fingers.set(e.pointerId, side(e.clientX));
-      // A touch keeps sending its moves here, even off the button, until it lifts.
+      fingers.set(e.pointerId, { side: sides().findIndex((s) => s.includes(el)), on: el, path: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }] });
+      // The finger's moves keep coming here once it slides off this button, until it lifts.
       try {
         el.setPointerCapture(e.pointerId);
       } catch {}
       show();
     });
     el.addEventListener("pointermove", (e) => {
-      if (!fingers.has(e.pointerId)) return;
-      fingers.set(e.pointerId, side(e.clientX));
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      place(f, e.clientX, e.clientY);
+      // Kept back to one sample older than a flick's length, which says where the thumb was then.
+      const old = f.path.findLastIndex((p) => p.t <= e.timeStamp - FLICK.ms);
+      f.path = [...f.path.slice(Math.max(old, 0)), { x: e.clientX, y: e.clientY, t: e.timeStamp }];
       show();
+    });
+    el.addEventListener("pointerup", (e) => {
+      const f = fingers.get(e.pointerId);
+      const way = f && flickOf([...f.path, { x: e.clientX, y: e.clientY, t: e.timeStamp }]);
+      if (f && way) onFlick(f.side, way);
     });
     for (const end of ["pointerup", "pointercancel"] as const)
       el.addEventListener(end, (e) => {
@@ -101,7 +57,11 @@ const steering = (left: HTMLElement, right: HTMLElement) => {
         show();
       });
   }
-  return current;
+  return {
+    holds: (el: HTMLElement) => (holding().has(el) ? 1 : 0),
+    /** The latest finger down on any of `els`. */
+    latest: (els: HTMLElement[]) => [...fingers.values()].reverse().find((f) => f.on !== null && els.includes(f.on))?.on,
+  };
 };
 
 export interface Buttons {
@@ -112,21 +72,39 @@ export interface Buttons {
   brake: HTMLElement;
   handbrake: HTMLElement;
   reset: HTMLElement;
-  shiftUp: HTMLElement;
-  shiftDown: HTMLElement;
   settings: HTMLElement;
   sheet: HTMLElement;
   manualGears: HTMLInputElement;
+  brakeHands: HTMLInputElement;
   closeSettings: HTMLElement;
 }
 
 const MANUAL_KEY = "drift-sim.manualGears";
+const BRAKE_HANDS_KEY = "drift-sim.brakeHands";
+/** How long a Gear flick holds its shift, ms: the Driver shifts once on the press, whatever the frame rate. */
+const SHIFT_MS = 60;
+
+/** A setting kept on this phone; a phone that blocks saved settings gets the default (off) each time. */
+const kept = (key: string) => ({
+  read: () => {
+    try {
+      return localStorage.getItem(key) === "on";
+    } catch {
+      return false;
+    }
+  },
+  write: (on: boolean) => {
+    try {
+      localStorage.setItem(key, on ? "on" : "off");
+    } catch {}
+  },
+});
 
 /**
- * The Player's controls from the Steer buttons, the Pedals, the shift buttons and the keys, as plain
- * on and off: the Driver, inside the simulation, winds the wheel and eases the pedals. Steering is
- * +1 left. With Manual gears on, ▲ ▼ (or E and Q) shift. C is the Clutch kick: held, it kicks; let
- * go with W held, that is the slide onto Throttle, the snap.
+ * The Player's controls from the thumbs and the keys, as plain on and off: the Driver, inside the
+ * simulation, winds the wheel and eases the pedals. Steering is +1 left. With Manual gears on, a Gear
+ * flick on the hands' side (or E and Q) shifts. C is the Clutch kick: held, it kicks; let go with W
+ * held, that is the slide onto Throttle, the snap.
  */
 export const createControls = (b: Buttons, onReset: () => void) => {
   const keys = new Set<string>();
@@ -140,54 +118,61 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   // On the touch itself, not a click: a phone sends no click while another finger is down.
   b.reset.addEventListener("pointerdown", onReset);
 
-  // Manual gears is the Player's setting, kept on this phone; its shift buttons show only when it is on.
-  // A phone that blocks saved settings just starts in automatic gears each time.
-  const saved = (() => {
-    try {
-      return localStorage.getItem(MANUAL_KEY);
-    } catch {
-      return null;
-    }
-  })();
-  let manual = saved === "on";
-  const showManual = () => {
-    b.manualGears.checked = manual;
-    b.shiftUp.hidden = !manual;
-    b.shiftDown.hidden = !manual;
-  };
-  showManual();
+  // Manual gears: the Gear flick on the hands' side shifts only when it is on.
+  const manualKept = kept(MANUAL_KEY);
+  let manual = manualKept.read();
+  b.manualGears.checked = manual;
   b.manualGears.addEventListener("change", () => {
     manual = b.manualGears.checked;
-    try {
-      localStorage.setItem(MANUAL_KEY, manual ? "on" : "off");
-    } catch {}
-    showManual();
+    manualKept.write(manual);
+  });
+  // Brake with the hands: the Brake and the Handbrake trade sides, and places.
+  const brakeKept = kept(BRAKE_HANDS_KEY);
+  let brakeHands = brakeKept.read();
+  const showBrakes = () => {
+    b.brakeHands.checked = brakeHands;
+    b.handbrake.classList.toggle("slot-hands", !brakeHands);
+    b.handbrake.classList.toggle("slot-feet", brakeHands);
+    b.brake.classList.toggle("slot-hands", brakeHands);
+    b.brake.classList.toggle("slot-feet", !brakeHands);
+  };
+  showBrakes();
+  b.brakeHands.addEventListener("change", () => {
+    brakeHands = b.brakeHands.checked;
+    brakeKept.write(brakeHands);
+    showBrakes();
   });
   b.settings.addEventListener("pointerdown", () => (b.sheet.hidden = false));
   b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
 
-  const steer = steering(b.steerLeft, b.steerRight);
-  // Throttle looks pressed while any finger holds it, its own or one slid from the Clutch kick.
-  let slidOn = () => 0;
-  const throttle = holdable(b.throttle, () => slidOn() === 1);
-  const kick = kicking(b.clutchKick, b.throttle, throttle.show);
-  slidOn = kick.throttle;
-  const brake = holdable(b.brake);
-  const handbrake = holdable(b.handbrake);
-  const up = holdable(b.shiftUp);
-  const down = holdable(b.shiftDown);
+  const HANDS = 0;
+  const shiftTill = { up: -Infinity, down: -Infinity };
+  const touch = thumbs(
+    () => [
+      [b.steerLeft, b.steerRight, brakeHands ? b.brake : b.handbrake],
+      [b.throttle, b.clutchKick, brakeHands ? b.handbrake : b.brake],
+    ],
+    (side, way) => {
+      if (side === HANDS && manual) shiftTill[way] = performance.now() + SHIFT_MS;
+    },
+  );
+  const steering = () => {
+    const on = touch.latest([b.steerLeft, b.steerRight]);
+    return on === b.steerLeft ? 1 : on === b.steerRight ? -1 : 0;
+  };
+  const flicked = (way: "up" | "down") => performance.now() < shiftTill[way];
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
 
   return {
     read: (): Controls => ({
-      steer: steer() || key("a", "arrowleft") - key("d", "arrowright"),
-      throttle: Math.max(throttle(), kick.throttle(), key("w", "arrowup")),
-      brake: Math.max(brake(), key("s", "arrowdown")),
-      handbrake: Math.max(handbrake(), key(" ")),
-      clutchKick: kick.kick() || key("c") === 1,
+      steer: steering() || key("a", "arrowleft") - key("d", "arrowright"),
+      throttle: Math.max(touch.holds(b.throttle), key("w", "arrowup")),
+      brake: Math.max(touch.holds(b.brake), key("s", "arrowdown")),
+      handbrake: Math.max(touch.holds(b.handbrake), key(" ")),
+      clutchKick: touch.holds(b.clutchKick) === 1 || key("c") === 1,
       manualGears: manual,
-      shiftUp: manual && (up() === 1 || key("e") === 1),
-      shiftDown: manual && (down() === 1 || key("q") === 1),
+      shiftUp: manual && (flicked("up") || key("e") === 1),
+      shiftDown: manual && (flicked("down") || key("q") === 1),
     }),
   };
 };

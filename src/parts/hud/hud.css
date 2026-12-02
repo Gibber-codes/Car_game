@@ -12,14 +12,14 @@
 /* Just above Throttle, so the thumb slides straight down from it onto Throttle for the snap. */
 .kick { right: var(--edge); bottom: calc(var(--low) + 46vh + 1.5vh); width: 15vw; height: 14vh; font-size: 13px;
   background: rgba(150, 110, 240, .32); }
-.brake { right: calc(var(--edge) + 16.5vw); bottom: var(--low); width: 14vw; height: 30vh; background: rgba(230, 70, 60, .3); }
-.handbrake { right: calc(var(--edge) + 16.5vw); bottom: calc(var(--low) + 30vh + 1.5vh); width: 14vw; height: 14vh;
-  background: rgba(240, 180, 40, .3); font-size: 13px; }
+.brake { background: rgba(230, 70, 60, .3); }
+.handbrake { background: rgba(240, 180, 40, .3); font-size: 13px; }
+/* Above the Steer buttons, across both, so the steering thumb slides straight up onto it. */
+.slot-hands { left: var(--edge); bottom: calc(var(--low) + 30vh + 1.5vh); width: 31.5vw; height: 14vh; }
+/* Beside Throttle, so the pedal thumb rocks across between them. */
+.slot-feet { right: calc(var(--edge) + 16.5vw); bottom: var(--low); width: 14vw; height: 30vh; }
 .reset { top: 12px; left: var(--edge); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
 .settings-btn { top: 12px; left: calc(var(--edge) + 110px); padding: 8px 14px; border-radius: 12px; font-size: 13px; }
-.shift { bottom: calc(var(--low) + 30vh + 1.5vh); width: 15vw; height: 12vh; font-size: 20px; }
-.shift.down { left: var(--edge); }
-.shift.up { left: calc(var(--edge) + 16.5vw); }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 .revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
@@ -35,8 +35,8 @@
 .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
 .sheet[hidden] { display: none; }
 .sheet > div { background: #1a1d24; border-radius: 16px; padding: 18px 22px; min-width: 260px; display: grid; gap: 14px; }
-.sheet label { display: flex; align-items: center; gap: 10px; font-size: 17px; }
-.sheet input { width: 22px; height: 22px; }
+.sheet label { display: flex; max-width: 340px; align-items: center; gap: 10px; font-size: 17px; }
+.sheet input { width: 22px; height: 22px; flex: none; }
 .install { display: grid; gap: 8px; }
 .install[hidden], .install [hidden] { display: none; }
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
