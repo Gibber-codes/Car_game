@@ -1,4 +1,4 @@
-import { pastBarrier, surfaceAt, type Place, type Surface } from "../../map/place";
+import { heightAt, pastBarrier, surfaceAt, type Place, type Surface } from "../../map/place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -11,6 +11,8 @@ export type WheelName = (typeof WHEELS)[number];
 export interface Body {
   x: number;
   y: number;
+  /** How high the ground under its middle is, metres: the car rides the road's height (slopes do not pull on it). */
+  z: number;
   yaw: number;
   /** World velocity, m/s. */
   vx: number;
@@ -43,13 +45,15 @@ export interface Wheel {
   /** How fast the tread moves over the ground it touches, m/s: 0 rolling straight, more sliding sideways, spinning or locked. */
   rub: number;
   surface: Surface;
+  /** How high the ground under it is, metres. */
+  z: number;
 }
 
 const G = 9.81;
 // How quickly the load follows the acceleration, seconds.
 const LOAD_LAG = 0.05;
 
-const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, rub: 0, surface: "tarmac" };
+const still: Wheel = { spin: 0, slipRatio: 0, slipAngle: 0, grip: 0, load: 0, fx: 0, fy: 0, rub: 0, surface: "tarmac", z: 0 };
 
 /** Where each wheel sits from the centre of mass, metres (forward, to the left): the front axle is nearer when the front is heavier. */
 export const wheelPlaces = (car: Pick<Tuning["car"], "wheelbase" | "frontWeight" | "trackWidth">): Record<WheelName, readonly [number, number]> => {
@@ -62,7 +66,7 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
   const spin = (speed * Math.cos(travel - yaw)) / car.wheelRadius;
   const shaft = spin * ratio(car.gearbox, gear);
   return {
-    x, y, yaw,
+    x, y, z: 0, yaw,
     vx: speed * Math.cos(travel),
     vy: speed * Math.sin(travel),
     yawRate: 0,
@@ -74,6 +78,18 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
     wheels: { frontLeft: { ...still, spin }, frontRight: { ...still, spin }, rearLeft: { ...still, spin }, rearRight: { ...still, spin } },
     wall: { touching: false, corners: [false, false, false, false], hit: 0 },
   };
+};
+
+/** The car stood on the place's ground where it is: its own height and each wheel's, from the map. */
+export const onGround = (b: Body, car: Tuning["car"], place: Place): Body => {
+  const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
+  const at = wheelPlaces(car);
+  const wheels = {} as Record<WheelName, Wheel>;
+  for (const name of WHEELS) {
+    const [px, py] = at[name];
+    wheels[name] = { ...b.wheels[name], z: heightAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos) };
+  }
+  return { ...b, z: heightAt(place, b.x, b.y), wheels };
 };
 
 const DEG = Math.PI / 180;
@@ -269,7 +285,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     fx += cx;
     fy += cy;
     mz += px * cy - py * cx;
-    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, rub: Math.hypot(t.along - spin[name] * r, t.across), surface: t.surface };
+    wheels[name] = { spin: spin[name], slipRatio: tyre.slipRatio, slipAngle: tyre.slipAngle, grip: tyre.grip, load: load[name], fx: cx, fy: cy, rub: Math.hypot(t.along - spin[name] * r, t.across), surface: t.surface, z: 0 };
   }
 
   fx -= car.airDrag * forward * speed;
@@ -313,15 +329,15 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
       }
     }
   const lag = Math.min(1, h / LOAD_LAG);
-  return {
-    x, y, yaw,
+  return onGround({
+    x, y, z: 0, yaw,
     vx, vy, yawRate, spin, steer,
     engineSpin, clutchLocked,
     ax: b.ax + (ax - b.ax) * lag,
     ay: b.ay + (ay - b.ay) * lag,
     wheels,
     wall: { touching: hit.corners.some(Boolean), corners: hit.corners, hit: hit.hit },
-  };
+  }, car, place);
 };
 
 const NO_CORNERS: readonly boolean[] = [false, false, false, false];

@@ -21,7 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall } from "./place";
+import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -80,7 +80,7 @@ interface Band {
   colour?: (i: number) => Color;
 }
 
-/** A flat ribbon along a path, one quad per stretch, lifted `lift` metres off the grass. */
+/** A ribbon along a path, one quad per stretch, lifted `lift` metres off the road's own height (the grass, if it has none). */
 const ribbon = (path: Path, band: Band, lift: number) => {
   const left = lefts(path);
   const n = path.points.length;
@@ -94,7 +94,7 @@ const ribbon = (path: Path, band: Band, lift: number) => {
     if (band.keep && !band.keep(i, px + lx * mid, py + ly * mid)) continue;
     const corner = (k: number, off: number) => {
       const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
-      return [x + ax * off, lift, -(y + ay * off)];
+      return [x + ax * off, lift + (path.heights?.[k] ?? 0), -(y + ay * off)];
     };
     const a = corner(i, band.to), b = corner(j, band.to), c = corner(j, band.from), d = corner(i, band.from);
     // Wound anticlockwise seen from above, so the face looks up.
@@ -107,6 +107,36 @@ const ribbon = (path: Path, band: Band, lift: number) => {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   if (band.colour) geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+};
+
+/**
+ * The banks of a raised road: from each edge (its curb included) down to the ground, BANK_RUN out for
+ * each metre down, as the map's `heightAt` has the ground there. Nothing where the road is on the ground.
+ */
+const banks = (path: Path) => {
+  const left = lefts(path);
+  const n = path.points.length;
+  const out = path.width / 2 + path.curb;
+  const pos: number[] = [];
+  const z = (k: number) => path.heights?.[k] ?? 0;
+  for (let i = 0; i < (path.closed ? n : n - 1); i++) {
+    const j = (i + 1) % n;
+    if (z(i) <= 0 && z(j) <= 0) continue;
+    for (const side of [1, -1]) {
+      const corner = (k: number, foot: boolean) => {
+        const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
+        const off = side * (out + (foot ? BANK_RUN * z(k) : 0));
+        return [x + ax * off, foot ? 0 : z(k), -(y + ay * off)];
+      };
+      // As the ribbon is wound, so the face looks up: on the left the foot is the further left, on the right the top is.
+      const a = corner(i, side > 0), b = corner(j, side > 0), c = corner(j, side < 0), d = corner(i, side < 0);
+      pos.push(...a, ...c, ...b, ...a, ...d, ...c);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.computeVertexNormals();
   return geometry;
 };
@@ -446,6 +476,8 @@ export const makeTrack = (place: Place) => {
     });
   if (aprons.length) group.add(new Mesh(merge(aprons), concrete()));
   if (bumpers(place).length) group.add(makeBumpers(place));
+  const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0)).map(banks);
+  if (raised.length) group.add(new Mesh(merge(raised), concrete()));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
   const edges = place.paths

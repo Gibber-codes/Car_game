@@ -42,6 +42,8 @@ const MARK_JUMP = 5;
 interface MarkEnd {
   x: number;
   y: number;
+  /** How high the ground is there, metres. */
+  z: number;
   slide: number;
   /** The end's left and right corners, once a piece has ended here, so the next one joins it. */
   edge: [lx: number, ly: number, rx: number, ry: number] | null;
@@ -56,15 +58,17 @@ export const createMarks = (cap = MARK_CAP) => {
   const corners = new Float32Array(cap * 8);
   /** How hard the tyre slid at each piece's start and end, 0 to 1: how dark it is there. */
   const strength = new Float32Array(cap * 2);
+  /** How high the ground is at each piece's start and end, metres. */
+  const heights = new Float32Array(cap * 2);
   const ends: (MarkEnd | null)[] = [];
   let next = 0;
   let count = 0;
 
   /**
-   * One tyre (`tyre` is any number of its own) at (x, y), sliding `slide` (0 to 1). Gives back the piece
+   * One tyre (`tyre` is any number of its own) at (x, y) on ground `z` high, sliding `slide` (0 to 1). Gives back the piece
    * it laid, or -1 if none: the tyre grips, has only just begun to slide, or has not moved a step yet.
    */
-  const lay = (tyre: number, x: number, y: number, slide: number) => {
+  const lay = (tyre: number, x: number, y: number, slide: number, z = 0) => {
     const from = ends[tyre];
     if (slide <= 0) {
       ends[tyre] = null;
@@ -73,7 +77,7 @@ export const createMarks = (cap = MARK_CAP) => {
     const dx = from ? x - from.x : 0, dy = from ? y - from.y : 0;
     const far = Math.hypot(dx, dy);
     if (!from || far > MARK_JUMP) {
-      ends[tyre] = { x, y, slide, edge: null };
+      ends[tyre] = { x, y, z, slide, edge: null };
       return -1;
     }
     if (far < MARK_STEP) return -1;
@@ -85,13 +89,15 @@ export const createMarks = (cap = MARK_CAP) => {
     corners.set(edge, laid * 8 + 4);
     strength[laid * 2] = from.slide;
     strength[laid * 2 + 1] = slide;
-    ends[tyre] = { x, y, slide, edge };
+    heights[laid * 2] = from.z;
+    heights[laid * 2 + 1] = z;
+    ends[tyre] = { x, y, z, slide, edge };
     next = (next + 1) % cap;
     count = Math.min(cap, count + 1);
     return laid;
   };
 
-  return { cap, corners, strength, lay, count: () => count };
+  return { cap, corners, strength, heights, lay, count: () => count };
 };
 
 /** The most puffs of smoke in the air at once: past it, each new puff takes the oldest one's place. */
@@ -113,6 +119,8 @@ const SMOKE_DRAG = 3;
  */
 export const createSmoke = (cap = SMOKE_CAP) => {
   const x = new Float32Array(cap), y = new Float32Array(cap), h = new Float32Array(cap);
+  /** How high the ground each puff rose from is, metres. */
+  const ground = new Float32Array(cap);
   const size = new Float32Array(cap), alpha = new Float32Array(cap);
   const vx = new Float32Array(cap), vy = new Float32Array(cap), vh = new Float32Array(cap);
   const age = new Float32Array(cap).fill(SMOKE_LIFE), thick = new Float32Array(cap);
@@ -137,7 +145,7 @@ export const createSmoke = (cap = SMOKE_CAP) => {
   };
 
   /** One tyre (`tyre` is any number of its own) at (x, y), the car moving at (carVx, carVy) m/s, sliding `slide` (0 to 1) for `dt` seconds. */
-  const emit = (tyre: number, atX: number, atY: number, carVx: number, carVy: number, slide: number, dt: number) => {
+  const emit = (tyre: number, atX: number, atY: number, carVx: number, carVy: number, slide: number, dt: number, atZ = 0) => {
     if (slide <= 0) {
       owed[tyre] = 0;
       return;
@@ -149,7 +157,8 @@ export const createSmoke = (cap = SMOKE_CAP) => {
       next = (next + 1) % cap;
       x[i] = atX + (dice() - 0.5) * 0.3;
       y[i] = atY + (dice() - 0.5) * 0.3;
-      h[i] = 0.15;
+      ground[i] = atZ;
+      h[i] = atZ + 0.15;
       vx[i] = carVx * SMOKE_CARRY + (dice() - 0.5);
       vy[i] = carVy * SMOKE_CARRY + (dice() - 0.5);
       vh[i] = 0.7 + dice() * 0.6;
@@ -184,5 +193,5 @@ export const createSmoke = (cap = SMOKE_CAP) => {
     return n;
   };
 
-  return { cap, x, y, h, size, alpha, emit, step, live };
+  return { cap, x, y, h, ground, size, alpha, emit, step, live };
 };

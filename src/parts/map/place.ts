@@ -10,6 +10,8 @@ export interface Path {
   name: string;
   /** The centreline, about a metre apart. */
   points: Point[];
+  /** How high the road is at each of its points, metres above the ground; flat on the ground if left out. */
+  heights?: number[];
   /** Whether the last point joins back to the first. */
   closed: boolean;
   /** The road's width, metres. */
@@ -83,7 +85,9 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
       grid.set(key, cell);
     }
 };
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; concrete: boolean }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; concrete: boolean; za: number; zb: number }[]>;
+/** How far a bank runs out for each metre it drops, beside a raised road. */
+export const BANK_RUN = 1.5;
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
   let grid = grids.get(place);
@@ -93,7 +97,12 @@ const gridOf = (place: Place): Grid => {
     const reach = path.width / 2 + path.curb;
     const edge = reach + path.grass;
     const apron = edge + (path.apron ?? 0);
-    for (const [a, b] of stretches(path)) file(grid, a, b, apron, { a, b, reach, edge, apron, concrete: path.surface === "concrete" });
+    const n = path.points.length;
+    stretches(path).forEach(([a, b], i) => {
+      const za = path.heights?.[i] ?? 0, zb = path.heights?.[(i + 1) % n] ?? 0;
+      // A raised stretch reaches as far as the foot of its bank.
+      file(grid, a, b, Math.max(apron, reach + BANK_RUN * Math.max(za, zb)), { a, b, reach, edge, apron, concrete: path.surface === "concrete", za, zb });
+    });
   }
   grids.set(place, grid);
   return grid;
@@ -152,6 +161,29 @@ export const surfaceAt = (place: Place, x: number, y: number): Surface => {
   return !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
 };
 
+
+// Whether any of a place's roads is raised: most are not, and then the ground is 0 everywhere.
+const raised = new WeakMap<Place, boolean>();
+
+/**
+ * How high the ground at (x, y) is, metres: on a raised road (its curb included) the road's height
+ * there, beside it the bank falling away to the ground (BANK_RUN out for each metre down), else 0.
+ */
+export const heightAt = (place: Place, x: number, y: number): number => {
+  let any = raised.get(place);
+  if (any === undefined) raised.set(place, (any = place.paths.some((p) => p.heights?.some((z) => z > 0))));
+  if (!any) return 0;
+  // The stretch the point is furthest inside, or nearest the edge of: its height where the point is along it.
+  let out = Infinity, z = 0;
+  for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
+    if (s.za <= 0 && s.zb <= 0) continue;
+    const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
+    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const past = Math.hypot(x - s.a[0] - t * dx, y - s.a[1] - t * dy) - s.reach;
+    if (past < out) (out = past), (z = s.za + (s.zb - s.za) * t);
+  }
+  return out <= 0 ? z : Math.max(0, z - out / BANK_RUN);
+};
 
 /** Whether (x, y) is tarmac road (a curb counts; a concrete road does not). */
 export const onRoad = (place: Place, x: number, y: number) => surfaceAt(place, x, y) === "tarmac";
@@ -213,9 +245,27 @@ const eightLine: Point[] = [
  * leaves the point and how strongly (hx, hy, metres; it arrives the same way, and a longer handle holds
  * the line to that way for longer). Without one the line finds its own way through.
  */
-export type Dot = readonly [x: number, y: number, hx?: number, hy?: number];
+export type Dot = readonly [x: number, y: number, ...rest: (number | More)[]];
 
-const ownHandle = (d: Dot): Point | undefined => (d[2] !== undefined && d[3] !== undefined ? [d[2], d[3]] : undefined);
+/**
+ * What else a dot may say of itself, kept last in it, after its place and its handle: `z`, how high
+ * the road is there, metres above the ground (the road rises and falls smoothly between its dots).
+ */
+export interface More {
+  z?: number;
+}
+
+/** A dot's curve handle, if it has one of its own. */
+export const ownHandle = (d: Dot): Point | undefined => (typeof d[2] === "number" && typeof d[3] === "number" ? [d[2], d[3]] : undefined);
+/** What else a dot says of itself, if anything. */
+export const moreOf = (d: Dot): More | undefined => {
+  const last = d[d.length - 1];
+  return typeof last === "object" ? last : undefined;
+};
+/** How high the road is at a dot, metres: 0 unless it says. */
+export const heightOf = (d: Dot) => moreOf(d)?.z ?? 0;
+/** A dot at (x, y) with this handle and this else, either left out if not given. */
+export const dotOf = (x: number, y: number, handle?: Point, more?: More): Dot => [x, y, ...(handle ?? []), ...(more ? [more] : [])];
 
 /**
  * The stretch between the middle two of four dots in a row, as the centripetal Catmull-Rom spline lays
@@ -261,10 +311,31 @@ export const handleAt = (through: readonly Dot[], i: number, closed: boolean): P
  * to the last. Where a dot has a handle, the stretches either side of it are the Bézier curves the
  * handle asks for.
  */
-export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
+export const smooth = (through: readonly Dot[], closed: boolean): Point[] => smoothHigh(through, closed).points;
+
+/**
+ * `smooth`'s line with how high it is at each of its points, if any dot is raised. Between two dots the
+ * height eases from one to the other, never past either: level through a dot that is a crest or a dip,
+ * and through the others at a slope between the two either side.
+ */
+export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: Point[]; heights?: number[] } => {
   const n = through.length;
   const at = (k: number) => dotAt(through, closed, k);
+  const high = through.some((d) => heightOf(d) > 0);
+  const chord = (a: Dot, b: Dot) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  /** The road's slope through dot k, metres up for each along: the two either side's, blended so it never overshoots. */
+  const slopeAt = (k: number) => {
+    const a = (heightOf(at(k)) - heightOf(at(k - 1))) / chord(at(k - 1), at(k)), b = (heightOf(at(k + 1)) - heightOf(at(k))) / chord(at(k), at(k + 1));
+    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  };
+  /** The height `u` (0 to 1) of the way from dot i to the next. */
+  const rise = (i: number, u: number) => {
+    const z1 = heightOf(at(i)), z2 = heightOf(at(i + 1)), len = chord(at(i), at(i + 1));
+    const u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * z1 + (u3 - 2 * u2 + u) * slopeAt(i) * len + (-2 * u3 + 3 * u2) * z2 + (u3 - u2) * slopeAt(i + 1) * len;
+  };
   const fine: Point[] = [];
+  const fineZ: number[] = [];
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const { t0, t1, t2, t3, out, into } = stretchOf(p0, p1, p2, p3);
@@ -274,6 +345,7 @@ export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
       const c1: Point = [p1[0] + ox, p1[1] + oy], c2: Point = [p2[0] - ix, p2[1] - iy];
       for (let k = 0; k < 64; k++) {
         const u = k / 64, v = 1 - u;
+        if (high) fineZ.push(rise(i, u));
         const [a, b, c, d] = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
         fine.push([a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0], a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1]]);
       }
@@ -285,11 +357,12 @@ export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
     ];
     for (let k = 0; k < 64; k++) {
       const t = t1 + ((t2 - t1) * k) / 64;
+      if (high) fineZ.push(rise(i, k / 64));
       const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
       fine.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
     }
   }
-  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]);
+  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]), fineZ.push(heightOf(through[n - 1]!));
   // Even steps of about a metre along it.
   const m = fine.length;
   const lengths = [0];
@@ -301,6 +374,7 @@ export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
   // At least one step, so a line under half a metre long is still its two ends, never a point at 0 / 0.
   const steps = Math.max(1, Math.round(total));
   const out: Point[] = [];
+  const heights: number[] = [];
   let j = 0;
   for (let k = 0; k < (closed ? steps : steps + 1); k++) {
     const s = (total * k) / steps;
@@ -308,8 +382,9 @@ export const smooth = (through: readonly Dot[], closed: boolean): Point[] => {
     const [a, b] = [fine[j]!, fine[(j + 1) % m]!];
     const f = Math.min(1, (s - lengths[j]!) / (lengths[j + 1]! - lengths[j]! || 1));
     out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+    if (high) heights.push(Math.max(0, fineZ[j]! + (fineZ[(j + 1) % m]! - fineZ[j]!) * f));
   }
-  return out;
+  return high ? { points: out, heights } : { points: out };
 };
 
 /** A point `r` from a centre at angle `deg` degrees. */

@@ -30,9 +30,9 @@ const CHASE = tuning.chase;
  */
 export const LEAN = { roll: 0.0055, pitch: 0.0028, most: 0.09 };
 
-/** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y) becomes (x, 0, -y). */
-const toThree = (o: Object3D, x: number, y: number, yaw: number) => {
-  o.position.set(x, 0, -y);
+/** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y, z) becomes (x, z, -y). */
+const toThree = (o: Object3D, x: number, y: number, yaw: number, z = 0) => {
+  o.position.set(x, z, -y);
   o.rotation.y = yaw;
 };
 
@@ -85,6 +85,8 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
   });
 
   const { car, body, wheels } = makeCar(shape);
+  // Turned to its heading first, then pitched and rolled to the ground it stands on.
+  car.rotation.order = "YZX";
   scene.add(car);
   // Tyre marks and tyre smoke: left in the world where the tyres slid, so in the scene, not on the car.
   const effects = makeEffects(shape);
@@ -101,8 +103,12 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
 
   /** Draws a snapshot; `dt` is the frame's seconds, and 0 puts the Chase cam straight behind it (see chaseHeading). */
   const update = (snap: Snapshot, dt: number) => {
-    const { x, y, yaw } = snap.drawn;
-    toThree(car, x, y, yaw);
+    const { x, y, z, yaw } = snap.drawn;
+    toThree(car, x, y, yaw, z);
+    // It sits on its four wheels' ground: nose up where the fronts are higher, the top to the right where the left are.
+    const w = snap.wheels;
+    car.rotation.z = Math.atan2((w.frontLeft.z + w.frontRight.z - w.rearLeft.z - w.rearRight.z) / 2, shape.wheelbase);
+    car.rotation.x = Math.atan2((w.frontLeft.z + w.rearLeft.z - w.frontRight.z - w.rearRight.z) / 2, shape.trackWidth);
     // The car's frame has z to its right, so a turn left (accel.left +) rolls the top that way, and Throttle lifts the nose.
     body.rotation.x = clamp(snap.accel.left * LEAN.roll, -LEAN.most, LEAN.most);
     body.rotation.z = clamp(snap.accel.forward * LEAN.pitch, -LEAN.most, LEAN.most);
@@ -117,8 +123,9 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     }
     const aim = chaseHeading(snap);
     camYaw = camYaw === null || dt === 0 ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
-    camera.position.set(x - Math.cos(camYaw) * CHASE.distance, CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
-    camera.lookAt(x, CHASE.lookHeight, -y);
+    // As high over the car's ground as it is over flat ground.
+    camera.position.set(x - Math.cos(camYaw) * CHASE.distance, z + CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
+    camera.lookAt(x, z + CHASE.lookHeight, -y);
     sky.position.copy(camera.position);
     camera.updateMatrixWorld();
     effects.update(snap, dt, camera);

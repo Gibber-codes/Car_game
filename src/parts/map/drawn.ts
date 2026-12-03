@@ -1,4 +1,4 @@
-import { figureEight, smooth, type Path, type Place, type Point } from "./place";
+import { figureEight, smooth, smoothHigh, type Path, type Place, type Point } from "./place";
 import { joins, parseRoads, ROAD_KINDS, type Road } from "./roads";
 import saved from "./roads.json";
 
@@ -15,7 +15,7 @@ export const pathOf = (road: Road): Path => {
   const closed = joins(road);
   path = {
     name: road.name,
-    points: smooth(road.through, closed),
+    ...smoothHigh(road.through, closed),
     closed,
     ...ROAD_KINDS[road.kind],
     ...(road.width !== undefined ? { width: road.width } : {}),

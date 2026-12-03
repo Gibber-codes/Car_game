@@ -1,5 +1,5 @@
 import type { Place } from "../../map/place";
-import { advance, spawnBody, type Body, type Wheel, type WheelName } from "./car";
+import { advance, onGround, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
 import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
@@ -239,6 +239,8 @@ export interface WallContact {
 
 export interface Snapshot {
   position: { x: number; y: number };
+  /** How high the ground under the car's middle is, metres: 0 on flat ground. Each wheel's own is its `z`. */
+  height: number;
   yaw: number;
   yawRate: number;
   /** The front wheels' angle, radians (+ left). */
@@ -256,7 +258,7 @@ export interface Snapshot {
   accel: { forward: number; left: number };
   wall: WallContact;
   /** Where to draw the car: part way from the last substep to this one, by the frame time not yet simulated. */
-  drawn: { x: number; y: number; yaw: number };
+  drawn: { x: number; y: number; z: number; yaw: number };
 }
 
 // The fixed substep keeps the result the same whatever the frame rate.
@@ -276,7 +278,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
   const speed = spawn.speed ?? 0;
   const gear = startingGear(tuning.car, tuning.driver, speed);
-  const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw);
+  const body = onGround(spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw), tuning.car, place);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, freed: 0,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
@@ -336,6 +338,7 @@ export const readSim = (sim: Sim): Snapshot => {
   const left = -b.vx * Math.sin(b.yaw) + b.vy * Math.cos(b.yaw);
   return {
     position: { x: b.x, y: b.y },
+    height: b.z,
     yaw: b.yaw,
     yawRate: b.yawRate,
     steerAngle: b.steer,
@@ -347,6 +350,6 @@ export const readSim = (sim: Sim): Snapshot => {
     engine: { rpm: b.engineSpin * RPM, gear: sim.driven.gear, clutch: sim.driven.clutch, lineLock: sim.driven.lineLock },
     accel: { forward: b.ax, left: b.ay },
     wall: { touching: b.wall.touching, impact: sim.impact },
-    drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
+    drawn: { x: p.x + (b.x - p.x) * a, y: p.y + (b.y - p.y) * a, z: p.z + (b.z - p.z) * a, yaw: p.yaw + (b.yaw - p.yaw) * a },
   };
 };

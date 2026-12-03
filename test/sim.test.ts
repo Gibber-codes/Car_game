@@ -1346,3 +1346,52 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
     expect(s.speed / s.yawRate).toBeLessThan(25);
   });
 });
+
+describe("a road that rises (DSM-39)", () => {
+  /** A straight 12 m road along x with one hump: 3 m high at x = 40, back on the ground by x = 20 and x = 60. */
+  const rise = (x: number) => (x <= 20 || x >= 60 ? 0 : 3 * Math.sin((Math.PI * (x - 20)) / 40) ** 2);
+  const xs = Array.from({ length: 141 }, (_, i) => -40 + i);
+  const hill: Place = {
+    paths: [{ name: "hill", points: xs.map((x) => [x, 0] as const), heights: xs.map(rise), closed: false, width: 12, curb: 0, grass: 0 }],
+    grassGrip: 0.55,
+    cones: [],
+    spawn: { x: 0, y: 0, yaw: 0 },
+  };
+  const over = (seconds: number, start = 0) => {
+    let sim = createSim(tuning, hill, { x: start, y: 0, yaw: 0, speed: 15 });
+    const shots = [readSim(sim)];
+    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) shots.push(readSim((sim = stepSim(sim, { ...idle, throttle: 0.4 }, 1 / 60))));
+    return shots;
+  };
+
+  it("the car rides the road's height over a hump, to within a few centimetres, and is drawn there", () => {
+    const shots = over(5);
+    expect(shots.at(-1)!.position.x).toBeGreaterThan(60);
+    for (const s of shots) {
+      expect(Math.abs(s.height - rise(s.position.x))).toBeLessThan(0.03);
+      expect(Math.abs(s.drawn.z - rise(s.drawn.x))).toBeLessThan(0.05);
+    }
+    expect(Math.max(...shots.map((s) => s.height))).toBeGreaterThan(2.95);
+    expect(shots.at(-1)!.height).toBe(0);
+  });
+
+  it("each wheel stands on its own ground: climbing, the fronts are higher than the rears", () => {
+    const climbing = over(5).find((s) => s.position.x > 30)!;
+    expect(climbing.wheels.frontLeft.z - climbing.wheels.rearLeft.z).toBeGreaterThan(0.2);
+    expect(climbing.wheels.frontLeft.z).toBeCloseTo(climbing.wheels.frontRight.z, 5);
+  });
+
+  it("a car put down on the hump starts at its height", () => {
+    expect(readSim(createSim(tuning, hill, { x: 40, y: 0, yaw: 0 })).height).toBeCloseTo(3, 2);
+  });
+
+  it("a slope does not pull on the car yet: it crosses the hump as it crosses flat road", () => {
+    const [hump, flat] = [over(3).at(-1)!, over(3, -40).at(-1)!];
+    expect(hump.position.x - 0).toBeCloseTo(flat.position.x + 40, 6);
+    expect(hump.speed).toBeCloseTo(flat.speed, 6);
+  });
+
+  it("on flat ground the car's height is 0", () => {
+    expect(drive({ throttle: 1 }, 2).height).toBe(0);
+  });
+});

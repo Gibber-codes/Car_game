@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { edgeLines, figureEight, handleAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
+import { edgeLines, figureEight, handleAt, heightAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -255,5 +255,61 @@ describe("a concrete road's look", () => {
     const meshes = (place: Place) => makeTrack(place).group.children.filter((c) => c instanceof Mesh).length;
     // The concrete road and its yellow dashes: a field with only an asphalt road has neither.
     expect(meshes(withRoads(field, [strip, lane]))).toBe(meshes(withRoads(field, [strip])) + 2);
+  });
+});
+
+describe("a road with heights (DSM-39)", () => {
+  const humped: Road = { name: "asphalt road 1", kind: "asphalt", width: 10, through: [[-40, 0], [-20, 0], [0, 0, { z: 3 }], [20, 0], [40, 0]] };
+
+  it("keeps a dot's height through the file, after its place and its curve handle", () => {
+    const [road] = parseRoads([{ ...humped, through: [[-40, 0], [0, 0, { z: 3.04 }], [20, 5, 4, 1, { z: 1.5 }], [40, 0, { z: 0 }]] }]);
+    expect(road!.through).toEqual([[-40, 0], [0, 0, { z: 3 }], [20, 5, 4, 1, { z: 1.5 }], [40, 0]]);
+    expect(parseRoads(JSON.parse(roadsText([road!])))).toEqual([road]);
+  });
+
+  it("refuses a height that is not a number from 0 to 30 m, and any height on grass", () => {
+    const withDot = (dot: unknown) => [{ ...humped, through: [[-40, 0], dot, [40, 0]] }];
+    expect(() => parseRoads(withDot([0, 0, { z: "3" }]))).toThrow(/height of 0 to 30 m/);
+    expect(() => parseRoads(withDot([0, 0, { z: -1 }]))).toThrow(/height of 0 to 30 m/);
+    expect(() => parseRoads(withDot([0, 0, { z: 31 }]))).toThrow(/height of 0 to 30 m/);
+    expect(() => parseRoads(withDot([0, 0, 3]))).toThrow(/not two numbers/);
+    expect(() => parseRoads([{ ...lawn, through: [[-30, 5], [30, 5, { z: 2 }], [30, 35]] }])).toThrow(/grass, which has no height/);
+  });
+
+  it("rises smoothly to its dot's height and back, and is flat where no dot is raised", () => {
+    const path = pathOf(humped);
+    const zAt = (x: number) => path.heights![path.points.findIndex((p) => Math.abs(p[0] - x) < 0.51)]!;
+    expect(path.heights).toHaveLength(path.points.length);
+    expect(zAt(0)).toBeCloseTo(3, 1);
+    expect(zAt(-10)).toBeGreaterThan(1);
+    expect(zAt(-10)).toBeLessThan(2);
+    expect(zAt(-30)).toBe(0);
+    expect(zAt(40)).toBe(0);
+    // Never a step: 3 m eased over 20 m is at most 22.5 cm a metre at its steepest; never below the ground or above the dot.
+    path.heights!.forEach((z, i) => {
+      expect(z).toBeGreaterThanOrEqual(0);
+      expect(z).toBeLessThanOrEqual(3.001);
+      if (i) expect(Math.abs(z - path.heights![i - 1]!)).toBeLessThan(0.24);
+    });
+    expect(pathOf(lane).heights).toBeUndefined();
+  });
+
+  it("the ground is the road's height on it, falls away down a bank beside it, and is 0 elsewhere", () => {
+    const place = withRoads(field, [humped]);
+    expect(heightAt(place, 0, 0)).toBeCloseTo(3, 1);
+    expect(heightAt(place, 0, 4.9)).toBeCloseTo(3, 1);
+    expect(heightAt(place, -30, 0)).toBe(0);
+    // Past the edge (5 m out) the bank drops 1 m for each 1.5 m.
+    expect(heightAt(place, 0, 6.5)).toBeCloseTo(2, 1);
+    expect(heightAt(place, 0, 12)).toBe(0);
+    expect(heightAt(withRoads(field, [lane]), 0, 0)).toBe(0);
+  });
+});
+
+describe("the Track's test hump (DSM-39, until the Stadium's 8 replaces the Track)", () => {
+  it("stands 1.5 m high on the straight ahead of the spawn, and the car starts on the ground before it", () => {
+    expect(heightAt(theTrack, 9.5, -11.6)).toBeCloseTo(1.5, 1);
+    expect(heightAt(theTrack, theTrack.spawn.x, theTrack.spawn.y)).toBe(0);
+    expect(surfaceAt(theTrack, 9.5, -11.6)).toBe("tarmac");
   });
 });

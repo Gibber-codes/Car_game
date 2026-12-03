@@ -1,4 +1,4 @@
-import type { Dot, Path } from "./place";
+import type { Dot, More, Path } from "./place";
 
 // What is drawn on the Map page, as it is kept in roads.json: the roads, and the patches of grass.
 // Nothing here reads place.ts's code (its types only), so the dev server's save (mapRoads.ts) can check
@@ -12,7 +12,8 @@ export type Kind = RoadKind | "grass";
 /**
  * One thing drawn: its kind and the points it runs smoothly through, in metres. A road's points are its
  * centreline; a patch of grass's are its outline, which always joins back to its start. A point may
- * carry a curve handle after its x and y (place.ts's Dot).
+ * carry a curve handle after its x and y, and last of all what else it says of itself, such as its height
+ * (place.ts's Dot and More): `[x, y]`, `[x, y, hx, hy]`, `[x, y, { "z": 3 }]`, `[x, y, hx, hy, { "z": 3 }]`.
  */
 export interface Road {
   name: string;
@@ -44,6 +45,8 @@ export const NARROWEST = 2;
 export const WIDEST = 40;
 /** No point is further than this from the middle, metres: well past any wall. */
 const FURTHEST = 400;
+/** The highest a road can be at a dot, metres. */
+export const HIGHEST = 30;
 
 /** Whether its line joins back to its start: a patch of grass, or a road that says so. */
 export const joins = (road: Pick<Road, "kind" | "closed">) => road.kind === "grass" || !!road.closed;
@@ -79,11 +82,21 @@ export const parseRoads = (value: unknown): Road[] => {
     const tenth = (v: number) => Math.round(v * 10) / 10;
     const within = (v: unknown): v is number => typeof v === "number" && Math.abs(v) <= FURTHEST;
     const points = through.map((p): Dot => {
-      const [x, y, hx, hy] = Array.isArray(p) && (p.length === 2 || p.length === 4) ? p : [];
+      // What else the dot says of itself comes last, as an object; before it, its place and perhaps its handle.
+      const all: unknown[] = Array.isArray(p) ? p : [];
+      const last = all[all.length - 1];
+      const else_ = last !== null && typeof last === "object" && !Array.isArray(last) ? (last as Record<string, unknown>) : undefined;
+      const numbers = else_ ? all.slice(0, -1) : all;
+      const [x, y, hx, hy] = numbers.length === 2 || numbers.length === 4 ? numbers : [];
       if (!within(x) || !within(y)) throw new Error(`"${name}" has a point that is not two numbers within ${FURTHEST} m`);
-      if (hx === undefined) return [tenth(x), tenth(y)];
-      if (!within(hx) || !within(hy)) throw new Error(`"${name}" has a curve handle that is not two numbers within ${FURTHEST} m`);
-      return [tenth(x), tenth(y), tenth(hx), tenth(hy)];
+      if (hx !== undefined && (!within(hx) || !within(hy))) throw new Error(`"${name}" has a curve handle that is not two numbers within ${FURTHEST} m`);
+      const more: More = {};
+      if (else_ && else_.z !== undefined) {
+        if (kind === "grass") throw new Error(`"${name}" is grass, which has no height`);
+        if (typeof else_.z !== "number" || !(else_.z >= 0) || !(else_.z <= HIGHEST)) throw new Error(`"${name}" has a point that needs a height of 0 to ${HIGHEST} m`);
+        if (tenth(else_.z) > 0) more.z = tenth(else_.z);
+      }
+      return [tenth(x), tenth(y), ...(hx !== undefined ? [tenth(hx), tenth(hy as number)] : []), ...(Object.keys(more).length ? [more] : [])];
     });
     // Two points in a row on one spot would give a stretch with no length, which can't be smoothed or
     // drawn; where the line joins back, its last point and its first are in a row too.

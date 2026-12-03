@@ -1,6 +1,6 @@
 import "./editor.css";
 import { outlineOf, pathOf, withRoads } from "./drawn";
-import { distanceTo, handleAt, insideOutline, junctionMarks, surfaceAt, type Dot, type Place, type Point } from "./place";
+import { distanceTo, dotOf, handleAt, heightOf, insideOutline, junctionMarks, moreOf, ownHandle, surfaceAt, type Dot, type Place, type Point } from "./place";
 import { pathFacts, planOf } from "./plan";
 import { fewest, joins, MOST_POINTS, MOST_ROADS, NARROWEST, nextName, ROAD_KINDS, WIDEST, widthOf, type Kind, type Road } from "./roads";
 
@@ -69,7 +69,7 @@ const gapTo = (road: Road, [x, y]: Point) => {
 const covers = (road: Road, p: Point) => (isGrass(road) ? insideOutline(outlineOf(road), p[0], p[1]) : gapTo(road, p) <= widthOf(road) / 2 + pathOf(road).curb);
 /** Which sides of dot `i` its curve handle shows a knob on: on (1) and back (-1), or the one side an open line's end has. */
 const handleSides = (road: Road, i: number): (1 | -1)[] => (joins(road) ? [1, -1] : i === 0 ? [1] : i === road.through.length - 1 ? [-1] : [1, -1]);
-const hasHandle = (dot: Dot | undefined) => dot?.[2] !== undefined;
+const hasHandle = (dot: Dot | undefined) => !!dot && !!ownHandle(dot);
 /** What can run along an asphalt road's edges. */
 const EDGES = { white: "white lines", yellow: "yellow lines", curb: "red and white curb" };
 type Edges = keyof typeof EDGES;
@@ -290,6 +290,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
         stat("Kind", road.kind),
         ...sizes,
         stat("Picked dot", picked?.dot === undefined ? "none" : `${picked.dot + 1} of ${road.through.length}`),
+        ...(picked?.dot === undefined || !heightOf(road.through[picked.dot]!) ? [] : [stat("Its height", m(heightOf(road.through[picked.dot]!)))]),
         ...(picked?.dot === undefined ? [] : [stat("Its curve", hasHandle(road.through[picked.dot]) ? `handle ${m(Math.hypot(...handleAt(road.through, picked.dot, joins(road))))}` : "automatic")]),
         `<div class="side-actions">${act("dot", "remove", "Remove the dot", "Del", "ghost", picked?.dot === undefined)}${act("curve", "sync", "Reset the dot's curve", "", "ghost", !hasHandle(road.through[picked?.dot ?? -1]))}${ends}${act("delete", "delete", `Delete the ${what}`, picked?.dot === undefined ? "Del" : "", "ghost danger")}</div>`,
       );
@@ -411,7 +412,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
   const resetCurve = () => {
     const road = roads[mine()], i = picked?.dot;
     if (!road || i === undefined || !hasHandle(road.through[i])) return;
-    swap({ ...road, through: road.through.map((p, k): Dot => (k === i ? [p[0], p[1]] : p)) });
+    swap({ ...road, through: road.through.map((p, k): Dot => (k === i ? dotOf(p[0], p[1], undefined, moreOf(p)) : p)) });
   };
   /** Joins a road's ends, or opens them again. */
   const toggleEnds = () => {
@@ -537,15 +538,16 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
       let [hx, hy] = [d.handle * (x - p[0]), d.handle * (y - p[1])];
       const over = Math.hypot(hx, hy) / LONGEST_HANDLE;
       if (over > 1) (hx /= over), (hy /= over);
-      put([p[0], p[1], tenth(hx), tenth(hy)]);
+      // It keeps what else it says of itself, such as its height.
+      put(dotOf(p[0], p[1], [tenth(hx), tenth(hy)], moreOf(p)));
       d.moved = true;
       return soon();
     }
     // A dot never lands on the one before or after it.
     const beside = [d.point - 1, d.point + 1].map((k) => (joins(road) ? through[(k + n) % n] : through[k]));
     if ([...beside, through[d.point]].some((p) => p && sameSpot(p, to))) return;
-    // It keeps its curve handle as it moves.
-    put(hasHandle(through[d.point]) ? [to[0], to[1], through[d.point]![2], through[d.point]![3]] : to);
+    // It keeps its curve handle and its height as it moves.
+    put(dotOf(to[0], to[1], ownHandle(through[d.point]!), moreOf(through[d.point]!)));
     d.moved = true;
     soon();
   });

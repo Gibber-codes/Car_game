@@ -14,7 +14,7 @@ import { WHEEL_NAMES, type CarShape } from "./model";
 import type { Snapshot } from "./sim";
 import { wheelPlaces } from "./sim/car";
 
-/** How high the marks lie, metres: just over the painted lines. */
+/** How high over the ground the marks lie, metres: just over the painted lines. */
 const MARK_HEIGHT = 0.04;
 /** How see-through a mark is where the tyre only just slid, and where it slid flat out. */
 const MARK_ALPHA = { faint: 0.3, dark: 0.85 };
@@ -89,7 +89,7 @@ export const makeEffects = (shape: CarShape) => {
   const drawPiece = (piece: number) => {
     for (let c = 0; c < 4; c++) {
       const v = piece * 4 + c;
-      ground.at.setXYZ(v, marks.corners[piece * 8 + c * 2]!, MARK_HEIGHT, -marks.corners[piece * 8 + c * 2 + 1]!);
+      ground.at.setXYZ(v, marks.corners[piece * 8 + c * 2]!, marks.heights[piece * 2 + (c >> 1)]! + MARK_HEIGHT, -marks.corners[piece * 8 + c * 2 + 1]!);
       const slid = marks.strength[piece * 2 + (c >> 1)]!;
       ground.shade.setW(v, MARK_ALPHA.faint + (MARK_ALPHA.dark - MARK_ALPHA.faint) * slid);
     }
@@ -105,7 +105,7 @@ export const makeEffects = (shape: CarShape) => {
     for (let i = 0; i < smoke.cap; i++) {
       const s = smoke.size[i]! / 2;
       // Its middle sits high enough that the ground cuts off only its thin rim.
-      const cx = smoke.x[i]!, cy = Math.max(smoke.h[i]!, s * 0.8), cz = -smoke.y[i]!;
+      const cx = smoke.x[i]!, cy = Math.max(smoke.h[i]!, smoke.ground[i]! + s * 0.8), cz = -smoke.y[i]!;
       for (let c = 0; c < 4; c++) {
         const r = c & 1 ? s : -s, u = c & 2 ? s : -s;
         air.at.setXYZ(i * 4 + c, cx + m[0]! * r + m[4]! * u, cy + m[1]! * r + m[5]! * u, cz + m[2]! * r + m[6]! * u);
@@ -128,9 +128,10 @@ export const makeEffects = (shape: CarShape) => {
       const [px, py] = tyres[name];
       const wx = x + px * cos - py * sin, wy = y + px * sin + py * cos;
       const slide = tyreSlide(snap.wheels[name]);
-      const laid = marks.lay(k, wx, wy, slide);
+      const wz = snap.wheels[name].z;
+      const laid = marks.lay(k, wx, wy, slide, wz);
       if (laid >= 0) drawPiece(laid);
-      smoke.emit(k, wx, wy, vx, vy, slide, dt);
+      smoke.emit(k, wx, wy, vx, vy, slide, dt, wz);
     }
     // With no puff in the air there is nothing to turn to the camera or to draw.
     smokeMesh.visible = smoke.step(dt) > 0;

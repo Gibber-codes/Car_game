@@ -21,8 +21,11 @@ No road stores a level: the car's height picks the ground under it. Gabriel appr
 ending in something to drive or see: DSM-39 a hump in a road, DSM-40 a road over a road, DSM-42 barriers at
 their own height, DSM-41 a width on each dot, DSM-43 the Stadium's 8 (the old Track goes here), DSM-44 the
 Drift course beneath, DSM-46 Banks, bridge and Tunnels to look at, DSM-45 the stands. The first three use
-throwaway test roads on today's Track. Next: DSM-39 with `/tdd` on its own branch; nothing else can start
-until it is done.
+throwaway test roads on today's Track. **DSM-39 is built and in review** (branch
+`dsm-39-hump-in-a-road`, not merged or pushed): a dot may carry `{ "z": metres }`, the map answers
+`heightAt`, the sim's snapshot carries `height`, `drawn.z` and each wheel's `z`, and the road, its banks,
+the car, the Chase cam, Tyre marks and Tyre smoke are drawn there. A 1.5 m "test hump" road lies on the
+straight ahead of the spawn until DSM-43. Next: Gabriel drives over it on his phone; then DSM-40 and DSM-41.
 
 **Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
 the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip

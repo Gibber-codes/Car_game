@@ -1,10 +1,10 @@
-import { InstancedMesh, Vector3 } from "three";
+import { InstancedMesh, Vector3, type Mesh } from "three";
 import { describe, expect, it } from "vitest";
-import { figureEight } from "../src/parts/map/place";
-import { createSim, readSim } from "../src/parts/car/sim";
+import { figureEight, type Place } from "../src/parts/map/place";
+import { createSim, readSim, stepSim } from "../src/parts/car/sim";
 import tuning from "../src/tuning.json";
 import { createScene, MAX_TURN_PER_FRAME } from "../src/view/scene";
-import { tyreStacks } from "../src/parts/map/track";
+import { makeTrack, tyreStacks } from "../src/parts/map/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
 const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, figureEight, { x, y, yaw, speed: 10 }));
@@ -169,5 +169,81 @@ describe("the car", () => {
     const turned = view.wheels.rearLeft.spinner.rotation.z - before;
     expect(turned).toBe(-MAX_TURN_PER_FRAME);
     expect(MAX_TURN_PER_FRAME).toBeLessThan(Math.PI / 2);
+  });
+});
+
+describe("a raised road in the 3D view (DSM-39)", () => {
+  const idle = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
+  const xs = Array.from({ length: 201 }, (_, i) => -100 + i);
+  const road = (heights: number[]): Place => ({
+    paths: [{ name: "raised", points: xs.map((x) => [x, 0] as const), heights, closed: false, width: 40, curb: 0, grass: 0 }],
+    grassGrip: 0.55,
+    cones: [],
+    spawn: { x: 0, y: 0, yaw: 0 },
+  });
+  /** 3 m up all the way along, and a ramp climbing 1 m in 10 from x = 0. */
+  const plateau = road(xs.map(() => 3));
+  const ramp = road(xs.map((x) => Math.max(0, x / 10)));
+
+  it("the car and the Chase cam are drawn at the road's height", () => {
+    const view = createScene(plateau, 16 / 9, tuning.car);
+    view.update(readSim(createSim(tuning, plateau, { x: 0, y: 0, yaw: 0, speed: 10 })), 0);
+    expect(view.car.position.y).toBeCloseTo(3, 2);
+    expect(view.camera.position.y).toBeCloseTo(3 + tuning.chase.height, 2);
+    // Looking at the car, not down at the ground 3 m below it.
+    expect(screenX(view, view.car.getWorldPosition(new Vector3()))).toBeCloseTo(0, 1);
+  });
+
+  it("on a slope the car is pitched with the road: nose up climbing, and level on the flat", () => {
+    const view = createScene(ramp, 16 / 9, tuning.car);
+    const noseOverTail = (x: number) => {
+      view.update({ ...readSim(createSim(tuning, ramp, { x, y: 0, yaw: 0 })), accel: { forward: 0, left: 0 } }, 0);
+      return view.car.localToWorld(new Vector3(1, 0, 0)).y - view.car.localToWorld(new Vector3(-1, 0, 0)).y;
+    };
+    // 1 in 10 over the 2 m between the two points.
+    expect(noseOverTail(40)).toBeCloseTo(0.2, 1);
+    expect(noseOverTail(-40)).toBeCloseTo(0, 5);
+  });
+
+  it("the road's surface is laid at its height, with a bank down to the ground beside it", () => {
+    const { group } = makeTrack(plateau);
+    const ys: number[] = [];
+    group.traverse((o) => {
+      const at = (o as Mesh).geometry?.getAttribute("position");
+      for (let v = 0; at && v < at.count; v++) if (Math.abs(at.getX(v)) < 50 && Math.abs(at.getZ(v)) < 30) ys.push(at.getY(v));
+    });
+    // Tarmac just over 3 m, nothing of the road left on the ground, and a bank's foot 4.5 m out from its 20 m edge.
+    expect(ys.some((y) => Math.abs(y - 3.02) < 0.001)).toBe(true);
+    expect(ys.some((y) => Math.abs(y - 0.02) < 0.001)).toBe(false);
+    let foot = 0;
+    group.traverse((o) => {
+      const at = (o as Mesh).geometry?.getAttribute("position");
+      for (let v = 0; at && v < at.count; v++) if (Math.abs(at.getX(v)) < 50 && at.getY(v) < 0.1 && Math.abs(Math.abs(at.getZ(v)) - 24.5) < 0.01) foot++;
+    });
+    expect(foot).toBeGreaterThan(0);
+  });
+
+  it("Tyre marks and Tyre smoke are left at the road's height", () => {
+    const view = createScene(plateau, 16 / 9, tuning.car);
+    let sim = createSim(tuning, plateau, { x: -60, y: 0, yaw: 0, speed: 20 });
+    view.update(readSim(sim), 0);
+    for (let i = 0; i < 60; i++) {
+      sim = stepSim(sim, { ...idle, steer: 1, handbrake: 1 }, 1 / 60);
+      view.update(readSim(sim), 1 / 60);
+    }
+    const seen = view.effects.seen();
+    expect(seen.marks).toBeGreaterThan(10);
+    const marks = view.effects.marks.geometry.getAttribute("position");
+    for (let v = 0; v < seen.marks * 4; v++) {
+      expect(marks.getY(v)).toBeGreaterThan(3.03);
+      expect(marks.getY(v)).toBeLessThan(3.06);
+    }
+    expect(seen.smoke).toBeGreaterThan(5);
+    const puffs = view.effects.smoke.geometry.getAttribute("position");
+    // A puff is a square turned to the camera, its middle held high enough that only its thin rim dips under the road.
+    let low = 0, high = 0;
+    for (let v = 0; v < puffs.count; v++) puffs.getY(v) === 0 ? 0 : puffs.getY(v) < 2.5 ? low++ : high++;
+    expect(low).toBe(0);
+    expect(high).toBeGreaterThan(0);
   });
 });
