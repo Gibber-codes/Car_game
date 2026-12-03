@@ -3,7 +3,7 @@ import type { Buttons } from "./controls";
 import type { GaugeParts } from "./gauges";
 import type { PauseParts } from "./pause";
 import saved from "./screenLayout.json";
-import { BANDED, layoutCss, parseLayout, type ScreenLayout } from "./screenLayout";
+import { BANDED, layoutCss, parseLayout, rulers, shown, type ScreenLayout } from "./screenLayout";
 
 const MARKUP = `
   <div class="pad pad-hands" aria-hidden="true">
@@ -26,6 +26,7 @@ const MARKUP = `
   </div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
+  <div class="rulers" data-testid="rulers" aria-hidden="true"></div>
   <div class="pedals" data-testid="pedals" aria-hidden="true">
     <div class="pedal" data-pedal="clutch"><div></div><small>Clutch</small></div>
     <div class="pedal" data-pedal="brake"><div></div><small>Brake</small></div>
@@ -67,6 +68,28 @@ const MARKUP = `
 /** The Screen layout the game is drawn with: screenLayout.json, as placed on the HUD page's editor. */
 export const savedLayout = (): ScreenLayout => parseLayout(saved);
 
+const ACROSS = "(100% - var(--safe-l) - var(--safe-r))", DOWN = "(100% - var(--safe-t) - var(--safe-b))";
+const at = (v: number) => +(v / 100).toFixed(4);
+/**
+ * The rulers at the screen's edges (`rulers`), as marks placed in the safe area: along the bottom for
+ * each Pad, and up the side nearest it; the mirrored set shows only with Mirror on (hud.css).
+ */
+const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
+  rulers(l)
+    .map((r) => {
+      const x = (v: number) => `left: calc(var(--safe-l) + ${ACROSS} * ${at(v)})`;
+      const y = (v: number) => `top: calc(var(--safe-t) + ${DOWN} * ${at(v)})`;
+      const [a0, a1, d0, d1] = [r.across[0]!, r.across.at(-1)!, r.down[0]!, r.down.at(-1)!];
+      const along = `<div class="ruler-bar across" style="${x(a0)}; width: calc(${ACROSS} * ${at(a1 - a0)})"></div>`;
+      const up = `<div class="ruler-bar down ${r.edge}" style="${y(d0)}; height: calc(${DOWN} * ${at(d1 - d0)})"></div>`;
+      const ticks = [
+        ...r.across.map((v) => `<div class="ruler-tick across" data-at="${v}" style="${x(v)}"></div>`),
+        ...r.down.map((v) => `<div class="ruler-tick down ${r.edge}" data-at="${v}" style="${y(v)}"></div>`),
+      ];
+      return `<div class="ruler ${mirrored ? "mirrored" : "plain"}" data-side="${r.side}">${along}${up}${ticks.join("")}</div>`;
+    })
+    .join("");
+
 /**
  * Puts the HUD (the buttons, the Gauges, the Drift meter, the pause menu and the Settings sheet) at the start of `root`,
  * its buttons where the Screen layout places them, and hands back its parts and `place`, to move them.
@@ -80,6 +103,7 @@ export const mountHud = (root: HTMLElement) => {
   // The band lines go on their buttons too, where controls.ts reads them to tell which band a thumb is in.
   const place = (layout: ScreenLayout) => {
     sheet.textContent = layoutCss(layout);
+    el("rulers").innerHTML = rulersHtml(layout, false) + rulersHtml(shown(layout, true), true);
     for (const b of BANDED) Object.assign(el(b).dataset, { low: String(layout.bands[b].low), mid: String(layout.bands[b].mid) });
   };
   place(savedLayout());

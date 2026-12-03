@@ -43,7 +43,7 @@ What is drawn over the game and what the player presses.
   none; `bandMoved` drags one (each band at least a thumb's `SMALLEST.h`), `bandLines` places their
   handles, `bandSlot` says which place holds the Brake. `hud.ts` puts them on the buttons as `data-low`
   and `data-mid`, which `controls.ts` reads. The file keeps each Pad's place and its
-  Sections as shares of it (`pads`), the other parts flat; the line between ◀ and ▶ is locked in their middle (`steerCentred`, in `filled`; `padDividers` leaves it out); `parseLayout` reads that and the flat form the
+  Sections as shares of it (`pads`), the other parts flat; the line between ◀ and ▶ is locked in their middle (`steerCentred`, in `filled`; `padDividers` leaves it out); `rulers` gives the marks for the rulers at the screen's edges, which `hud.ts` draws (a bar along the bottom under each Pad and up the side beside it, a mark at each of its lines, since the buttons are invisible); `parseLayout` reads that and the flat form the
   editor sends. Pure: `parseLayout`, `layoutText`, `layoutCss` (its CSS, pads and lines
   too, mirrored too), `shown` (Mirror, its own inverse), `dragged`, `stick`, `overlaps`. `hudLayout.ts` beside `vite.config.ts` saves it (PUT `/api/hud/layout`, through
   the shared `savedJson.ts`); the game reloads with it.

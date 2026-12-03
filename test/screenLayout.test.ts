@@ -23,6 +23,7 @@ import {
   overlaps,
   parseLayout,
   PART_IDS,
+  rulers,
   shown,
   SMALLEST,
   stick,
@@ -469,5 +470,26 @@ describe("the speed and gear sit under the pause button; the Drift meter is in t
     const l = { ...DEFAULT_LAYOUT, pause: { x: 40, y: 4, w: 8, h: 10 } };
     const css = layoutCss(l);
     expect(rulesFor(css, ".mirror .gauges")).toEqual([]);
+  });
+});
+
+describe("the rulers at the screen's edges, showing where the invisible buttons are", () => {
+  it("mark every line of each Pad along the bottom, and its level lines up the screen's side nearest it", () => {
+    expect(rulers(DEFAULT_LAYOUT)).toEqual([
+      { side: "hands", edge: "left", across: [1.66, 18.83, 36], down: [14.36, 64.87, 96.41] },
+      { side: "feet", edge: "right", across: [64, 80.82, 98.35], down: [14.36, 32.36, 96.41] },
+    ]);
+  });
+
+  it("move with Mirror: the hands' ruler goes up the right edge", () => {
+    const [hands, feet] = rulers(shown(DEFAULT_LAYOUT, true));
+    expect(hands).toEqual({ side: "hands", edge: "right", across: [64, 81.17, 98.34], down: [14.36, 64.87, 96.41] });
+    expect(feet!.edge).toBe("left");
+  });
+
+  it("mark a line once, however many Sections meet on it", () => {
+    for (const r of rulers(parseLayout(saved))) {
+      for (const marks of [r.across, r.down]) for (let i = 1; i < marks.length; i++) expect(marks[i]! - marks[i - 1]!).toBeGreaterThan(2);
+    }
   });
 });

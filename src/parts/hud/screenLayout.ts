@@ -259,6 +259,26 @@ const underPause = (p: Place): string[] => {
   return [`.gauges { ${centre} ${below("6px")} }`];
 };
 
+/**
+ * A ruler for each Pad at the screen's edges (Gabriel, 2026-12-03), since the buttons are invisible:
+ * `across`, a mark along the bottom at each upright line of the Pad (its rim and every line between its
+ * Sections, ◀ and ▶'s middle too), and `down`, a mark at each level line up the screen's side nearest
+ * the Pad (`edge`). Shares of the screen inside the safe area; a line two Sections share is marked once.
+ */
+export const rulers = (l: ScreenLayout) =>
+  (Object.keys(SIDES) as Side[]).map((side) => {
+    const ids = SIDES[side];
+    const pad = padOf(l, ids);
+    const marks = (vs: number[]) =>
+      vs.sort((a, b) => a - b).reduce<number[]>((out, v) => (out.length && v - out.at(-1)! <= TOUCHING ? out : [...out, round(v)]), []);
+    return {
+      side,
+      edge: pad.x + pad.w / 2 < 50 ? ("left" as const) : ("right" as const),
+      across: marks(ids.flatMap((id) => [l[id].x, l[id].x + l[id].w])),
+      down: marks(ids.flatMap((id) => [l[id].y, l[id].y + l[id].h])),
+    };
+  });
+
 type Edges = { l: number; t: number; r: number; b: number };
 const edgesOf = (p: Place): Edges => ({ l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h });
 const placeOf = (e: Edges): Place => ({ x: round(e.l), y: round(e.t), w: round(e.r - e.l), h: round(e.b - e.t) });
