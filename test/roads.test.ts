@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { edgeLines, figureEight, handleAt, heightAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
+import { edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -311,5 +311,73 @@ describe("the Track's test hump (DSM-39, until the Stadium's 8 replaces the Trac
     expect(heightAt(theTrack, 9.5, -11.6)).toBeCloseTo(1.5, 1);
     expect(heightAt(theTrack, theTrack.spawn.x, theTrack.spawn.y)).toBe(0);
     expect(surfaceAt(theTrack, 9.5, -11.6)).toBe("tarmac");
+  });
+});
+
+describe("the Track's test flyover (DSM-40, until the Stadium's 8 replaces the Track)", () => {
+  it("passes 4.5 m over the 8's crossing: a car on the 8 goes under it, a car on it goes over", () => {
+    expect(heightAt(theTrack, 0, 0, 0)).toBe(0);
+    // The top there is the flyover, and a car put down at about its height is on it.
+    expect(heightAt(theTrack, 0, 0)).toBeCloseTo(4.5, 1);
+    expect(groundFor(theTrack, 0, 0, 4)).toBeCloseTo(4.5, 1);
+    expect(groundFor(theTrack, 0, 0)).toBe(0);
+    expect(heightAt(theTrack, -50, 0)).toBe(0);
+    expect(surfaceAt(theTrack, 0, 0, 0)).toBe("tarmac");
+  });
+});
+
+describe("a road over a road (DSM-40)", () => {
+  // A concrete lane along x on the ground, and a 12 m asphalt road along y that climbs to 6 m over it.
+  const under: Road = { name: "concrete road 1", kind: "concrete", width: 8, through: [[-60, 0], [0, 0], [60, 0]] };
+  const over: Road = { name: "asphalt road 1", kind: "asphalt", width: 12, through: [[0, -80], [0, -65], [0, -20, { z: 6 }], [0, 20, { z: 6 }], [0, 65], [0, 80]] };
+  const place = withRoads(field, [under, over]);
+
+  it("the ground under the car is the road nearest its own height: the lane for a car on the ground, the flyover for one up on it", () => {
+    expect(heightAt(place, 0, 0, 0)).toBe(0);
+    expect(heightAt(place, 0, 0, 6)).toBeCloseTo(6, 2);
+    expect(heightAt(place, 3, 2, 0.2)).toBe(0);
+    expect(heightAt(place, 3, 2, 5.5)).toBeCloseTo(6, 2);
+    // With no car's height to go by, it is the top.
+    expect(heightAt(place, 0, 0)).toBeCloseTo(6, 2);
+  });
+
+  it("the surface is that road's too: concrete below, tarmac above", () => {
+    expect(surfaceAt(place, 0, 0, 0)).toBe("concrete");
+    expect(surfaceAt(place, 0, 0, 6)).toBe("tarmac");
+    // Out along the lane, clear of the flyover and its banks, it is concrete whatever is asked.
+    expect(surfaceAt(place, 50, 0, 0)).toBe("concrete");
+  });
+
+  it("the lane cuts through the flyover's bank: a car coming along it stays on the ground", () => {
+    for (let x = -40; x <= 40; x += 0.5) expect(heightAt(place, x, 0, 0)).toBe(0);
+    // Beside the lane, a car driven in from the bank's foot still climbs the bank, a step at a time.
+    let z = 0;
+    for (let x = 20; x >= 9; x -= 0.25) z = heightAt(place, x, 30, z);
+    expect(z).toBeGreaterThan(2);
+  });
+
+  it("a car is never lifted onto a road far above it, nor dropped from one: with nothing near its height, the ground stays where it was", () => {
+    // Under the flyover but off the lane.
+    expect(heightAt(place, 0, 10, 0)).toBe(0);
+    expect(heightAt(place, 0, 10, 0.3)).toBe(0.3);
+  });
+
+  it("a road climbing from the ground is followed up it, a step at a time", () => {
+    const path = pathOf(over);
+    let z = 0;
+    path.points.forEach(([x, y], i) => {
+      z = heightAt(place, x, y, z);
+      expect(z).toBeCloseTo(path.heights![i]!, 2);
+    });
+  });
+
+  it("paint is hidden only by a road at its own height: the flyover keeps its lines over the lane, and the lane its dashes under it", () => {
+    const [low, high] = [place.paths[0]!, place.paths[1]!];
+    // Each edge line in one unbroken run.
+    expect(edgeLines(place, high)).toHaveLength(2);
+    expect(edgeLines(place, low)).toHaveLength(2);
+    // On the ground, two roads that cross still break each other's lines.
+    const flat = withRoads(field, [under, { ...over, through: [[0, -80], [0, 80]] }]);
+    expect(edgeLines(flat, flat.paths[1]!).length).toBeGreaterThan(2);
   });
 });

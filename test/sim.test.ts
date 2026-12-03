@@ -1395,3 +1395,62 @@ describe("a road that rises (DSM-39)", () => {
     expect(drive({ throttle: 1 }, 2).height).toBe(0);
   });
 });
+
+describe("a road over a road (DSM-40)", () => {
+  /** A 12 m tarmac road along y that climbs to 6 m between y = ±20, back on the ground by y = ±65. */
+  const deck = (y: number) => {
+    const u = Math.min(1, Math.max(0, (65 - Math.abs(y)) / 45));
+    return 6 * u * u * (3 - 2 * u);
+  };
+  const ys = Array.from({ length: 181 }, (_, i) => -90 + i);
+  const xs = Array.from({ length: 161 }, (_, i) => -80 + i);
+  const crossing: Place = {
+    paths: [
+      // An 8 m concrete lane along x, on the ground, passing under it.
+      { name: "lane", points: xs.map((x) => [x, 0] as const), closed: false, width: 8, curb: 0, grass: 0, surface: "concrete" },
+      { name: "flyover", points: ys.map((y) => [0, y] as const), heights: ys.map(deck), closed: false, width: 12, curb: 0, grass: 0 },
+    ],
+    grassGrip: 0.55,
+    cones: [],
+    spawn: { x: 0, y: 0, yaw: 0 },
+  };
+  const film = (spawn: { x: number; y: number; yaw: number; z?: number }, seconds: number) => {
+    let sim = createSim(tuning, crossing, { ...spawn, speed: 20 });
+    const shots = [readSim(sim)];
+    for (let t = 0; t < seconds - 1e-9; t += 1 / 60) shots.push(readSim((sim = stepSim(sim, { ...idle, throttle: 0.5 }, 1 / 60))));
+    return shots;
+  };
+  const steady = (shots: ReturnType<typeof film>) => shots.every((s, i) => i === 0 || Math.abs(s.height - shots[i - 1]!.height) < 0.15);
+
+  it("driven up and over, the car stays on the flyover across the lane beneath it, on tarmac", () => {
+    const shots = film({ x: 0, y: -85, yaw: Math.PI / 2 }, 7);
+    expect(shots.at(-1)!.position.y).toBeGreaterThan(40);
+    for (const s of shots) expect(Math.abs(s.height - deck(s.position.y))).toBeLessThan(0.05);
+    const across = shots.filter((s) => Math.abs(s.position.y) < 4);
+    expect(across.length).toBeGreaterThan(5);
+    for (const s of across) {
+      expect(s.height).toBeCloseTo(6, 1);
+      for (const w of WHEELS) expect(s.wheels[w].surface).toBe("tarmac");
+    }
+    expect(steady(shots)).toBe(true);
+  });
+
+  it("driven along the lane, the car passes under the flyover on the ground, on concrete, through its banks", () => {
+    const shots = film({ x: -70, y: 0, yaw: 0 }, 6);
+    expect(shots.at(-1)!.position.x).toBeGreaterThan(40);
+    for (const s of shots) {
+      expect(s.height).toBe(0);
+      for (const w of WHEELS) {
+        expect(s.wheels[w].z).toBe(0);
+        expect(s.wheels[w].surface).toBe("concrete");
+      }
+    }
+  });
+
+  it("a car is put down at the height its spawn says: on the flyover, or on the lane under it", () => {
+    expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0, z: 6 })).height).toBeCloseTo(6, 2);
+    expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0 })).height).toBe(0);
+    expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0, z: 6 })).wheels.frontLeft.surface).toBe("tarmac");
+    expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0 })).wheels.frontLeft.surface).toBe("concrete");
+  });
+});

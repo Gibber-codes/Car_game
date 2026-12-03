@@ -1,5 +1,5 @@
 import type { Place } from "../../map/place";
-import { advance, onGround, spawnBody, type Body, type Wheel, type WheelName } from "./car";
+import { advance, putDown, spawnBody, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
 import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
@@ -210,6 +210,8 @@ export interface Spawn {
   x: number;
   y: number;
   yaw: number;
+  /** About how high it starts, metres, where one road passes over another: the ground nearest this is the one it is put on. The lowest there if left out. */
+  z?: number;
   speed?: number;
   /** Which way it is travelling, radians, if not where it points: a car spawned already sliding. */
   travel?: number;
@@ -278,7 +280,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
   const speed = spawn.speed ?? 0;
   const gear = startingGear(tuning.car, tuning.driver, speed);
-  const body = onGround(spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw), tuning.car, place);
+  const body = putDown(spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw), tuning.car, place, spawn.z);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, freed: 0,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,

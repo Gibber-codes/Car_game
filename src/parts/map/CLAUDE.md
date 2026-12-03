@@ -7,12 +7,16 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   has one, a patch of grass, the place's ground inside the wall, grass beyond), `junctionMarks` (the
   yellow dashes where another road crosses or joins the first road), `bumpers` (the tyre barriers off
   the outside of a road's bends) and `pastBarrier` (how far a point is into the wall or a bumper,
-  which the car's sim pushes back from) and `heightAt` (how high the ground is, DSM-39: a raised
-  road's height on it, its bank falling away beside it at `BANK_RUN`, else 0; one layer only until
-  DSM-40). A path may carry `heights`, one for each of its points. It also holds `figureEight`, the first track written out in
+  which the car's sim pushes back from) and `heightAt` (how high the ground is: the lie of the land, a raised
+  road's height on it and its bank falling away beside it at `BANK_RUN`, else 0; and, given the height
+  a car was at, the ground nearest that height, so where one road passes over another the car stays on
+  its own, a road on the ground cuts through a bank, and nothing lifts or drops it more than `MOST_STEP`:
+  DSM-39, DSM-40). No road stores a level. `surfaceAt` takes the car's height the same way, counting
+  only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
+  the nearest to a height); `roadBelow` says a road passes under a spot. A path may carry `heights`, one for each of its points. It also holds `figureEight`, the first track written out in
   code (the 8, the Drift course and two side roads on grass): the game no longer drives it, but the
   sim's and the view's tests do, and its wall and spawn are the game's. Pure data and maths, no three.js.
-- `track.ts`: its look in three.js (every ribbon laid at its path's heights, concrete banks beside a raised road, rough asphalt and concrete shaders, curbs, paint, yellow junction
+- `track.ts`: its look in three.js (every ribbon laid at its path's heights, concrete banks beside a raised road, cut open where a road passes under; paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
 - `plan.ts`: a place from above as SVG, sizes in metres, from its own data.
 - `roads.ts`, `roads.json`: the map, as drawn on the Map page: every road, the figure 8 among them,
@@ -58,7 +62,8 @@ The track the car drives on: where it is, what each patch of ground is, and how 
 ## Who reads it
 
 The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
-(`pushOff` in `../car/sim/car.ts`), and `heightAt` for the height it and each wheel ride at (`onGround`;
+(`pushOff` in `../car/sim/car.ts`), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
+at; `putDown` at the spawn, whose `z` picks the road where two cross;
 slopes do not pull on the car). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
 `place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is
 the track, and the phone test (`npm run e2e`) drives the car on it from the spawn.

@@ -1,4 +1,4 @@
-import { heightAt, pastBarrier, surfaceAt, type Place, type Surface } from "../../map/place";
+import { groundFor, heightAt, pastBarrier, surfaceAt, type Place, type Surface } from "../../map/place";
 import { engineTorque, ratio, RPM } from "./engine";
 import type { Driven, Engine, Tuning } from "./index";
 import { tyreForce } from "./tyre";
@@ -80,16 +80,36 @@ export const spawnBody = (car: Tuning["car"], engine: Engine, gear: number, x: n
   };
 };
 
-/** The car stood on the place's ground where it is: its own height and each wheel's, from the map. */
+/**
+ * The car stood on the place's ground where it is: its own height and each wheel's, from the map. Where
+ * one road passes over another, it is the ground nearest the height the car was at (`b.z`), so it stays
+ * on the road it is on.
+ */
 export const onGround = (b: Body, car: Tuning["car"], place: Place): Body => {
   const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
   const at = wheelPlaces(car);
   const wheels = {} as Record<WheelName, Wheel>;
   for (const name of WHEELS) {
     const [px, py] = at[name];
-    wheels[name] = { ...b.wheels[name], z: heightAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos) };
+    wheels[name] = { ...b.wheels[name], z: heightAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, b.z) };
   }
-  return { ...b, z: heightAt(place, b.x, b.y), wheels };
+  return { ...b, z: heightAt(place, b.x, b.y, b.z), wheels };
+};
+
+/**
+ * The car put down on the place's ground where it is: on the ground nearest `about` metres up, or the
+ * lowest there if not given, each wheel on its own ground and knowing what it stands on.
+ */
+export const putDown = (b: Body, car: Tuning["car"], place: Place, about?: number): Body => {
+  const down = onGround({ ...b, z: groundFor(place, b.x, b.y, about) }, car, place);
+  const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw);
+  const at = wheelPlaces(car);
+  const wheels = {} as Record<WheelName, Wheel>;
+  for (const name of WHEELS) {
+    const [px, py] = at[name];
+    wheels[name] = { ...down.wheels[name], surface: surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, down.wheels[name].z) };
+  }
+  return { ...down, wheels };
 };
 
 const DEG = Math.PI / 180;
@@ -182,7 +202,8 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const dc = Math.cos(delta), ds = Math.sin(delta);
     const along = vx * dc + vy * ds;
     const across = -vx * ds + vy * dc;
-    const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
+    // The ground at the wheel's own height: a road passing over or under it is not what it stands on.
+    const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, b.wheels[name].z);
     // The rears also take the Driver's road grip (decision 0014), until the Player lets them loose.
     const grip = (surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip) * (isFront ? 1 : c.rearGrip);
     // With the Line lock all the braking is on the fronts, so the rears are free to spin.
@@ -330,7 +351,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     }
   const lag = Math.min(1, h / LOAD_LAG);
   return onGround({
-    x, y, z: 0, yaw,
+    x, y, z: b.z, yaw,
     vx, vy, yawRate, spin, steer,
     engineSpin, clutchLocked,
     ax: b.ax + (ax - b.ax) * lag,

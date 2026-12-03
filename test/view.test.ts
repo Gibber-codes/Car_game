@@ -1,4 +1,4 @@
-import { InstancedMesh, Vector3, type Mesh } from "three";
+import { DoubleSide, InstancedMesh, Vector3, type Mesh } from "three";
 import { describe, expect, it } from "vitest";
 import { figureEight, type Place } from "../src/parts/map/place";
 import { createSim, readSim, stepSim } from "../src/parts/car/sim";
@@ -221,6 +221,35 @@ describe("a raised road in the 3D view (DSM-39)", () => {
       for (let v = 0; at && v < at.count; v++) if (Math.abs(at.getX(v)) < 50 && at.getY(v) < 0.1 && Math.abs(Math.abs(at.getZ(v)) - 24.5) < 0.01) foot++;
     });
     expect(foot).toBeGreaterThan(0);
+  });
+
+  it("where a lane passes under a raised road, the bank is cut open for it and the road above is seen from beneath (DSM-40)", () => {
+    const ys = Array.from({ length: 121 }, (_, i) => -60 + i);
+    const crossing: Place = {
+      paths: [
+        { name: "lane", points: xs.map((x) => [x, 0] as const), closed: false, width: 8, curb: 0, grass: 0, surface: "concrete" },
+        { name: "flyover", points: ys.map((y) => [0, y] as const), heights: ys.map(() => 6), closed: false, width: 12, curb: 0, grass: 0 },
+      ],
+      grassGrip: 0.55,
+      cones: [],
+      spawn: { x: 0, y: 0, yaw: 0 },
+    };
+    const { group } = makeTrack(crossing);
+    // A bank's top is at the road's own 6 m (the tarmac is 2 cm over it): none of it over the lane (4 m either side of y = 0), plenty beside it.
+    let over = 0, beside = 0;
+    let deckSide = -1;
+    group.traverse((o) => {
+      const mesh = o as Mesh;
+      const at = mesh.geometry?.getAttribute("position");
+      for (let v = 0; at && v < at.count; v++) {
+        if (Math.abs(at.getY(v) - 6.02) < 0.001) deckSide = (mesh.material as { side: number }).side;
+        if (Math.abs(at.getY(v) - 6) > 0.001) continue;
+        Math.abs(at.getZ(v)) < 3.9 ? over++ : beside++;
+      }
+    });
+    expect(over).toBe(0);
+    expect(beside).toBeGreaterThan(0);
+    expect(deckSide).toBe(DoubleSide);
   });
 
   it("Tyre marks and Tyre smoke are left at the road's height", () => {

@@ -21,7 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN } from "./place";
+import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, roadBelow, SAME_LEVEL } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -61,7 +61,10 @@ const lefts = (path: Path): Point[] => {
 const underAnotherRoad = (place: Place, path: Path, i: number, x: number, y: number) =>
   place.paths.some((other) => {
     const half = other.width / 2 - 0.05;
+    const z = path.heights?.[i] ?? 0;
     return stretches(other).some(([a, b], j) => {
+      // A road passing over or under is not on this one: its paint shows.
+      if (Math.abs((other.heights?.[j] ?? 0) - z) > SAME_LEVEL) return false;
       if (other === path) {
         const n = path.points.length;
         const apart = Math.abs(i - j);
@@ -113,9 +116,10 @@ const ribbon = (path: Path, band: Band, lift: number) => {
 
 /**
  * The banks of a raised road: from each edge (its curb included) down to the ground, BANK_RUN out for
- * each metre down, as the map's `heightAt` has the ground there. Nothing where the road is on the ground.
+ * each metre down, as the map's `heightAt` has the ground there. Nothing where the road is on the ground,
+ * and cut open where another road passes under it or through the bank.
  */
-const banks = (path: Path) => {
+const banks = (place: Place, path: Path) => {
   const left = lefts(path);
   const n = path.points.length;
   const out = path.width / 2 + path.curb;
@@ -125,6 +129,12 @@ const banks = (path: Path) => {
     const j = (i + 1) % n;
     if (z(i) <= 0 && z(j) <= 0) continue;
     for (const side of [1, -1]) {
+      // The piece's middle, at its top, half way down and at its foot: a road beneath any of them cuts it out.
+      const mid = (share: number) => {
+        const off = side * (out + (share * BANK_RUN * (z(i) + z(j))) / 2);
+        return [(path.points[i]![0] + path.points[j]![0]) / 2 + ((left[i]![0] + left[j]![0]) / 2) * off, (path.points[i]![1] + path.points[j]![1]) / 2 + ((left[i]![1] + left[j]![1]) / 2) * off] as const;
+      };
+      if ([0.02, 0.5, 1].some((share) => roadBelow(place, path, ...mid(share), (z(i) + z(j)) / 2))) continue;
       const corner = (k: number, foot: boolean) => {
         const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
         const off = side * (out + (foot ? BANK_RUN * z(k) : 0));
@@ -476,7 +486,7 @@ export const makeTrack = (place: Place) => {
     });
   if (aprons.length) group.add(new Mesh(merge(aprons), concrete()));
   if (bumpers(place).length) group.add(makeBumpers(place));
-  const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0)).map(banks);
+  const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0)).map((p) => banks(place, p));
   if (raised.length) group.add(new Mesh(merge(raised), concrete()));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
@@ -494,7 +504,8 @@ export const makeTrack = (place: Place) => {
   if (concreteRoads.length) group.add(new Mesh(merge(concreteRoads), concrete(3)));
 
   const roads = place.paths.filter((p) => !isConcrete(p)).map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
-  const asphalt = roughen(new MeshPhongMaterial({ color: "#232427", specular: "#6b6b6b", shininess: 14 }), { grain: 0.5, speckle: 1, sheen: 1 });
+  // Seen from beneath too, where a road passes under a raised one.
+  const asphalt = roughen(new MeshPhongMaterial({ color: "#232427", specular: "#6b6b6b", shininess: 14, side: DoubleSide }), { grain: 0.5, speckle: 1, sheen: 1 });
   if (roads.length) group.add(new Mesh(merge(roads), layer(asphalt, 4)));
 
   const curbs = place.paths
