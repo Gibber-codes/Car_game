@@ -454,7 +454,7 @@ describe("filled: a Pad's Sections leave no gaps in it", () => {
   });
 });
 
-describe("the speed and gear sit under the pause button, the Drift meter under them", () => {
+describe("the speed and gear sit under the pause button; the Drift meter is in the top left, not with them", () => {
   const rulesFor = (css: string, sel: string) => css.split("\n").filter((r) => r.startsWith(`${sel} {`));
 
   it("centred under it, wherever it is placed", () => {
@@ -462,9 +462,7 @@ describe("the speed and gear sit under the pause button, the Drift meter under t
     const [g] = rulesFor(layoutCss(l), ".gauges");
     expect(g).toContain("left: calc(var(--safe-l) + (100% - var(--safe-l) - var(--safe-r)) * 0.44)");
     expect(g).toContain("top: calc(var(--safe-t) + (100% - var(--safe-t) - var(--safe-b)) * 0.14 + 6px)");
-    const [d] = rulesFor(layoutCss(l), ".drift-meter");
-    expect(d).toContain("left: calc(var(--safe-l) + (100% - var(--safe-l) - var(--safe-r)) * 0.44)");
-    expect(d).toContain("top: calc(var(--safe-t) + (100% - var(--safe-t) - var(--safe-b)) * 0.14 + 52px)");
+    expect(rulesFor(layoutCss(l), ".drift-meter")).toEqual([]);
   });
 
   it("the pause button never mirrors, so neither do they", () => {

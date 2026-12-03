@@ -2,7 +2,7 @@
 
 What is drawn over the game and what the player presses.
 
-- `gauges.ts`: the Gauges (speed and gear under the pause button and the Drift meter under them, placed by `layoutCss`; the revs as a bar up the Throttle's inner edge,
+- `gauges.ts`: the Gauges (speed and gear under the pause button, placed by `layoutCss`, and the Drift meter in the top left, stacked; the revs as a bar up the Throttle's inner edge,
   the clutch as a bar up the left pad's inner edge, both toward the screen's middle) and the Drift meter on screen, read from the sim's
   snapshot.
 - `pedals.ts`: the pedals at the bottom middle (Clutch, Brake, Gas) and the Handbrake lever, a guide to

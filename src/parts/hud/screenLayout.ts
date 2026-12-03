@@ -248,14 +248,15 @@ export const layoutCss = (l: ScreenLayout) => {
 };
 
 /**
- * The speed and gear centred under the pause button, and the Drift meter under them: the top middle,
- * between the Pads, where there is too little room beside the button for them. The button never mirrors.
+ * The speed and gear centred under the pause button: the top middle, between the Pads, where there is
+ * too little room beside the button for them. The button never mirrors. The Drift meter is in the top
+ * left (hud.css).
  */
 const underPause = (p: Place): string[] => {
   const across = "(100% - var(--safe-l) - var(--safe-r))", down = "(100% - var(--safe-t) - var(--safe-b))";
   const centre = `left: calc(var(--safe-l) + ${across} * ${share(p.x + p.w / 2)}); right: auto; transform: translateX(-50%);`;
   const below = (gap: string) => `top: calc(var(--safe-t) + ${down} * ${share(p.y + p.h)} + ${gap}); bottom: auto;`;
-  return [`.gauges { ${centre} ${below("6px")} }`, `.drift-meter { ${centre} ${below("52px")} }`];
+  return [`.gauges { ${centre} ${below("6px")} }`];
 };
 
 type Edges = { l: number; t: number; r: number; b: number };

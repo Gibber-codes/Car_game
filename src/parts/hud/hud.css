@@ -31,7 +31,7 @@
 .pause-menu h2 { margin: 0; font: 700 18px system-ui, sans-serif; text-align: center; }
 .pause-menu button { min-height: 44px; }
 .pause-menu .record.on { background: #c62828; }
-/* Placed under the pause button by screenLayout.ts (underPause), the Drift meter under them; here only their look. */
+/* Placed under the pause button by screenLayout.ts (underPause); here only their look. */
 .gauges { position: fixed; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 /*
@@ -52,10 +52,15 @@
 .revs > div { height: 100%; clip-path: inset(100% 0 0 0); background: linear-gradient(to top, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
 .clutch > div { background: #6fb3ff; }
 .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
-/* Under the speed and gear (placed by screenLayout.ts), so it never covers them; taps pass through it. */
-.drift-meter { position: fixed; display: flex; gap: 18px; align-items: baseline;
+/*
+ * The score in the top left, inside the safe area (Gabriel, 2026-12-03): the score on top, the angle and
+ * speed under it, so it stays narrow enough to keep clear of the pause button. Taps pass through it.
+ */
+.drift-meter { position: fixed; left: calc(var(--safe-l) + 12px); top: calc(var(--safe-t) + 10px);
+  display: grid; grid-template-columns: auto auto; column-gap: 14px; align-items: baseline;
   pointer-events: none; white-space: nowrap;
-  padding: 6px 16px; border-radius: 14px; background: rgba(15, 17, 22, .45); text-shadow: 0 1px 3px #000; }
+  padding: 6px 14px; border-radius: 14px; background: rgba(15, 17, 22, .45); text-shadow: 0 1px 3px #000; }
+.drift-meter .drift-score { grid-column: 1 / -1; grid-row: 1; }
 .drift-meter[hidden] { display: none; }
 .drift-score { font: 800 30px system-ui, sans-serif; color: #ffd24d; }
 .drift-meter small { opacity: .75; font-size: 14px; }
