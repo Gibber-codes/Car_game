@@ -476,15 +476,27 @@ describe("the speed and gear sit under the pause button; the Drift meter is in t
 describe("the rulers at the screen's edges, showing where the invisible buttons are", () => {
   it("mark every line of each Pad along the bottom, and its level lines up the screen's side nearest it", () => {
     expect(rulers(DEFAULT_LAYOUT)).toEqual([
-      { side: "hands", edge: "left", across: [1.66, 18.83, 36], down: [14.36, 64.87, 96.41] },
-      { side: "feet", edge: "right", across: [64, 80.82, 98.35], down: [14.36, 32.36, 96.41] },
+      { side: "hands", edge: "left", across: [1.66, 18.83, 36], down: [14.36, 64.87, 96.41], bands: [] },
+      { side: "feet", edge: "right", across: [64, 80.82, 98.35], down: [14.36, 32.36, 96.41], bands: [75.06, 53.71, 69.06, 41.71] },
     ]);
   });
 
   it("move with Mirror: the hands' ruler goes up the right edge", () => {
     const [hands, feet] = rulers(shown(DEFAULT_LAYOUT, true));
-    expect(hands).toEqual({ side: "hands", edge: "right", across: [64, 81.17, 98.34], down: [14.36, 64.87, 96.41] });
+    expect(hands).toEqual({ side: "hands", edge: "right", across: [64, 81.17, 98.34], down: [14.36, 64.87, 96.41], bands: [] });
     expect(feet!.edge).toBe("left");
+  });
+
+  it("mark the Throttle's and the Brake's band lines up the side, as the bottom marks the columns, the Brake's wherever Brake with the steering puts it", () => {
+    const l = parseLayout(saved);
+    const t = l.bands.throttle, b = l.bands.brake;
+    const [hands, feet] = rulers(l, false);
+    expect(hands!.bands).toEqual([]);
+    expect(feet!.bands).toEqual([100 - t.low, 100 - t.mid, 100 - b.low, 100 - b.mid].map((v) => Math.round(v * 100) / 100));
+    const [handsOn, feetOn] = rulers(l, true);
+    expect(feetOn!.bands).toEqual([100 - t.low, 100 - t.mid].map((v) => Math.round(v * 100) / 100));
+    expect(handsOn!.bands).toHaveLength(2);
+    for (const y of handsOn!.bands) expect(y).toBeLessThan(l.hands.y + l.hands.h);
   });
 
   it("mark a line once, however many Sections meet on it", () => {

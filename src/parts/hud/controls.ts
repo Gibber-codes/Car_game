@@ -173,6 +173,8 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   let brakeHands = brakeKept.read();
   const showBrakes = () => {
     b.brakeHands.checked = brakeHands;
+    // The rulers' band marks follow the Brake (hud.css).
+    document.body.classList.toggle("brake-hands", brakeHands);
     b.handbrake.classList.toggle("slot-hands", !brakeHands);
     b.handbrake.classList.toggle("slot-feet", brakeHands);
     b.brake.classList.toggle("slot-hands", brakeHands);

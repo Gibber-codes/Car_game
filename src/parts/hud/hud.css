@@ -95,11 +95,12 @@
 .btn.area.lit, .band.lit { background: radial-gradient(70px circle at var(--fx) var(--fy), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
 /*
  * The rulers at the screen's edges (hud.ts, Gabriel 2026-12-03): with the buttons invisible, a faint bar
- * along the bottom under each Pad and up the side beside it, a mark at each of its lines.
+ * along the bottom under each Pad and up the side beside it, a mark at each of its lines, up the side at
+ * the Throttle's and the Brake's band lines too.
  */
-.ruler { display: contents; pointer-events: none; }
-.ruler.mirrored, .mirror .ruler.plain { display: none; }
-.mirror .ruler.mirrored { display: contents; }
+.ruler { display: none; pointer-events: none; }
+body:not(.mirror):not(.brake-hands) .ruler.plain.bh-off, body:not(.mirror).brake-hands .ruler.plain.bh-on,
+body.mirror:not(.brake-hands) .ruler.mirrored.bh-off, body.mirror.brake-hands .ruler.mirrored.bh-on { display: contents; }
 .ruler-bar, .ruler-tick { position: fixed; pointer-events: none; background: rgba(255, 255, 255, .35); box-shadow: 0 0 2px rgba(0, 0, 0, .6); }
 .ruler-bar.across { bottom: var(--safe-b); height: 2px; }
 .ruler-bar.down { width: 2px; }

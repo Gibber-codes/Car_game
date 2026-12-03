@@ -263,9 +263,11 @@ const underPause = (p: Place): string[] => {
  * A ruler for each Pad at the screen's edges (Gabriel, 2026-12-03), since the buttons are invisible:
  * `across`, a mark along the bottom at each upright line of the Pad (its rim and every line between its
  * Sections, ◀ and ▶'s middle too), and `down`, a mark at each level line up the screen's side nearest
- * the Pad (`edge`). Shares of the screen inside the safe area; a line two Sections share is marked once.
+ * the Pad (`edge`), and `bands`, a mark up that side at each line between the Throttle's or the Brake's
+ * bands in the Pad, the Brake's wherever `brakeHands` puts it. Shares of the screen inside the safe area;
+ * a line two Sections share is marked once.
  */
-export const rulers = (l: ScreenLayout) =>
+export const rulers = (l: ScreenLayout, brakeHands = false) =>
   (Object.keys(SIDES) as Side[]).map((side) => {
     const ids = SIDES[side];
     const pad = padOf(l, ids);
@@ -276,6 +278,9 @@ export const rulers = (l: ScreenLayout) =>
       edge: pad.x + pad.w / 2 < 50 ? ("left" as const) : ("right" as const),
       across: marks(ids.flatMap((id) => [l[id].x, l[id].x + l[id].w])),
       down: marks(ids.flatMap((id) => [l[id].y, l[id].y + l[id].h])),
+      bands: bandLines(l, brakeHands)
+        .filter((b) => (ids as readonly PartId[]).includes(bandSlot(b.button, brakeHands)))
+        .map((b) => b.y),
     };
   });
 

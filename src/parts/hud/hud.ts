@@ -72,10 +72,11 @@ const ACROSS = "(100% - var(--safe-l) - var(--safe-r))", DOWN = "(100% - var(--s
 const at = (v: number) => +(v / 100).toFixed(4);
 /**
  * The rulers at the screen's edges (`rulers`), as marks placed in the safe area: along the bottom for
- * each Pad, and up the side nearest it; the mirrored set shows only with Mirror on (hud.css).
+ * each Pad, and up the side nearest it with the band lines too; one set for each way Mirror and Brake
+ * with the steering can be, hud.css showing the one that is.
  */
-const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
-  rulers(l)
+const rulersHtml = (l: ScreenLayout, mirrored: boolean, brakeHands: boolean) =>
+  rulers(l, brakeHands)
     .map((r) => {
       const x = (v: number) => `left: calc(var(--safe-l) + ${ACROSS} * ${at(v)})`;
       const y = (v: number) => `top: calc(var(--safe-t) + ${DOWN} * ${at(v)})`;
@@ -84,9 +85,9 @@ const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
       const up = `<div class="ruler-bar down ${r.edge}" style="${y(d0)}; height: calc(${DOWN} * ${at(d1 - d0)})"></div>`;
       const ticks = [
         ...r.across.map((v) => `<div class="ruler-tick across" data-at="${v}" style="${x(v)}"></div>`),
-        ...r.down.map((v) => `<div class="ruler-tick down ${r.edge}" data-at="${v}" style="${y(v)}"></div>`),
+        ...[...r.down, ...r.bands].map((v) => `<div class="ruler-tick down ${r.edge}" data-at="${v}" style="${y(v)}"></div>`),
       ];
-      return `<div class="ruler ${mirrored ? "mirrored" : "plain"}" data-side="${r.side}">${along}${up}${ticks.join("")}</div>`;
+      return `<div class="ruler ${mirrored ? "mirrored" : "plain"} ${brakeHands ? "bh-on" : "bh-off"}" data-side="${r.side}">${along}${up}${ticks.join("")}</div>`;
     })
     .join("");
 
@@ -103,7 +104,7 @@ export const mountHud = (root: HTMLElement) => {
   // The band lines go on their buttons too, where controls.ts reads them to tell which band a thumb is in.
   const place = (layout: ScreenLayout) => {
     sheet.textContent = layoutCss(layout);
-    el("rulers").innerHTML = rulersHtml(layout, false) + rulersHtml(shown(layout, true), true);
+    el("rulers").innerHTML = [false, true].flatMap((m) => [false, true].map((bh) => rulersHtml(m ? shown(layout, true) : layout, m, bh))).join("");
     for (const b of BANDED) Object.assign(el(b).dataset, { low: String(layout.bands[b].low), mid: String(layout.bands[b].mid) });
   };
   place(savedLayout());
