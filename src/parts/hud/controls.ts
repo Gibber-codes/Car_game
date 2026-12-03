@@ -161,7 +161,8 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     manualKept.write(manual);
   });
   // Brake with the hands: the Brake and the Handbrake trade sides, and places.
-  const brakeKept = kept(BRAKE_HANDS_KEY, true);
+  // Off by default since the right pad became three columns, Clutch kick, Throttle and Brake (decision 0011, 2026-12-02).
+  const brakeKept = kept(BRAKE_HANDS_KEY);
   let brakeHands = brakeKept.read();
   const showBrakes = () => {
     b.brakeHands.checked = brakeHands;

@@ -90,7 +90,7 @@ can change the size of the buttons in the pad"._
 - **Steering is a slider.** How far across ◀ and ▶ the thumb is sets how far the wheel turns: straight
   in the middle tenth of each half, full lock 85% of the way out (`STEER`, first guesses), on ◀ and ▶
   or on the Brake above them. A press on ◀'s middle is now about half lock, not full.
-- **The revs are a bar up the Throttle's outer edge, the clutch a bar up the left pad's**, full when it
+- **The revs are a bar up the Throttle's outer edge, the clutch a bar up the left pad's** (moved inward, see the last addendum), full when it
   grips. Speed and gear stay top right.
 - **The editor sizes a button in a pad with the pad**: an edge on a dotted line moves the buttons both
   sides of it, one on the rim the whole pad's edge (`sizedInPad`); Alt sizes one alone. Each whole edge
@@ -98,3 +98,18 @@ can change the size of the buttons in the pad"._
 - **Low pulls away.** On 35% the revs never climbed to the clutch's bite, so it slipped at 6% and the
   car crept (the clutch bar showed it). On a light Throttle the Driver now lets the clutch out as the
   road's speed nears idle, as a driver does once rolling (`driver.ts`).
+
+## Addendum, 2026-12-02: the right pad in three columns, the bars inward, no gaps
+
+_Gabriel, from a screenshot of the HUD page: "weird gaps in the controls", "move the bars to the
+center of the controls", then "the right control pad to be 3 columns clutch throttle and brake"._
+
+- **The right pad is three columns, left to right: Clutch kick, Throttle, Brake**, each the pad's full
+  height; Mirror flips them. So **Brake with the steering is off by default** again: the Handbrake is
+  back above the steering. A phone that already chose keeps its choice.
+- **The revs and clutch bars run up the edge toward the screen's middle**: the revs up the Throttle's
+  left edge (beside the Clutch kick), the clutch up the left pad's right edge.
+- **Speed and gear sit centred under the pause button, the Drift meter under them.** Beside the button
+  there was about 80 px between the Pads on an iPhone 14, too little.
+- **A Pad has no gaps**: each Section grows to the next Section or the Pad's rim, on load and on every
+  change on the HUD page (`filled`), so a thumb anywhere on a Pad presses something.

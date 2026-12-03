@@ -30,7 +30,10 @@ test("on the HUD page each frame sits on its button, inside the iPhone's safe ar
   // A built page can only press, which hides the frames; they are still placed, so show them to measure.
   await page.addStyleTag({ content: ".hud-editor .hud-frames { display: block !important; }" });
   await page.locator("select[data-phone]").selectOption({ label: "iPhone 14 · 844 × 390" });
-  const parts = { steerLeft: "steer-left", steerRight: "steer-right", hands: "brake", feet: "handbrake", throttle: "throttle", kick: "clutch-kick", pause: "pause" };
+  // The hands' and feet's places hold the Brake or the Handbrake, as Brake with the steering says.
+  const hands = (await page.getByTestId("brake").getAttribute("class"))!.includes("slot-hands") ? "brake" : "handbrake";
+  const feet = hands === "brake" ? "handbrake" : "brake";
+  const parts = { steerLeft: "steer-left", steerRight: "steer-right", hands, feet, throttle: "throttle", kick: "clutch-kick", pause: "pause" };
   const stage = (await page.getByTestId("hud-stage").boundingBox())!;
   const k = stage.width / 844;
   for (const [part, id] of Object.entries(parts)) {
