@@ -156,3 +156,10 @@ third, or capped Low's speed in every gear (the review of 2026-12-03). All three
   top for the one above the steering), and **dotted lines between the Throttle's and the Brake's bands**,
   each band's name at its foot (Gabriel, the same day: "label the buttons and add dividers where the
   different throttle positions are", "put them down next to the edges").
+- Later the same day, from a screenshot: **no dotted lines across the bands** (the side rulers mark
+  them), and **the Handbrake on the right by default**: Brake with the steering on by default again, so
+  the right pad is Handbrake, Clutch kick, Throttle and the Brake is above the steering.
+- Then: **the right pad's three full-height columns back** (Handbrake, Clutch kick, Throttle; Gabriel had
+  tried the Clutch kick above the Throttle on the HUD page), and **the revs as an arc round the screen's
+  bottom corner** beside the Throttle, filled from the bottom toward the edge, red near redline, in
+  place of the bar up the Throttle.

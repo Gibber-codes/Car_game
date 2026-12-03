@@ -22,10 +22,13 @@ const MARKUP = `
     <span class="band" data-band="high">High<small>burnout</small></span>
     <span class="band" data-band="mid">Mid<small>drift</small></span>
     <span class="band" data-band="low">Low<small>drive</small></span>
-    <div class="meter-bar revs" data-testid="rpm" data-rpm="0"><div></div><small>revs</small></div>
   </div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
+  <div class="rev-arc" data-testid="rpm" data-rpm="0" aria-hidden="true">
+    <svg viewBox="0 0 120 120"><path class="track" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /><path class="redline" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /><path class="fill" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /></svg>
+    <small>revs</small>
+  </div>
   <div class="rulers" data-testid="rulers" aria-hidden="true"></div>
   <div class="pedals" data-testid="pedals" aria-hidden="true">
     <div class="pedal" data-pedal="clutch"><div></div><small>Clutch</small></div>

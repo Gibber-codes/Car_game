@@ -12,12 +12,12 @@ export interface GaugeParts {
 }
 
 /**
- * What the screen reads off the car: the Gauges (speed, the gear as R, N or its number, the revs as a
- * bar up the Throttle toward redline, and the clutch as a bar up the left pad, full when it grips), and
+ * What the screen reads off the car: the Gauges (speed, the gear as R, N or its number, the revs as an
+ * arc round the screen's corner beside the Throttle toward redline, and the clutch as a bar up the left pad, full when it grips), and
  * the Drift meter (Drift angle, Drift score and speed), shown only during a Drift.
  */
 export const createGauges = (p: GaugeParts, redlineRpm: number) => {
-  const bar = p.revs.firstElementChild as HTMLElement;
+  const arc = p.revs.querySelector<SVGPathElement>(".fill")!;
   const clutch = p.clutch.firstElementChild as HTMLElement;
   return {
     show: (s: Pick<Snapshot, "speed" | "engine" | "meter">) => {
@@ -26,8 +26,10 @@ export const createGauges = (p: GaugeParts, redlineRpm: number) => {
       const kmh = `${Math.round(s.speed * 3.6)} km/h`;
       p.speed.textContent = kmh;
       p.revs.dataset.rpm = String(Math.round(s.engine.rpm));
-      // Cut down from the top, so its colours stay where the revs are: amber, then red near redline.
-      bar.style.clipPath = `inset(${100 - Math.min(100, (s.engine.rpm / redlineRpm) * 100)}% 0 0 0)`;
+      // Round the arc from the bottom toward the screen's edge, green, then amber and red near redline.
+      const share = Math.min(100, Math.max(0, (s.engine.rpm / redlineRpm) * 100));
+      arc.style.strokeDasharray = `${share.toFixed(1)} 100`;
+      arc.style.stroke = share < 70 ? "#5fd38a" : share < 88 ? "#e8b04b" : "#e06c6c";
       p.gear.textContent = s.engine.gear < 0 ? "R" : s.engine.gear === 0 ? "N" : String(s.engine.gear);
       p.meter.hidden = !s.meter.active;
       if (s.meter.active) {

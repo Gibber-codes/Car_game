@@ -35,21 +35,34 @@
 .gauges { position: fixed; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 /*
- * The revs up the Throttle's inner edge, and the clutch up the left pad's, each on the side toward the
- * middle of the screen (Gabriel, 2026-12-02): bars filled from the bottom
- * (gauges.ts), never in the thumb's way. The revs go amber then red toward redline; the clutch is full
- * when it grips, empty when it is out.
+ * The clutch up the left pad's inner edge, toward the middle of the screen (Gabriel, 2026-12-02), filled
+ * from the bottom (gauges.ts), full when it grips; hidden now its pedal shows it. The revs are an arc in
+ * the corner (below).
  */
 .meter-bar { position: absolute; top: 10px; bottom: 10px; left: 6px; width: 9px; border-radius: 5px;
   background: rgba(255, 255, 255, .14); overflow: hidden; pointer-events: none; }
-.mirror .meter-bar.revs, .meter-bar.clutch { left: auto; right: 6px; }
+.meter-bar.clutch { left: auto; right: 6px; }
 .mirror .meter-bar.clutch { right: auto; left: 6px; }
 .meter-bar > div { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 .meter-bar small { position: absolute; left: 0; right: 0; bottom: 4px; writing-mode: vertical-rl; transform: rotate(180deg);
   font-size: 8px; line-height: 9px; color: rgba(255, 255, 255, .8); text-shadow: 0 0 3px #000; }
 /* The clutch shows on its pedal now (pedals.ts), so its bar is gone. */
 .meter-bar.clutch { display: none; }
-.revs > div { height: 100%; clip-path: inset(100% 0 0 0); background: linear-gradient(to top, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
+/*
+ * The revs as an arc round the screen's bottom corner beside the Throttle (Gabriel, 2026-12-03), filled
+ * from the bottom toward the edge by gauges.ts, the last stretch marked red for redline; with Mirror the
+ * other corner.
+ */
+.rev-arc { position: fixed; right: var(--safe-r); bottom: var(--safe-b); width: 120px; height: 120px; pointer-events: none; }
+.mirror .rev-arc { right: auto; left: var(--safe-l); }
+.rev-arc svg { width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 2px rgba(0, 0, 0, .6)); }
+.mirror .rev-arc svg { transform: scaleX(-1); }
+.rev-arc path { fill: none; stroke-width: 9; stroke-linecap: butt; }
+.rev-arc .track { stroke: rgba(255, 255, 255, .18); }
+.rev-arc .redline { stroke: rgba(224, 108, 108, .45); stroke-dasharray: 0 88 12; }
+.rev-arc .fill { stroke: #5fd38a; stroke-dasharray: 0 100; }
+.rev-arc small { position: absolute; right: 8px; bottom: 6px; font: 700 9px system-ui, sans-serif; color: rgba(255, 255, 255, .7); text-shadow: 0 0 3px #000; }
+.mirror .rev-arc small { right: auto; left: 8px; }
 .clutch > div { background: #6fb3ff; }
 .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
 /*
@@ -75,8 +88,8 @@
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
 /*
  * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, line between Sections or fill, so the road
- * shows through; only each button's name, faintly, and dotted lines between the Throttle's and the
- * Brake's bands (Gabriel, the same day). A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
+ * shows through; only each button's name, faintly (Gabriel, the same day). The bands' lines are marked
+ * on the side rulers only. A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
  * Section it holds, on the Throttle and the Brake only on its band, so its cut edge shows the line beside
  * it; the pedals at the bottom show how far. Last in the sheet, and a step more particular than the
  * Screen layout's dotted lines, so they win.
@@ -84,7 +97,7 @@
 .pad { border-color: transparent; background: none; }
 .btn.area { border-color: transparent; color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px #000; background: none; overflow: hidden; }
 .btn.area.down { box-shadow: none; }
-.band + .band { border-top: 2px dotted rgba(255, 255, 255, .5); }
+.band + .band { border-top-color: transparent; }
 /* The names down by the screen's edge, clear of the road ahead: at each button's foot, by the bottom ruler,
    and at the top for the button above the steering, which meets the top edge; each band's at its foot. */
 .btn.area { align-content: end; padding-bottom: 16px; box-sizing: border-box; }
