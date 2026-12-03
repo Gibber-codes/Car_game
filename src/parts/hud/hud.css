@@ -74,16 +74,24 @@
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
 /*
- * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, name, dotted line or fill, so the road
- * shows through. A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
+ * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, line between Sections or fill, so the road
+ * shows through; only each button's name, faintly, and dotted lines between the Throttle's and the
+ * Brake's bands (Gabriel, the same day). A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
  * Section it holds, on the Throttle and the Brake only on its band, so its cut edge shows the line beside
  * it; the pedals at the bottom show how far. Last in the sheet, and a step more particular than the
  * Screen layout's dotted lines, so they win.
  */
 .pad { border-color: transparent; background: none; }
-.btn.area { border-color: transparent; color: transparent; text-shadow: none; background: none; overflow: hidden; }
+.btn.area { border-color: transparent; color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px #000; background: none; overflow: hidden; }
 .btn.area.down { box-shadow: none; }
-.band + .band { border-top-color: transparent; }
+.band + .band { border-top: 2px dotted rgba(255, 255, 255, .5); }
+/* The names down by the screen's edge, clear of the road ahead: at each button's foot, by the bottom ruler,
+   and at the top for the button above the steering, which meets the top edge; each band's at its foot. */
+.btn.area { align-content: end; padding-bottom: 16px; box-sizing: border-box; }
+.btn.area.slot-hands { align-content: start; padding: 10px 0 0; }
+.btn.area .band { place-content: end center; padding-bottom: 6px; }
+.btn.area.throttle, .btn.area.brake { padding: 0; }
+.btn.area.throttle .band[data-band="low"], .btn.area.brake.slot-feet .band[data-band="low"] { padding-bottom: 16px; }
 .btn.area.lit, .band.lit { background: radial-gradient(70px circle at var(--fx) var(--fy), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
 /*
  * The rulers at the screen's edges (hud.ts, Gabriel 2026-12-03): with the buttons invisible, a faint bar

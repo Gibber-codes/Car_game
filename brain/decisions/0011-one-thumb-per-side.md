@@ -152,3 +152,7 @@ third, or capped Low's speed in every gear (the review of 2026-12-03). All three
   and the Handbrake trade places as before. A phone that already chose keeps its choice.
 - **Rulers at the screen's edges** show where the invisible buttons are: a faint bar along the bottom
   under each Pad and up the side beside it, with a mark at each of its lines (`rulers`).
+- **Each button's name shows again, faintly, down by the screen's edge** (the foot of each button, the
+  top for the one above the steering), and **dotted lines between the Throttle's and the Brake's bands**,
+  each band's name at its foot (Gabriel, the same day: "label the buttons and add dividers where the
+  different throttle positions are", "put them down next to the edges").
