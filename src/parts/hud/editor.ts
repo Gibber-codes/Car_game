@@ -1,6 +1,6 @@
 import "./editor.css";
 import type { mountHud } from "./hud";
-import { BANDED, bandLines, bandMoved, bandsFitted, bandSlot, DEFAULT_LAYOUT, dividerMoved, dragged, fit, overlaps, padDividers, padMoved, padOf, padSideOf, padSized, PART_IDS, PARTS, putBack, shown, SIDES, sizedInPad, stick, type Banded, type Divider, type Grip, type PartId, type Place, type ScreenLayout, type Side } from "./screenLayout";
+import { BANDED, bandLines, bandMoved, bandsFitted, bandSlot, DEFAULT_LAYOUT, dividerMoved, dragged, filled, fit, overlaps, padDividers, padMoved, padOf, padSideOf, padSized, PART_IDS, PARTS, putBack, shown, SIDES, sizedInPad, stick, type Banded, type Divider, type Grip, type PartId, type Place, type ScreenLayout, type Side } from "./screenLayout";
 
 // The HUD page's editor, shaped after the Map page's: the HUD fills the view on a phone-shaped screen,
 // the tools float at the top of it and the phone's choices at its foot, the header keeps the save state
@@ -280,8 +280,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
 
   /** Makes `next` the layout, keeping `was` for Undo, and saves it. */
   const change = (wanted: ScreenLayout, was = layout) => {
-    // A button made smaller keeps its bands a thumb tall.
-    const next = bandsFitted(wanted, brakeHands());
+    // A Pad keeps no gaps, and a button made smaller keeps its bands a thumb tall.
+    const next = bandsFitted(filled(wanted), brakeHands());
     if (unchanged(next, was)) return (layout = next), draw(), chrome();
     past.push(was);
     if (past.length > UNDOS) past.shift();

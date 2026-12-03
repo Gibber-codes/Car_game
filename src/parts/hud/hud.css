@@ -36,25 +36,27 @@
 .pause-menu h2 { margin: 0; font: 700 18px system-ui, sans-serif; text-align: center; }
 .pause-menu button { min-height: 44px; }
 .pause-menu .record.on { background: #c62828; }
-.gauges { position: fixed; top: calc(var(--safe-t) + 10px); right: calc(var(--safe-r) + 16px); display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
+/* Placed under the pause button by screenLayout.ts (underPause), the Drift meter under them; here only their look. */
+.gauges { position: fixed; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 /*
- * The revs up the Throttle's outer edge, and the clutch up the left pad's: bars filled from the bottom
+ * The revs up the Throttle's inner edge, and the clutch up the left pad's, each on the side toward the
+ * middle of the screen (Gabriel, 2026-12-02): bars filled from the bottom
  * (gauges.ts), never in the thumb's way. The revs go amber then red toward redline; the clutch is full
  * when it grips, empty when it is out.
  */
-.meter-bar { position: absolute; top: 10px; bottom: 10px; right: 6px; width: 9px; border-radius: 5px;
+.meter-bar { position: absolute; top: 10px; bottom: 10px; left: 6px; width: 9px; border-radius: 5px;
   background: rgba(255, 255, 255, .14); overflow: hidden; pointer-events: none; }
-.mirror .meter-bar.revs, .meter-bar.clutch { right: auto; left: 6px; }
-.mirror .meter-bar.clutch { left: auto; right: 6px; }
+.mirror .meter-bar.revs, .meter-bar.clutch { left: auto; right: 6px; }
+.mirror .meter-bar.clutch { right: auto; left: 6px; }
 .meter-bar > div { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 .meter-bar small { position: absolute; left: 0; right: 0; bottom: 4px; writing-mode: vertical-rl; transform: rotate(180deg);
   font-size: 8px; line-height: 9px; color: rgba(255, 255, 255, .8); text-shadow: 0 0 3px #000; }
 .revs > div { height: 100%; clip-path: inset(100% 0 0 0); background: linear-gradient(to top, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
 .clutch > div { background: #6fb3ff; }
 .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
-/* Below the top row (Reset, Settings, the Gauges), so it never covers them; taps pass through it. */
-.drift-meter { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: baseline;
+/* Under the speed and gear (placed by screenLayout.ts), so it never covers them; taps pass through it. */
+.drift-meter { position: fixed; display: flex; gap: 18px; align-items: baseline;
   pointer-events: none; white-space: nowrap;
   padding: 6px 16px; border-radius: 14px; background: rgba(15, 17, 22, .45); text-shadow: 0 1px 3px #000; }
 .drift-meter[hidden] { display: none; }

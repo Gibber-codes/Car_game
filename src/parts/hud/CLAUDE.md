@@ -2,8 +2,8 @@
 
 What is drawn over the game and what the player presses.
 
-- `gauges.ts`: the Gauges (speed and gear top right, the revs as a bar up the Throttle's outer edge,
-  the clutch as a bar up the left pad's) and the Drift meter on screen, read from the sim's
+- `gauges.ts`: the Gauges (speed and gear under the pause button and the Drift meter under them, placed by `layoutCss`; the revs as a bar up the Throttle's inner edge,
+  the clutch as a bar up the left pad's inner edge, both toward the screen's middle) and the Drift meter on screen, read from the sim's
   snapshot.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
   per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
@@ -32,7 +32,7 @@ What is drawn over the game and what the player presses.
   and rounded at the pad's corners (`corners`). A Pad is one object in the editor (glossary: Pad, Section,
   Divider): `padMoved` and `padSized` move it and size it by its rim, each Section keeping its share;
   `padDividers` finds its Dividers (one per line) and `dividerMoved` drags one, stopping at `SMALLEST`;
-  `sizedInPad` sizes a Section from the side pane's numbers. `bands` holds the Throttle's and the
+  `sizedInPad` sizes a Section from the side pane's numbers; `filled` grows Sections to close any gap in their Pad, on every load and every change. `bands` holds the Throttle's and the
   Brake's two lines (`BANDED`), shares of the button's height from its bottom, thirds when the file has
   none; `bandMoved` drags one (each band at least a thumb's `SMALLEST.h`), `bandLines` places their
   handles, `bandSlot` says which place holds the Brake. `hud.ts` puts them on the buttons as `data-low`

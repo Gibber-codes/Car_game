@@ -6,6 +6,7 @@ import {
   corners,
   dividers,
   dividerMoved,
+  filled,
   bandLines,
   bandMoved,
   bandsFitted,
@@ -376,5 +377,80 @@ describe("sizing a button in a pad", () => {
     const out = sizedInPad(L, "pause", { ...L.pause, w: 14 });
     expect(out.pause.w).toBe(14);
     expect(out.kick).toEqual(L.kick);
+  });
+});
+
+describe("filled: a Pad's Sections leave no gaps in it", () => {
+  // Gabriel's layout of 2026-12-02: Steer ▶ stops short of the pad's foot and its right edge, the
+  // Handbrake short of the foot, the Brake a share in from the left, and the Clutch kick below the top.
+  const gappy = {
+    pads: {
+      hands: {
+        place: { x: 1.66, y: 2.98, w: 34.68, h: 94.38 },
+        sections: {
+          steerLeft: { x: 0, y: 67.949, w: 49.337, h: 32.051 },
+          steerRight: { x: 49.337, y: 67.949, w: 49.683, h: 23.13 },
+          hands: { x: 0.98, y: 0, w: 99.02, h: 67.949 },
+        },
+      },
+      feet: {
+        place: { x: 63.78, y: 0, w: 36.22, h: 100 },
+        sections: {
+          feet: { x: 0, y: 0, w: 39.012, h: 90.7 },
+          throttle: { x: 39.012, y: 30.88, w: 60.988, h: 69.12 },
+          kick: { x: 39.012, y: 11.16, w: 60.988, h: 19.72 },
+        },
+      },
+    },
+    pause: { x: 47.2, y: 3.85, w: 7, h: 10.77 },
+  };
+
+  /** The area of a Pad its Sections cover, as a share of the Pad's. */
+  const covered = (l: ReturnType<typeof filled>, side: keyof typeof SIDES) => {
+    const pad = padOf(l, SIDES[side]);
+    const area = SIDES[side].reduce((sum, id) => sum + l[id].w * l[id].h, 0);
+    return area / (pad.w * pad.h);
+  };
+
+  it("grows each Section out to the next Section or the Pad's rim", () => {
+    const out = filled(parseLayout(gappy));
+    for (const side of ["hands", "feet"] as const) expect(covered(out, side)).toBeCloseTo(1, 3);
+    const hands = padOf(out, SIDES.hands);
+    expect(out.steerRight.y + out.steerRight.h).toBeCloseTo(hands.y + hands.h, 2);
+    expect(out.steerRight.x + out.steerRight.w).toBeCloseTo(hands.x + hands.w, 2);
+    expect(out.hands.x).toBeCloseTo(hands.x, 2);
+    expect(out.feet.h).toBeCloseTo(100, 2);
+    expect(out.kick.y).toBeCloseTo(0, 2);
+    // Grown, never moved past a neighbour: the Clutch kick still ends where the Throttle starts.
+    expect(out.kick.y + out.kick.h).toBeCloseTo(out.throttle.y, 2);
+  });
+
+  it("leaves a layout with no gaps as it was", () => {
+    expect(filled(DEFAULT_LAYOUT)).toEqual(DEFAULT_LAYOUT);
+  });
+
+  it("is how the game reads the file: the saved layout has no gaps", () => {
+    const out = parseLayout(gappy);
+    for (const side of ["hands", "feet"] as const) expect(covered(out, side)).toBeCloseTo(1, 3);
+  });
+});
+
+describe("the speed and gear sit under the pause button, the Drift meter under them", () => {
+  const rulesFor = (css: string, sel: string) => css.split("\n").filter((r) => r.startsWith(`${sel} {`));
+
+  it("centred under it, wherever it is placed", () => {
+    const l = { ...DEFAULT_LAYOUT, pause: { x: 40, y: 4, w: 8, h: 10 } };
+    const [g] = rulesFor(layoutCss(l), ".gauges");
+    expect(g).toContain("left: calc(var(--safe-l) + (100% - var(--safe-l) - var(--safe-r)) * 0.44)");
+    expect(g).toContain("top: calc(var(--safe-t) + (100% - var(--safe-t) - var(--safe-b)) * 0.14 + 6px)");
+    const [d] = rulesFor(layoutCss(l), ".drift-meter");
+    expect(d).toContain("left: calc(var(--safe-l) + (100% - var(--safe-l) - var(--safe-r)) * 0.44)");
+    expect(d).toContain("top: calc(var(--safe-t) + (100% - var(--safe-t) - var(--safe-b)) * 0.14 + 52px)");
+  });
+
+  it("the pause button never mirrors, so neither do they", () => {
+    const l = { ...DEFAULT_LAYOUT, pause: { x: 40, y: 4, w: 8, h: 10 } };
+    const css = layoutCss(l);
+    expect(rulesFor(css, ".mirror .gauges")).toEqual([]);
   });
 });

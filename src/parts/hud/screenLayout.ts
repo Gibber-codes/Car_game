@@ -125,7 +125,7 @@ export const parseLayout = (data: unknown): ScreenLayout => {
     if (x < 0 || y < 0 || x + w > 100.001 || y + h > 100.001) throw new Error(`${id}: off the screen`);
     out[id] = { x, y, w, h };
   }
-  return out;
+  return filled(out);
 };
 
 /** The bands' lines from a file, thirds where it has none; each line on its button and Low's below Mid's. */
@@ -237,13 +237,25 @@ export const layoutCss = (l: ScreenLayout) => {
     lines(`.mirror .btn.area${PARTS[id].css}`, dividers(m, id), corners(m, id)),
   ]);
   const pads = Object.entries(SIDES).flatMap(([side, ids]) => [rule(`.pad-${side}`, padOf(l, ids)), rule(`.mirror .pad-${side}`, padOf(m, ids))]);
+  const gauges = underPause(l.pause);
   // Each band its share of its button, High on top: the lines are where they were placed.
   const bands = BANDED.flatMap((b) => {
     const { low, mid } = l.bands[b];
     const share = { low, mid: mid - low, high: 100 - mid };
     return (["low", "mid", "high"] as const).map((k) => `.${b} .band[data-band="${k}"] { flex: 0 0 ${round(share[k])}%; }`);
   });
-  return [...parts, ...inPads, ...pads, ...bands].join("\n");
+  return [...parts, ...inPads, ...pads, ...gauges, ...bands].join("\n");
+};
+
+/**
+ * The speed and gear centred under the pause button, and the Drift meter under them: the top middle,
+ * between the Pads, where there is too little room beside the button for them. The button never mirrors.
+ */
+const underPause = (p: Place): string[] => {
+  const across = "(100% - var(--safe-l) - var(--safe-r))", down = "(100% - var(--safe-t) - var(--safe-b))";
+  const centre = `left: calc(var(--safe-l) + ${across} * ${share(p.x + p.w / 2)}); right: auto; transform: translateX(-50%);`;
+  const below = (gap: string) => `top: calc(var(--safe-t) + ${down} * ${share(p.y + p.h)} + ${gap}); bottom: auto;`;
+  return [`.gauges { ${centre} ${below("6px")} }`, `.drift-meter { ${centre} ${below("52px")} }`];
 };
 
 type Edges = { l: number; t: number; r: number; b: number };
@@ -277,6 +289,33 @@ export const sizedInPad = (l: ScreenLayout, id: PartId, next: Place): ScreenLayo
   }
   return out;
 };
+
+/**
+ * Each Pad with no gaps in it: every Section's edges grown out, one Section after another, to the
+ * nearest Section of its Pad beyond them or to the Pad's rim. A thumb in a gap would press nothing, and
+ * the gap shows as a hole in the Pad. Nothing shrinks or moves; a layout with no gaps comes back the same.
+ */
+export const filled = (l: ScreenLayout): ScreenLayout => {
+  const out = { ...l };
+  for (const ids of Object.values(SIDES)) {
+    const pad = edgesOf(padOf(l, ids));
+    for (const id of ids) {
+      const e = edgesOf(out[id]);
+      const others = ids.filter((o) => o !== id).map((o) => edgesOf(out[o]));
+      const across = others.filter((o) => meet(o.t, o.b, e.t, e.b)), along = others.filter((o) => meet(o.l, o.r, e.l, e.r));
+      const grown: Edges = {
+        l: Math.max(pad.l, ...across.filter((o) => o.r <= e.l + 0.01).map((o) => o.r)),
+        r: Math.min(pad.r, ...across.filter((o) => o.l >= e.r - 0.01).map((o) => o.l)),
+        t: Math.max(pad.t, ...along.filter((o) => o.b <= e.t + 0.01).map((o) => o.b)),
+        b: Math.min(pad.b, ...along.filter((o) => o.t >= e.b - 0.01).map((o) => o.t)),
+      };
+      const next = placeOf({ l: Math.min(e.l, grown.l), t: Math.min(e.t, grown.t), r: Math.max(e.r, grown.r), b: Math.max(e.b, grown.b) });
+      if (!same(next, out[id])) out[id] = next;
+    }
+  }
+  return out;
+};
+const same = (a: Place, b: Place) => Math.abs(a.x - b.x) < 0.005 && Math.abs(a.y - b.y) < 0.005 && Math.abs(a.w - b.w) < 0.005 && Math.abs(a.h - b.h) < 0.005;
 
 export type Side = keyof typeof SIDES;
 /** Which Pad a part is a Section of, if any. */
