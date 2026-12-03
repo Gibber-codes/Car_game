@@ -50,7 +50,21 @@ The screen's two halves, one thumb each ([decision 0011](decisions/0011-one-thum
 **hands' side** on the left (the **Steer buttons** and the Handbrake) and the **feet's side** on the right
 (Throttle, Brake and the **Clutch kick button**). A thumb holds whichever of its side's buttons it is
 on, so it slides from one to the next without lifting; it never presses the other side's.
-_Avoid_: zone, pad
+_Avoid_: zone
+
+**Pad**:
+Each thumb's one object on screen: an outlined panel holding its side's buttons as **Sections**, with
+**Dividers** between them. Moving or sizing a **Pad** carries its **Sections** with it.
+_Avoid_: touch pad, panel, group
+
+**Section**:
+One button's share of a **Pad**, such as Throttle or ◀; a thumb holds whichever **Section** it is on.
+_Avoid_: area, cell
+
+**Divider**:
+The dotted line between two **Sections** of a **Pad**. Dragging it on the HUD page grows one side and
+shrinks the other.
+_Avoid_: barrier (that is the tyre wall and the **Bumpers**), separator, border
 
 **Steer buttons**:
 The ◀ and ▶ buttons under the left thumb, with the Handbrake across both just above them. Holding one winds the wheel toward full lock; letting go
@@ -68,12 +82,17 @@ The Throttle and Brake buttons under the right thumb, with the **Clutch kick but
 Throttle and Brake ease in rather than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
 
+**Band**:
+One of the three heights of the Throttle (Low, Mid, High) or the Brake (Light, Firm, Hard): the higher
+the thumb, the harder it opens or presses. The lines between them are placed on the HUD page.
+_Avoid_: level, zone, step
+
 **Clutch kick button**:
 The button just above Throttle where a **Clutch kick** starts.
 
 **Brake with the steering**:
 A setting: the Brake and the Handbrake trade **Thumb sides** and places, the Brake going above the
-**Steer buttons** and the Handbrake beside Throttle. Kept on the phone.
+**Steer buttons** and the Handbrake beside Throttle. On by default, and kept on the phone.
 
 **Gear flick**:
 With **Manual gears** on, a quick swipe up on the hands' side, ended by lifting the thumb, shifts up,
@@ -127,7 +146,8 @@ and Throttle together and the **Line lock** does the rest.
 **Screen layout**:
 Everything drawn over the road: the **Gauges**, the **Drift meter**, the buttons, Reset and the cog for
 **Settings**. The **Gauges** sit in one cluster at the bottom middle, the **Drift meter** at the top
-middle, Reset and the cog as icons top left (decision 0007).
+middle, Reset and the cog as icons top left (decision 0007). Where each button sits is placed on the
+HUD page and kept in `src/parts/hud/screenLayout.json` (decision 0013).
 _Avoid_: HUD, overlay, UI
 
 **Drift meter**:
@@ -159,13 +179,15 @@ _Avoid_: follow cam
 ## Places and parts
 
 **Track**:
-The place to drive since DSM-20 (2026-12-01): a figure 8 of 18 m road, about 160 m end to end
-(DSM-21), crossing in the middle, inside an oval **tyre wall** with grass inside it, right up to the
-road's edges, and **bumpers** off the outside of its loops. The **Drift course** winds through the
-whole space, and two **side roads** join it to the 8. It is centreline paths with widths (`figureEight`
-in `src/parts/map/place.ts`); a point is road within half a width of a path (or on its curb), else the
-place's ground inside the wall (grass here; concrete if a place doesn't say, as the physics tests'
-yard), grass beyond it. The old **Drift pad** (an open rectangle of tarmac) is gone from the game; the
+The place to drive since DSM-20 (2026-12-01): an oval **tyre wall** with concrete inside it, and
+whatever Gabriel has drawn, kept in `src/parts/map/roads.json` and edited on the Map page (2026-12-02):
+**roads** (asphalt 18 m or concrete 6 m by first pick, each a centreline of dots with a width, a
+**curve handle** on a dot, and edge lines white or yellow or a curb) and **grass** patches (a closed
+outline). The game drives it as `theTrack` (`emptyLot` with the file laid on it). It began as a figure 8
+of 18 m road, about 160 m end to end (DSM-21), with **bumpers** off its loops, the **Drift course**
+winding through the space and two **side roads**; those are now ordinary roads in the file. A point is
+road within half a width of a path, else the ground (concrete inside the wall, grass beyond it). `figureEight`
+in `place.ts` stays only for the sim's and view's tests. The old **Drift pad** is gone from the game; the
 physics tests keep a square pad of their own.
 _Avoid_: map, level
 

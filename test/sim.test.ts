@@ -1193,6 +1193,14 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
   const corner = (more: (t: number) => Partial<Controls> = () => ({})) =>
     second((t) => ({ steer: t > 0.3 ? 1 : 0, throttle: t > 0.3 ? 1 : 0.3, ...more(t) }), 2.5, 12);
 
+  it("a light Throttle (the Low band) from a standstill lets the clutch right out once rolling, and pulls away", () => {
+    // Before, the revs never climbed to bite on 35%, so the clutch slipped at 6% and the car only crept.
+    const pull = script(() => ({ manualGears: true, throttle: 0.35 }), 2, 0);
+    expect(pull.at(-1)!.engine.clutch).toBeGreaterThan(0.95);
+    expect(pull.at(-1)!.speed).toBeGreaterThan(2);
+    expect(Math.min(...pull.slice(60).map((s) => s.engine.rpm))).toBeGreaterThan(800);
+  });
+
   it("full Throttle from a standstill pulls away without a burnout: the rears spin only a little faster than the road", () => {
     const launch = script(() => ({ manualGears: true, throttle: 1 }), 3, 0);
     expect(Math.max(...launch.slice(120).map(rearSpin))).toBeLessThan(0.2);

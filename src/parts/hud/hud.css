@@ -8,23 +8,45 @@
 /*
  * Where each button sits and how big it is comes from the Screen layout (screenLayout.json, placed on the
  * HUD page's editor), which hud.ts turns into CSS inside the safe area above. Here only the look.
- * The controls are areas, see-through, with a faint edge and a small name, so the road shows.
+ * Each thumb's controls are one pad (.pad, placed round them by screenLayout.ts), its sections split by
+ * dotted lines (which edges, screenLayout.ts too), clear inside with a small name, so the road shows.
  */
-.area { border-radius: 14px; border-color: rgba(255, 255, 255, .16); background: rgba(255, 255, 255, .03);
-  font-size: 12px; color: rgba(255, 255, 255, .75); }
-.area.down { filter: none; border-color: rgba(255, 255, 255, .6); box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .12); }
+.pad { position: fixed; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .3); border-radius: 18px;
+  background: rgba(255, 255, 255, .04); pointer-events: none; }
+.area { border-width: 2px; border-color: rgba(255, 255, 255, .3); border-radius: 0; background: transparent;
+  font-size: 12px; color: rgba(255, 255, 255, .7); }
+.area.down { filter: none; box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .08); }
+/* The dot under each finger on the controls (controls.ts), dim when it is off every section. */
+.thumb-dot { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 3px rgba(0, 0, 0, .35), 0 0 12px rgba(255, 255, 255, .6);
+  pointer-events: none; z-index: 5; }
+.thumb-dot.off { opacity: .35; }
 .steer { font-size: 26px; }
-/* Filled from the bottom as far as the thumb opens it (--gas, set by controls.ts): full from just below its middle. */
-.throttle { background: linear-gradient(to top, rgba(90, 230, 110, .45) var(--gas, 0%), rgba(70, 200, 90, .1) var(--gas, 0%)); }
-.kick { background: rgba(150, 110, 240, .1); }
-.brake { background: rgba(230, 70, 60, .1); }
-.handbrake { background: rgba(240, 180, 40, .1); }
+/* Throttle and Brake in three bands, the hardest on top, split by dotted lines; lit up to the thumb's band (controls.ts). */
+.throttle, .brake { display: flex; flex-direction: column; place-items: stretch; }
+.band { flex: 1; min-height: 0; box-sizing: border-box; display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.band + .band { border-top: 2px dotted rgba(255, 255, 255, .3); }
+.band small { display: block; font-size: 10px; opacity: .7; }
+.throttle { background: linear-gradient(to top, rgba(90, 230, 110, .3) var(--gas, 0%), transparent var(--gas, 0%)); }
+.brake { background: linear-gradient(to top, rgba(240, 80, 70, .3) var(--press, 0%), transparent var(--press, 0%)); }
 .reset, .settings-btn, .record { padding: 0 6px; border-radius: 12px; font-size: 13px; white-space: nowrap; overflow: hidden; }
 .record.on { background: rgba(220, 40, 40, .55); border-color: #ff8080; }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
-.revs { width: 120px; height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .18); overflow: hidden; }
-.revs > div { height: 100%; width: 0; background: linear-gradient(90deg, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
+/*
+ * The revs up the Throttle's outer edge, and the clutch up the left pad's: bars filled from the bottom
+ * (gauges.ts), never in the thumb's way. The revs go amber then red toward redline; the clutch is full
+ * when it grips, empty when it is out.
+ */
+.meter-bar { position: absolute; top: 10px; bottom: 10px; right: 6px; width: 9px; border-radius: 5px;
+  background: rgba(255, 255, 255, .14); overflow: hidden; pointer-events: none; }
+.mirror .meter-bar.revs, .meter-bar.clutch { right: auto; left: 6px; }
+.mirror .meter-bar.clutch { left: auto; right: 6px; }
+.meter-bar > div { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
+.meter-bar small { position: absolute; left: 0; right: 0; bottom: 4px; writing-mode: vertical-rl; transform: rotate(180deg);
+  font-size: 8px; line-height: 9px; color: rgba(255, 255, 255, .8); text-shadow: 0 0 3px #000; }
+.revs > div { height: 100%; clip-path: inset(100% 0 0 0); background: linear-gradient(to top, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
+.clutch > div { background: #6fb3ff; }
 .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
 /* Below the top row (Reset, Settings, the Gauges), so it never covers them; taps pass through it. */
 .drift-meter { position: fixed; top: 60px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: baseline;

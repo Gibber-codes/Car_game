@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 import saved from "../src/parts/hud/screenLayout.json";
+import { THIRDS } from "../src/parts/hud/thumb";
 import {
   DEFAULT_LAYOUT,
+  corners,
+  dividers,
+  dividerMoved,
+  bandLines,
+  bandMoved,
+  bandsFitted,
+  putBack,
+  padDividers,
+  padMoved,
+  padSized,
+  padOf,
+  SIDES,
+  sizedInPad,
   dragged,
   layoutCss,
   layoutText,
@@ -21,16 +35,16 @@ const right = (p: Place) => p.x + p.w;
 const copy = (l: ScreenLayout): ScreenLayout => JSON.parse(JSON.stringify(l));
 
 describe("the Screen layout's places", () => {
-  it("start where the areas were: each side's outer 36% of the screen, 14 px from its edges, 6 px apart", () => {
-    expect(px(DEFAULT_LAYOUT.steerLeft)).toEqual({ x: 14, y: 259, w: 142, h: 117 });
-    expect(px(DEFAULT_LAYOUT.steerRight)).toEqual({ x: 162, y: 259, w: 142, h: 117 });
-    expect(px(DEFAULT_LAYOUT.throttle)).toMatchObject({ x: 688, w: 142 });
+  it("start as each side's outer 36% of the screen, 14 px from its edges, its sections touching as one pad", () => {
+    expect(px(DEFAULT_LAYOUT.steerLeft)).toEqual({ x: 14, y: 253, w: 142, h: 123 });
+    expect(px(DEFAULT_LAYOUT.steerRight)).toMatchObject({ x: 156, y: 253, w: 148 });
+    expect(px(DEFAULT_LAYOUT.throttle)).toMatchObject({ x: 682, w: 148 });
     expect(px(DEFAULT_LAYOUT.hands)).toMatchObject({ x: 14, y: 56, w: 290 });
     expect(overlaps(DEFAULT_LAYOUT)).toEqual([]);
   });
 
   it("are the game's: the saved file is read whole", () => {
-    expect(Object.keys(parseLayout(saved)).sort()).toEqual([...PART_IDS].sort());
+    expect(Object.keys(parseLayout(saved)).sort()).toEqual([...PART_IDS, "bands"].sort());
   });
 
   it("are read back from their own text, and a part's other keys are dropped", () => {
@@ -104,5 +118,250 @@ describe("dragging a part", () => {
     const l = copy(DEFAULT_LAYOUT);
     l.throttle = { ...l.feet };
     expect(overlaps(l)).toEqual([["feet", "throttle"]]);
+  });
+});
+
+describe("the pads", () => {
+  it("each go round one thumb's sections", () => {
+    expect(padOf(DEFAULT_LAYOUT, SIDES.hands)).toEqual({ x: 1.66, y: 14.36, w: 34.34, h: 82.05 });
+    expect(padOf(DEFAULT_LAYOUT, SIDES.feet)).toEqual({ x: 64, y: 14.36, w: 34.35, h: 82.05 });
+  });
+
+  it("are split by a dotted line wherever two sections meet, drawn once", () => {
+    expect(dividers(DEFAULT_LAYOUT, "hands")).toEqual({ top: false, left: false });
+    expect(dividers(DEFAULT_LAYOUT, "steerLeft")).toEqual({ top: true, left: false });
+    expect(dividers(DEFAULT_LAYOUT, "steerRight")).toEqual({ top: true, left: true });
+    expect(dividers(DEFAULT_LAYOUT, "feet")).toEqual({ top: false, left: false });
+    expect(dividers(DEFAULT_LAYOUT, "kick")).toEqual({ top: false, left: true });
+    expect(dividers(DEFAULT_LAYOUT, "throttle")).toEqual({ top: true, left: true });
+  });
+
+  it("round only the sections' corners that are the pad's own", () => {
+    expect(corners(DEFAULT_LAYOUT, "hands")).toEqual([true, true, false, false]);
+    expect(corners(DEFAULT_LAYOUT, "steerLeft")).toEqual([false, false, false, true]);
+    expect(corners(DEFAULT_LAYOUT, "throttle")).toEqual([false, false, true, false]);
+    expect(corners(shown(DEFAULT_LAYOUT, true), "throttle")).toEqual([false, false, false, true]);
+  });
+
+  it("never draw a line between sections of different thumbs, or far apart", () => {
+    const apart = { ...DEFAULT_LAYOUT, steerRight: { ...DEFAULT_LAYOUT.steerRight, x: 30 } };
+    expect(dividers(apart, "steerRight").left).toBe(false);
+    expect(dividers(DEFAULT_LAYOUT, "reset")).toEqual({ top: false, left: false });
+  });
+
+  it("follow Mirror, the lines too", () => {
+    const m = shown(DEFAULT_LAYOUT, true);
+    expect(padOf(m, SIDES.hands).x).toBeCloseTo(100 - 1.66 - 34.34);
+    expect(dividers(m, "feet")).toEqual({ top: false, left: true });
+    expect(layoutCss(DEFAULT_LAYOUT)).toContain(".mirror .pad-hands");
+  });
+});
+
+describe("a Pad as one object", () => {
+  const L = DEFAULT_LAYOUT;
+
+  it("moves whole, its Sections with it, kept on the screen", () => {
+    const out = padMoved(L, "feet", -10, 50);
+    expect(out.throttle.x).toBeCloseTo(L.throttle.x - 10);
+    expect(out.kick.x - out.feet.x).toBeCloseTo(L.kick.x - L.feet.x);
+    expect(padOf(out, SIDES.feet).y + padOf(out, SIDES.feet).h).toBeCloseTo(100);
+    expect(out.steerLeft).toEqual(L.steerLeft);
+  });
+
+  it("sizes by its rim, every Section keeping its share of it", () => {
+    const pad = padOf(L, SIDES.hands);
+    const out = padSized(L, "hands", { ...pad, w: pad.w / 2 });
+    expect(out.steerLeft.w).toBeCloseTo(L.steerLeft.w / 2, 1);
+    expect(out.steerRight.x).toBeCloseTo(pad.x + (L.steerRight.x - pad.x) / 2, 1);
+    expect(padOf(out, SIDES.hands).w).toBeCloseTo(pad.w / 2, 1);
+  });
+
+  it("refuses a size that leaves a Section smaller than a thumb", () => {
+    const pad = padOf(L, SIDES.feet);
+    expect(padSized(L, "feet", { ...pad, h: 20 })).toEqual(L);
+  });
+
+  it("is saved with each Section as a share of its Pad, and read back as it was", () => {
+    const file = JSON.parse(layoutText(L));
+    expect(file.pads.hands.place).toEqual(padOf(L, SIDES.hands));
+    expect(file.pads.feet.sections.feet).toEqual({ x: 0, y: 0, w: expect.closeTo(48.97, 2), h: 100 });
+    expect(parseLayout(file)).toEqual(L);
+  });
+
+  it("carries its Sections when its place is changed by hand in the file", () => {
+    const file = JSON.parse(layoutText(L));
+    file.pads.feet.place.x -= 10;
+    expect(parseLayout(file).throttle.x).toBeCloseTo(L.throttle.x - 10);
+  });
+
+  it("refuses a file whose Section leaves its Pad", () => {
+    const file = JSON.parse(layoutText(L));
+    file.pads.feet.sections.kick.x = 80;
+    expect(() => parseLayout(file)).toThrow(/kick/);
+  });
+
+  it("refuses a Section placed at the top of a file that has Pads, rather than lose it", () => {
+    const file = { ...JSON.parse(layoutText(L)), throttle: { x: 70, y: 30, w: 17, h: 60 } };
+    expect(() => parseLayout(file)).toThrow(/throttle.*pads/);
+  });
+});
+
+describe("a Divider", () => {
+  const L = DEFAULT_LAYOUT;
+  const level = (l: ScreenLayout, side: "hands" | "feet") => padDividers(l, side).find((d) => d.axis === "y")!;
+  const upright = (l: ScreenLayout, side: "hands" | "feet") => padDividers(l, side).find((d) => d.axis === "x")!;
+
+  it("is each line where a Pad's Sections meet, one line however many Sections it runs past", () => {
+    expect(padDividers(L, "hands")).toEqual([
+      { side: "hands", axis: "x", at: 18.48, from: 64.87, to: 96.41 },
+      { side: "hands", axis: "y", at: 64.87, from: 1.66, to: 36 },
+    ]);
+    expect(padDividers(L, "feet")).toEqual([
+      { side: "feet", axis: "x", at: 80.82, from: 14.36, to: 96.41 },
+      { side: "feet", axis: "y", at: 32.36, from: 80.82, to: 98.35 },
+    ]);
+  });
+
+  it("dragged, grows the Sections one side and shrinks the other, the Pad staying put", () => {
+    const out = dividerMoved(L, level(L, "hands"), 50);
+    expect(out.hands.h).toBeCloseTo(50 - L.hands.y);
+    expect(out.steerLeft.y).toBe(50);
+    expect(out.steerRight.y + out.steerRight.h).toBeCloseTo(96.41);
+    expect(padOf(out, SIDES.hands)).toEqual(padOf(L, SIDES.hands));
+    expect(overlaps(out)).toEqual([]);
+  });
+
+  it("stops where a Section would be smaller than a thumb", () => {
+    expect(dividerMoved(L, upright(L, "hands"), 0).steerLeft.w).toBe(SMALLEST.w);
+    expect(dividerMoved(L, upright(L, "hands"), 100).steerRight.w).toBe(SMALLEST.w);
+  });
+
+  it("works on the mirrored screen, mapped back by Mirror", () => {
+    const m = shown(L, true);
+    const d = upright(m, "hands");
+    const out = shown(dividerMoved(m, d, d.at + 5), true);
+    expect(out.steerLeft.w + out.steerRight.w).toBeCloseTo(L.steerLeft.w + L.steerRight.w);
+    expect(Math.abs(out.steerLeft.w - L.steerLeft.w)).toBeCloseTo(5);
+  });
+});
+
+describe("the bands of the Throttle and the Brake", () => {
+  const L = DEFAULT_LAYOUT;
+
+  it("start as thirds, and a file without them reads as thirds", () => {
+    expect(L.bands).toEqual({ throttle: THIRDS, brake: THIRDS });
+    const { bands: _, ...flat } = copy(L);
+    expect(parseLayout(flat).bands).toEqual(L.bands);
+  });
+
+  it("are saved and read back", () => {
+    const l = bandMoved(L, "throttle", "low", 20, false);
+    expect(parseLayout(JSON.parse(layoutText(l))).bands.throttle).toEqual({ low: 20, mid: 66.67 });
+  });
+
+  it("refuse lines out of order or off the button", () => {
+    expect(() => parseLayout({ ...copy(L), bands: { throttle: { low: 70, mid: 40 }, brake: THIRDS } })).toThrow(/throttle/);
+    expect(() => parseLayout({ ...copy(L), bands: { throttle: THIRDS, brake: { low: -5, mid: 50 } } })).toThrow(/brake/);
+  });
+
+  it("each line dragged stops where a band would be smaller than a thumb", () => {
+    // The Throttle is 64% of the screen tall: a thumb's 9% is 14.05% of it.
+    expect(bandMoved(L, "throttle", "low", 0, false).bands.throttle.low).toBeCloseTo(14.05, 1);
+    expect(bandMoved(L, "throttle", "mid", 20, false).bands.throttle.mid).toBeCloseTo(33.33 + 14.05, 1);
+    expect(bandMoved(L, "throttle", "mid", 100, false).bands.throttle.mid).toBeCloseTo(100 - 14.05, 1);
+    expect(bandMoved(L, "throttle", "mid", 80, false).bands.brake).toEqual(THIRDS);
+  });
+
+  it("are measured on the place that holds the Brake, which Brake with the steering trades", () => {
+    // In the feet's place (82% tall) a thumb is 10.98% of it; in the hands' (50.5%), 17.82%.
+    expect(bandMoved(L, "brake", "low", 0, false).bands.brake.low).toBeCloseTo(10.98, 1);
+    expect(bandMoved(L, "brake", "low", 0, true).bands.brake.low).toBeCloseTo(17.82, 1);
+  });
+
+  it("are lines on the screen where the editor can grab them", () => {
+    const lines = bandLines(L, false);
+    const low = lines.find((b) => b.button === "throttle" && b.line === "low")!;
+    expect(low.y).toBeCloseTo(L.throttle.y + L.throttle.h * (1 - 33.33 / 100));
+    expect([low.from, low.to]).toEqual([L.throttle.x, L.throttle.x + L.throttle.w]);
+    expect(lines.find((b) => b.button === "brake")!.from).toBe(L.feet.x);
+  });
+
+  it("are drawn as each band's share of its button", () => {
+    expect(layoutCss(bandMoved(L, "throttle", "low", 20, false))).toContain('.throttle .band[data-band="low"] { flex: 0 0 20%; }');
+  });
+
+  it("stay at least a thumb tall when their button is made smaller", () => {
+    const wide = { ...L, bands: { ...L.bands, throttle: { low: 15, mid: 85 } } };
+    const level = padDividers(wide, "feet").find((d) => d.axis === "y")!;
+    const short = dividerMoved(wide, level, 96.41 - 20);
+    expect(short.throttle.h).toBeCloseTo(20);
+    const { low, mid } = bandsFitted(short, false).bands.throttle;
+    // A thumb's 9% of the screen is 45% of a button 20% tall, past a third: each band takes a third.
+    expect([low, mid]).toEqual([33.33, 66.67]);
+    expect(bandsFitted(L, false)).toBe(L);
+  });
+
+  it("never pass the top of their button, whatever the file held", () => {
+    const odd = { ...L, bands: { ...L.bands, throttle: { low: 90, mid: 95 } } };
+    const out = bandMoved(odd, "throttle", "mid", 99, false);
+    expect(out.bands.throttle.mid).toBeLessThan(100);
+    expect(out.bands.throttle.low).toBeLessThan(out.bands.throttle.mid);
+    expect(() => parseLayout(JSON.parse(layoutText(out)))).not.toThrow();
+  });
+});
+
+describe("putting a button back", () => {
+  const L = DEFAULT_LAYOUT;
+  const moved = { ...padMoved(L, "feet", -10, 0), bands: { throttle: { low: 20, mid: 50 }, brake: { low: 20, mid: 50 } } };
+
+  it("puts back a Section's whole Pad, and the bands of the buttons in it", () => {
+    const out = putBack(moved, "kick", false);
+    for (const id of SIDES.feet) expect(out[id]).toEqual(L[id]);
+    // The Throttle is in the feet's Pad, and so is the Brake with Brake with the steering off.
+    expect(out.bands).toEqual(L.bands);
+    expect(putBack(moved, "kick", true).bands.brake).toEqual({ low: 20, mid: 50 });
+  });
+
+  it("puts back a button in no Pad alone", () => {
+    const out = putBack({ ...moved, reset: { ...L.reset, x: 40 } }, "reset", false);
+    expect(out.reset).toEqual(L.reset);
+    expect(out.kick).toEqual(moved.kick);
+  });
+});
+
+describe("sizing a button in a pad", () => {
+  const L = DEFAULT_LAYOUT;
+
+  it("drags the dotted line: the button across it is sized too, so the pad stays whole", () => {
+    // The Clutch kick's bottom pulled down: the Throttle's top follows.
+    const out = sizedInPad(L, "kick", { ...L.kick, h: 24 });
+    expect(out.kick.y + out.kick.h).toBeCloseTo(38.36);
+    expect(out.throttle.y).toBeCloseTo(38.36);
+    expect(out.throttle.y + out.throttle.h).toBeCloseTo(96.41);
+    expect(overlaps(out)).toEqual([]);
+  });
+
+  it("takes the buttons beside it along the same line", () => {
+    // ◀'s top pulled up: ▶'s top and the Brake's bottom go with it.
+    const out = sizedInPad(L, "steerLeft", { ...L.steerLeft, y: 60, h: 36.41 });
+    expect(out.steerRight.y).toBeCloseTo(60);
+    expect(out.hands.y + out.hands.h).toBeCloseTo(60);
+  });
+
+  it("drags the pad's rim, every button's edge along it", () => {
+    const out = sizedInPad(L, "hands", { ...L.hands, x: 4, w: 32 });
+    expect(out.steerLeft.x).toBeCloseTo(4);
+    expect(out.steerRight.x).toBe(L.steerRight.x);
+    expect(padOf(out, SIDES.hands).x).toBeCloseTo(4);
+  });
+
+  it("refuses a size that would leave a button smaller than a thumb", () => {
+    expect(sizedInPad(L, "kick", { ...L.kick, h: 80 })).toEqual(L);
+  });
+
+  it("sizes a button in no pad alone", () => {
+    const out = sizedInPad(L, "reset", { ...L.reset, w: 14 });
+    expect(out.reset.w).toBe(14);
+    expect(out.settings).toEqual(L.settings);
   });
 });

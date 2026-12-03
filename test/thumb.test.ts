@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLICK, flickOf, GAS, gasAt, pick, REACH, type Box, type Sample } from "../src/parts/hud/thumb";
+import { bandAt, BRAKE, brakeAt, fillAt, FLICK, flickOf, GAS, gasAt, pick, REACH, STEER, steerAt, THIRDS, type Box, type Sample } from "../src/parts/hud/thumb";
 
 // The hands' side on a phone held sideways: ◀ and ▶ at the bottom, the Handbrake across both above.
 const hands: Box[] = [
@@ -63,20 +63,86 @@ describe("a Gear flick, read as the thumb lifts", () => {
 });
 
 describe("how far the Throttle opens", () => {
-  const throttle = { top: 100, bottom: 300 };
+  const throttle = { top: 100, bottom: 400 };
 
-  it("is full anywhere on its top half, as a plain press was", () => {
-    expect(gasAt(throttle, 100)).toBe(1);
-    expect(gasAt(throttle, 200)).toBe(1);
-    expect(gasAt(throttle, 300 - 200 * GAS.fullFrom)).toBeCloseTo(1);
+  it("is Low on its bottom third, for driving", () => {
+    expect(bandAt(throttle, 390)).toBe("low");
+    expect(gasAt(throttle, 320)).toBe(GAS.low);
   });
 
-  it("eases down as the thumb slides toward its bottom edge, never to nothing while held", () => {
-    const high = gasAt(throttle, 230);
-    const low = gasAt(throttle, 280);
-    expect(high).toBeLessThan(1);
-    expect(low).toBeLessThan(high);
-    expect(gasAt(throttle, 300)).toBe(GAS.least);
-    expect(gasAt(throttle, 330)).toBe(GAS.least);
+  it("is Mid on its middle third, for drifting", () => {
+    expect(bandAt(throttle, 250)).toBe("mid");
+    expect(gasAt(throttle, 220)).toBe(GAS.mid);
+  });
+
+  it("is High on its top third, for burnouts, so a thumb slid down from the Clutch kick lands there", () => {
+    expect(bandAt(throttle, 110)).toBe("high");
+    expect(gasAt(throttle, 190)).toBe(GAS.high);
+  });
+
+  it("rises band by band, and holds the nearest band for a thumb just off it", () => {
+    expect(GAS.low).toBeLessThan(GAS.mid);
+    expect(GAS.mid).toBeLessThan(GAS.high);
+    expect(gasAt(throttle, 430)).toBe(GAS.low);
+    expect(gasAt(throttle, 70)).toBe(GAS.high);
+  });
+
+  it("follows its lines where they are dragged, each a share of its height from the bottom", () => {
+    const lines = { low: 50, mid: 90 };
+    // 300 px tall: Low runs up to 250, Mid to 130, High above.
+    expect(bandAt(throttle, 260, lines)).toBe("low");
+    expect(bandAt(throttle, 240, lines)).toBe("mid");
+    expect(bandAt(throttle, 120, lines)).toBe("high");
+    expect(gasAt(throttle, 200, lines)).toBe(GAS.mid);
+    expect(fillAt("mid", lines)).toBe("90%");
+    expect(fillAt("low", THIRDS)).toBe("33.33%");
+  });
+});
+
+describe("steering, a slider across ◀ and ▶", () => {
+  const [left, right] = [hands[0]!, hands[1]!];
+  // ◀'s outer edge to ▶'s: 14 to 278, the middle at 146, each half 132 px.
+  const at = (share: number) => 146 - share * 132;
+
+  it("is full left at ◀'s outer edge and full right at ▶'s, reached a little before them", () => {
+    expect(steerAt(left, right, 14)).toBe(1);
+    expect(steerAt(left, right, at(STEER.full))).toBe(1);
+    expect(steerAt(left, right, 278)).toBe(-1);
+    expect(steerAt(left, right, 300)).toBe(-1);
+  });
+
+  it("is straight in the middle, and turns more the further out the thumb slides", () => {
+    expect(steerAt(left, right, 146)).toBe(0);
+    expect(steerAt(left, right, at(STEER.straight))).toBe(0);
+    const a = steerAt(left, right, at(0.3)), b = steerAt(left, right, at(0.6));
+    expect(a).toBeGreaterThan(0);
+    expect(b).toBeGreaterThan(a);
+    expect(b).toBeLessThan(1);
+    expect(steerAt(left, right, 146 + 0.6 * 132)).toBeCloseTo(-b);
+  });
+
+  it("follows the buttons wherever they are", () => {
+    expect(steerAt({ left: 700, right: 760 }, { left: 760, right: 820 }, 700)).toBe(1);
+    expect(steerAt({ left: 700, right: 760 }, { left: 760, right: 820 }, 820)).toBe(-1);
+  });
+});
+
+describe("how hard the Brake presses", () => {
+  const brake = { top: 60, bottom: 360 };
+
+  it("has three levels, harder the higher the thumb", () => {
+    expect(brakeAt(brake, 350)).toBe(BRAKE.low);
+    expect(brakeAt(brake, 210)).toBe(BRAKE.mid);
+    expect(brakeAt(brake, 70)).toBe(BRAKE.high);
+    expect(BRAKE.low).toBeLessThan(BRAKE.mid);
+    expect(BRAKE.high).toBe(1);
+  });
+
+  it("is Light just below it, where a thumb slid up from the steering comes on", () => {
+    expect(brakeAt(brake, 380)).toBe(BRAKE.low);
+  });
+
+  it("is past half from Firm up, so a held Brake still reverses at a standstill", () => {
+    expect(BRAKE.mid).toBeGreaterThan(0.5);
   });
 });

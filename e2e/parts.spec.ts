@@ -41,7 +41,7 @@ test("the HUD page shows faked gauges and what each button sends", async ({ page
   const box = (await throttle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await expect(page.getByTestId("sends")).toContainText("throttle 1");
+  await expect(page.getByTestId("sends")).toContainText("throttle 0.65");
   await page.mouse.up();
   await expect(page.getByTestId("sends")).toHaveText("nothing pressed");
   expect(errors).toEqual([]);

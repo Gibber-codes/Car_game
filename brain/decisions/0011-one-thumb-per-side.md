@@ -12,7 +12,7 @@ your hands with the other"._
   never presses the other side's buttons. This replaces 0007's rule that a thumb slid onto Throttle
   from the Clutch kick stays Throttle: sliding back up kicks again.
 - **Brake with the steering**, a setting kept on the phone, trades the Brake and the Handbrake between
-  the sides and places. Off by default.
+  the sides and places. Off by default; on by default since 2026-12-02 (the last addendum).
 - **The Gear flick is a swipe ended by a lift**: at least 40 px up or down in the last 150 ms before the
   thumb lifts, twice as far up or down as across (`FLICK`). Only with Manual gears. The ▲ ▼ buttons are
   gone, as 0007 planned.
@@ -42,3 +42,59 @@ kick above it, and the Brake beside both, top to bottom. Edge to edge with 6 px 
 edge and a small name. A thumb anywhere on its side now holds something. Brake with the steering and
 Mirror move the sections as they moved the buttons. Each side takes its outer 36% of the width (`--side` in `hud.css`),
 leaving the middle clear so the car is never behind an area (Gabriel, the same day).
+
+## Addendum, 2026-12-02: steering on the Brake
+
+_Gabriel: "the brake above the steering can steer while braking, so you can slide your finger up and
+still steer"._ With Brake with the steering on, a thumb on the Brake also steers by where it is across:
+over ◀'s side left, over ▶'s right, and straight in a band in the middle (`STRAIGHT`, a fifth of the way
+between ◀'s middle and ▶'s, either side of halfway; a first guess), so the Brake can still be pressed
+straight. `steerAcross` in `src/parts/hud/thumb.ts`. The Handbrake above the steering does not steer.
+
+_The same day, Gabriel: "the further up your finger the harder the brakes engage"._ The Brake above the
+steering presses by the thumb's height, as the Throttle opens: 15% at its bottom edge, where a thumb slid
+up from the steering lands, rising to full 85% of the way up (`BRAKE`, `brakeAt`; first guesses), shown
+as its fill. On the feet's side the Brake stays plain on and off.
+
+## Addendum, 2026-12-02: dotted sections, a dot per thumb, the Throttle's bands
+
+_Gabriel: the buttons "sectioned off with dotted lines", a dot "which is where your finger is", the
+Clutch kick "kind of smaller", and the Throttle in "low, medium and high: high burnouts, medium basic
+drifting, low normal driving"._ The areas are drawn as dotted outlines, clear inside; a dot follows each
+thumb on them, dim when it is off every section. The Throttle is three bands, a third of its height
+each, with dotted lines between: Low 35%, Mid 65%, High 100% (`GAS`, first guesses). This replaces the
+feathered Throttle: a press at its middle is now Mid, not full. A thumb slid down from the Clutch kick
+lands in High, so the snap is still full. The Clutch kick is 18% of the screen's height, down from 35%,
+and the Throttle took the room. Steering stays ◀ and ▶, and Brake with the steering stays off by default.
+
+## Addendum, 2026-12-02: one pad per thumb, Brake levels, Brake with the steering on
+
+_Gabriel: Brake with the steering "on by default"; "add levels to the braking"; "merge all the buttons
+into one touch pad thing"._
+
+- **Brake with the steering is on by default**, as Manual gears is: the left thumb steers and brakes,
+  the right works the Throttle, the Clutch kick and the Handbrake. Turned off, it is remembered.
+- **The Brake has three levels**, as the Throttle: Light 30%, Firm 60%, Hard 100% (`BRAKE`, first
+  guesses), a third of its height each, the hardest on top, on either side. This replaces the smooth
+  Brake above. Firm and Hard pass the half the Driver needs to reverse at a standstill; Light does not.
+- **Each thumb's sections are one pad**: they touch, a solid rounded edge goes round them, and dotted
+  lines split them where they meet. The pad is worked out from the Screen layout (`padOf`, `dividers`,
+  `corners` in `screenLayout.ts`), so it follows the HUD page's editor and Mirror.
+
+## Addendum, 2026-12-02: steering as a slider, the gauges in the pads, sizing a pad
+
+_Gabriel: "make it so the steering is a slider based off the dot"; the rev gauge "to the throttle
+button" and "a clutch gauge" on the left, "I just want to see what's happening"; "fix the editor so I
+can change the size of the buttons in the pad"._
+
+- **Steering is a slider.** How far across ◀ and ▶ the thumb is sets how far the wheel turns: straight
+  in the middle tenth of each half, full lock 85% of the way out (`STEER`, first guesses), on ◀ and ▶
+  or on the Brake above them. A press on ◀'s middle is now about half lock, not full.
+- **The revs are a bar up the Throttle's outer edge, the clutch a bar up the left pad's**, full when it
+  grips. Speed and gear stay top right.
+- **The editor sizes a button in a pad with the pad**: an edge on a dotted line moves the buttons both
+  sides of it, one on the rim the whole pad's edge (`sizedInPad`); Alt sizes one alone. Each whole edge
+  of the picked button is a grip, as the small handles were too easy to miss and moved it instead.
+- **Low pulls away.** On 35% the revs never climbed to the clutch's bite, so it slipped at 6% and the
+  car crept (the clutch bar showed it). On a light Throttle the Driver now lets the clutch out as the
+  road's speed nears idle, as a driver does once rolling (`driver.ts`).

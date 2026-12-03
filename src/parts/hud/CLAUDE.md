@@ -2,29 +2,45 @@
 
 What is drawn over the game and what the player presses.
 
-- `gauges.ts`: the Gauges (speed, rpm, gear) and the Drift meter on screen, read from the sim's
+- `gauges.ts`: the Gauges (speed and gear top right, the revs as a bar up the Throttle's outer edge,
+  the clutch as a bar up the left pad's) and the Drift meter on screen, read from the sim's
   snapshot.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
-  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default), Brake with
-  the steering and Mirror, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
+  and Mirror, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
-  flick (`flickOf`, `FLICK`), and how far the Throttle opens by the thumb's height on it (`gasAt`,
-  `GAS`: full on its top half, feathered down to 10% at its bottom edge, shown as the button's fill);
-  `test/thumb.test.ts` holds it.
-- `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`). `mountHud` puts
+  flick (`flickOf`, `FLICK`), how far the Throttle opens by the band the thumb is in (`bandAt`, `gasAt`,
+  `GAS`: Low, Mid and High, for driving, drifting and burnouts, split at the lines placed on the HUD page,
+  `Bands`, thirds by default, `THIRDS`), how hard the Brake presses by its band the same way (`brakeAt`,
+  `BRAKE`: Light, Firm, Hard; `fillAt` lights both up to the band's line), and
+  steering as a slider by how far across ◀ and ▶ the thumb is, on them or on the Brake above them
+  (`steerAt`, `STEER`: straight in the middle, full lock near the pad's edge); `test/thumb.test.ts` holds it.
+- `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off
+  by dotted lines, the Throttle in its three bands; `controls.ts` puts a dot (`.thumb-dot`) under each finger. `mountHud` puts
   it on a page, places its buttons from the Screen layout and hands back its parts and `place`; the game
   (`src/main.ts`) and the HUD page both mount it, so they draw the same. `hud.css` holds only the look.
 - `screenLayout.ts`, `screenLayout.json`: the Screen layout (decision 0013): where each button sits and
   how big it is, as shares of the screen inside its safe area; the six areas (`hands` and `feet` are the
   Handbrake's and Brake's places, which Brake with the steering trades) and Reset car, Settings, Record.
-  Pure: `parseLayout`, `layoutCss` (its CSS, mirrored too), `shown` (Mirror, its own inverse), `dragged`,
-  `stick`, `overlaps`. `hudLayout.ts` beside `vite.config.ts` saves it (PUT `/api/hud/layout`, through
+  Each thumb's sections are one pad (`SIDES`, `padOf`), split by dotted lines where they meet (`dividers`)
+  and rounded at the pad's corners (`corners`). A Pad is one object in the editor (glossary: Pad, Section,
+  Divider): `padMoved` and `padSized` move it and size it by its rim, each Section keeping its share;
+  `padDividers` finds its Dividers (one per line) and `dividerMoved` drags one, stopping at `SMALLEST`;
+  `sizedInPad` sizes a Section from the side pane's numbers. `bands` holds the Throttle's and the
+  Brake's two lines (`BANDED`), shares of the button's height from its bottom, thirds when the file has
+  none; `bandMoved` drags one (each band at least a thumb's `SMALLEST.h`), `bandLines` places their
+  handles, `bandSlot` says which place holds the Brake. `hud.ts` puts them on the buttons as `data-low`
+  and `data-mid`, which `controls.ts` reads. The file keeps each Pad's place and its
+  Sections as shares of it (`pads`), the other parts flat; `parseLayout` reads that and the flat form the
+  editor sends. Pure: `parseLayout`, `layoutText`, `layoutCss` (its CSS, pads and lines
+  too, mirrored too), `shown` (Mirror, its own inverse), `dragged`, `stick`, `overlaps`. `hudLayout.ts` beside `vite.config.ts` saves it (PUT `/api/hud/layout`, through
   the shared `savedJson.ts`); the game reloads with it.
 - `editor.ts`, `editor.css`: the HUD page's editor, after the Map page's: the HUD on a phone-shaped
-  screen (drawn at the phone's px size and scaled), Move and size (1) and Press (2), a frame per button
-  with grips at its edges and corners, undo and redo, and a side pane with the buttons, the picked one's
-  place as numbers and Try it. Each finished change is saved; a built page can only press.
+  screen (drawn at the phone's px size and scaled), Move and size (1) and Press (2), a frame per button,
+  a Pad's frame with grips on its rim when one of its Sections is picked, a 24 px handle on every
+  Divider, grips on a picked button in no Pad, undo and redo, and a side pane with the buttons, the picked one's
+  place as numbers and Try it. A press on a Section moves its whole Pad. Each finished change is saved; a built page can only press.
 - `page.ts`: `showHud`, the HUD page (`/hud.html`): the editor with the HUD mounted in it, and under
   Try it sliders that fake speed, revs, gear and a Drift, a readout of what each button sends, and "The
   new layout (A)", which opens `showHudLayout` in a sheet.

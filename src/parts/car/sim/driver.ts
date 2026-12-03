@@ -130,13 +130,17 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // once, back in gently. The Clutch kick is the Player's: held, the clutch is out; let go onto
   // Throttle it snaps in at kickInPerSecond, dumping the flywheel's spin into the rears; let go
   // without Throttle it waits for the revs to fall and comes back in gently, as after a shift.
-  const bite = clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm));
+  // On a light Throttle (the Low band) the revs never climb to bite, and the car would only creep: so
+  // there it bites too as the road's speed catches up with idle, as a driver lets the clutch out once rolling.
+  const drivePedal = swapped ? c.brake : c.throttle;
+  const light = drivePedal > 0 && drivePedal < 0.5 && wantBrake < 0.5;
+  const rolling = light ? clamp01(roadRpm(gear) / engine.idleRpm) : 0;
+  const bite = Math.max(clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm)), rolling);
   const dump = clamp01((rpm - d.burnoutRpm + 500) / 1000);
   const letGo = !kick && was.kickHeld;
   // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in
   // with no jolt; or to idle, where the road turns the engine slower than it idles and they fall no further;
   // or until the pedal that drives is pressed (Brake, once the Driver has put it in reverse).
-  const drivePedal = swapped ? c.brake : c.throttle;
   const settling = !kick && drivePedal < 0.5 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
   const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
   const snapping = !kick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));

@@ -5,6 +5,8 @@
  * save read it without a page.
  */
 
+import { THIRDS, type Bands } from "./thumb";
+
 export const PART_IDS = ["steerLeft", "steerRight", "hands", "feet", "throttle", "kick", "reset", "settings", "record"] as const;
 export type PartId = (typeof PART_IDS)[number];
 
@@ -15,7 +17,10 @@ export interface Place {
   w: number;
   h: number;
 }
-export type ScreenLayout = Record<PartId, Place>;
+/** The buttons cut into bands (Low, Mid, High): their lines are placed too. */
+export const BANDED = ["throttle", "brake"] as const;
+export type Banded = (typeof BANDED)[number];
+export type ScreenLayout = Record<PartId, Place> & { bands: Record<Banded, Bands> };
 
 /**
  * Each part's name in the editor, the HUD's element it places, and whether Mirror moves it to the other
@@ -34,17 +39,18 @@ export const PARTS: Record<PartId, { name: string; css: string; mirrors: boolean
   record: { name: "Record", css: ".record", mirrors: false },
 };
 
-/** Where the areas were drawn before the editor (decision 0011's addendum: each side's outer 36%), measured on an 844 × 390 phone. */
+/** Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured on an 844 × 390 phone. */
 export const DEFAULT_LAYOUT: ScreenLayout = {
-  steerLeft: { x: 1.66, y: 66.41, w: 16.82, h: 30 },
-  steerRight: { x: 19.18, y: 66.41, w: 16.82, h: 30 },
+  steerLeft: { x: 1.66, y: 64.87, w: 16.82, h: 31.54 },
+  steerRight: { x: 18.48, y: 64.87, w: 17.52, h: 31.54 },
   hands: { x: 1.66, y: 14.36, w: 34.34, h: 50.51 },
   feet: { x: 64, y: 14.36, w: 16.82, h: 82.05 },
-  throttle: { x: 81.53, y: 50.41, w: 16.82, h: 46 },
-  kick: { x: 81.53, y: 14.36, w: 16.82, h: 34.51 },
+  throttle: { x: 80.82, y: 32.36, w: 17.53, h: 64.05 },
+  kick: { x: 80.82, y: 14.36, w: 17.53, h: 18 },
   reset: { x: 1.66, y: 3.08, w: 11.85, h: 10.77 },
   settings: { x: 14.69, y: 3.08, w: 11.02, h: 10.77 },
   record: { x: 26.54, y: 3.08, w: 9.95, h: 10.77 },
+  bands: { throttle: THIRDS, brake: THIRDS },
 };
 
 /** The smallest a part may be, about 42 × 35 px on the reference phone: still a thumb's press. */
@@ -59,18 +65,56 @@ export const fit = (p: Place): Place => {
   return { x: round(clamp(p.x, 0, 100 - w)), y: round(clamp(p.y, 0, 100 - h)), w, h };
 };
 
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A place's four numbers, read from `p` under `name`, or an error naming it. */
+const placeIn = (p: unknown, name: string): Place => {
+  if (!isObject(p)) throw new Error(`${name}: missing`);
+  const [x, y, w, h] = (["x", "y", "w", "h"] as const).map((k) => {
+    const v = p[k];
+    if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`${name}: ${k} is not a number`);
+    return v;
+  }) as [number, number, number, number];
+  return { x, y, w, h };
+};
+
+const round3 = (v: number) => Math.round(v * 1000) / 1000;
+/** `p`, a place on the screen, as a share of `pad` (0 to 100 across and down it). */
+const inPad = (p: Place, pad: Place): Place => ({ x: round3(((p.x - pad.x) / pad.w) * 100), y: round3(((p.y - pad.y) / pad.h) * 100), w: round3((p.w / pad.w) * 100), h: round3((p.h / pad.h) * 100) });
+/** `s`, a share of `pad`, as a place on the screen. */
+const onScreen = (s: Place, pad: Place): Place => ({ x: round(pad.x + (s.x * pad.w) / 100), y: round(pad.y + (s.y * pad.h) / 100), w: round((s.w * pad.w) / 100), h: round((s.h * pad.h) / 100) });
+
+/**
+ * The file keeps each Pad's place and its Sections as shares of it (decision 0013's addendum), so a Pad
+ * moved or sized by hand in the file carries its Sections. The flat form, every part a share of the
+ * screen, is what the editor sends and what the file held before.
+ */
+const unpadded = (data: Record<string, unknown>): Record<string, unknown> => {
+  if (!isObject(data.pads)) return data;
+  const out: Record<string, unknown> = { ...data };
+  for (const [side, ids] of Object.entries(SIDES)) {
+    const raw = data.pads[side];
+    const pad = placeIn(isObject(raw) ? raw.place : undefined, `the ${side} pad`);
+    if (pad.w < SMALLEST.w || pad.h < SMALLEST.h) throw new Error(`the ${side} pad: smaller than a thumb`);
+    const sections = isObject(raw) ? raw.sections : undefined;
+    for (const id of ids) {
+      // A Section typed at the top, as the flat file had it, would be overwritten here without a word.
+      if (id in data) throw new Error(`${id}: at the top of the file and in its pad; the file keeps it in pads`);
+      const s = placeIn(isObject(sections) ? sections[id] : undefined, id);
+      if (s.x < -0.01 || s.y < -0.01 || s.x + s.w > 100.01 || s.y + s.h > 100.01) throw new Error(`${id}: leaves the ${side} pad`);
+      out[id] = onScreen(s, pad);
+    }
+  }
+  return out;
+};
+
 /** Checks a saved layout's shape: every part, each place's numbers on the screen and big enough. Other keys are dropped. */
 export const parseLayout = (data: unknown): ScreenLayout => {
-  if (typeof data !== "object" || data === null || Array.isArray(data)) throw new Error("the layout is not an object of parts");
-  const out = {} as ScreenLayout;
+  if (!isObject(data)) throw new Error("the layout is not an object of parts");
+  const flat = unpadded(data);
+  const out = { bands: bandsIn(data.bands) } as ScreenLayout;
   for (const id of PART_IDS) {
-    const p = (data as Record<string, unknown>)[id] as Record<string, unknown> | undefined;
-    if (typeof p !== "object" || p === null) throw new Error(`${id}: missing`);
-    const [x, y, w, h] = (["x", "y", "w", "h"] as const).map((k) => {
-      const v = p[k];
-      if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`${id}: ${k} is not a number`);
-      return v;
-    }) as [number, number, number, number];
+    const { x, y, w, h } = placeIn(flat[id], id);
     if (w < SMALLEST.w || h < SMALLEST.h) throw new Error(`${id}: smaller than a thumb (${SMALLEST.w} × ${SMALLEST.h})`);
     if (x < 0 || y < 0 || x + w > 100.001 || y + h > 100.001) throw new Error(`${id}: off the screen`);
     out[id] = { x, y, w, h };
@@ -78,9 +122,38 @@ export const parseLayout = (data: unknown): ScreenLayout => {
   return out;
 };
 
-/** The layout as its file holds it: one part a line. */
-export const layoutText = (l: ScreenLayout) =>
-  `{\n${PART_IDS.map((id) => `  ${JSON.stringify(id)}: ${JSON.stringify({ x: l[id].x, y: l[id].y, w: l[id].w, h: l[id].h })}`).join(",\n")}\n}\n`;
+/** The bands' lines from a file, thirds where it has none; each line on its button and Low's below Mid's. */
+const bandsIn = (raw: unknown): Record<Banded, Bands> => {
+  if (raw === undefined) return { throttle: THIRDS, brake: THIRDS };
+  if (!isObject(raw)) throw new Error("bands: not an object");
+  const out = {} as Record<Banded, Bands>;
+  for (const b of BANDED) {
+    const v = raw[b];
+    if (v === undefined) {
+      out[b] = THIRDS;
+      continue;
+    }
+    const low = isObject(v) ? v.low : undefined, mid = isObject(v) ? v.mid : undefined;
+    if (typeof low !== "number" || typeof mid !== "number" || !Number.isFinite(low) || !Number.isFinite(mid)) throw new Error(`${b}'s bands: low and mid are not numbers`);
+    if (!(low > 0 && low < mid && mid < 100)) throw new Error(`${b}'s bands: the lines must run 0 < low < mid < 100`);
+    out[b] = { low, mid };
+  }
+  return out;
+};
+
+const line = (p: Place) => JSON.stringify({ x: p.x, y: p.y, w: p.w, h: p.h });
+
+/** The layout as its file holds it: each Pad's place and its Sections as shares of it, then the parts in no Pad, one a line. */
+export const layoutText = (l: ScreenLayout) => {
+  const pads = Object.entries(SIDES).map(([side, ids]) => {
+    const pad = padOf(l, ids);
+    const sections = ids.map((id) => `        ${JSON.stringify(id)}: ${line(inPad(l[id], pad))}`).join(",\n");
+    return `    ${JSON.stringify(side)}: {\n      "place": ${line(pad)},\n      "sections": {\n${sections}\n      }\n    }`;
+  });
+  const alone = PART_IDS.filter((id) => !sideOf(id).length).map((id) => `  ${JSON.stringify(id)}: ${line(l[id])}`);
+  const bands = `  "bands": ${JSON.stringify(Object.fromEntries(BANDED.map((b) => [b, { low: l.bands[b].low, mid: l.bands[b].mid }])))}`;
+  return `{\n  "pads": {\n${pads.join(",\n")}\n  },\n${[...alone, bands].join(",\n")}\n}\n`;
+};
 
 /**
  * What the screen shows with Mirror on or off. Mirrored, each thumb's area takes its mirror place, and
@@ -89,7 +162,7 @@ export const layoutText = (l: ScreenLayout) =>
  */
 export const shown = (l: ScreenLayout, mirror: boolean): ScreenLayout => {
   if (!mirror) return l;
-  const out = {} as ScreenLayout;
+  const out = { bands: l.bands } as ScreenLayout;
   for (const id of PART_IDS) out[id] = PARTS[id].mirrors ? { ...l[id], x: round(100 - l[id].x - l[id].w) } : l[id];
   [out.steerLeft, out.steerRight] = [out.steerRight, out.steerLeft];
   return out;
@@ -101,11 +174,231 @@ const rule = (sel: string, p: Place) => {
   return `${sel} { left: calc(var(--safe-l) + ${across} * ${share(p.x)}); top: calc(var(--safe-t) + ${down} * ${share(p.y)}); width: calc(${across} * ${share(p.w)}); height: calc(${down} * ${share(p.h)}); right: auto; bottom: auto; }`;
 };
 
-/** The CSS that places every part, and again under Mirror (the body's `mirror` class). The --safe-* insets are hud.css's. */
+/** Each thumb's pad: the sections one thumb slides between, drawn as one pad. */
+export const SIDES = { hands: ["steerLeft", "steerRight", "hands"], feet: ["feet", "throttle", "kick"] } as const satisfies Record<string, readonly PartId[]>;
+
+/** How close two sections of a pad must be, as a share of the screen, for a dotted line to divide them. */
+export const TOUCHING = 2;
+
+/** A pad's place: the box round all its sections. */
+export const padOf = (l: ScreenLayout, ids: readonly PartId[]): Place => {
+  const [x, y] = [Math.min(...ids.map((i) => l[i].x)), Math.min(...ids.map((i) => l[i].y))];
+  const [r, b] = [Math.max(...ids.map((i) => l[i].x + l[i].w)), Math.max(...ids.map((i) => l[i].y + l[i].h))];
+  return { x: round(x), y: round(y), w: round(r - x), h: round(b - y) };
+};
+
+const meet = (a0: number, a1: number, b0: number, b1: number) => a0 < b1 - 0.01 && b0 < a1 - 0.01;
+
+/**
+ * Which of a section's edges are dotted lines inside its pad: its top, where another section of the
+ * same pad ends just above it, and its left, where one ends just left of it. So each line is drawn once.
+ */
+export const dividers = (l: ScreenLayout, id: PartId): { top: boolean; left: boolean } => {
+  const others = sideOf(id).filter((o) => o !== id).map((o) => l[o]);
+  const p = l[id];
+  return {
+    top: others.some((o) => Math.abs(o.y + o.h - p.y) <= TOUCHING && meet(o.x, o.x + o.w, p.x, p.x + p.w)),
+    left: others.some((o) => Math.abs(o.x + o.w - p.x) <= TOUCHING && meet(o.y, o.y + o.h, p.y, p.y + p.h)),
+  };
+};
+
+const sideOf = (id: PartId): readonly PartId[] => Object.values(SIDES).find((s: readonly PartId[]) => s.includes(id)) ?? [];
+
+/** Which of a section's corners are its pad's (top left, top right, bottom right, bottom left), rounded as the pad is. */
+export const corners = (l: ScreenLayout, id: PartId): [boolean, boolean, boolean, boolean] => {
+  const pad = padOf(l, sideOf(id));
+  const p = l[id];
+  const at = (a: number, b: number) => Math.abs(a - b) < 0.05;
+  const [left, top, right, bottom] = [at(p.x, pad.x), at(p.y, pad.y), at(p.x + p.w, pad.x + pad.w), at(p.y + p.h, pad.y + pad.h)];
+  return [top && left, top && right, bottom && right, bottom && left];
+};
+
+/** The pad's corner inside its 2 px edge (hud.css's .pad is 18 px round). */
+const ROUND = "16px";
+
+const lines = (sel: string, d: { top: boolean; left: boolean }, c: boolean[]) =>
+  `${sel} { border-style: ${d.top ? "dotted" : "none"} none none ${d.left ? "dotted" : "none"}; border-radius: ${c.map((k) => (k ? ROUND : "0")).join(" ")}; }`;
+
+/**
+ * The CSS that places every part and both pads, with the dotted lines inside the pads, and again under
+ * Mirror (the body's `mirror` class). The --safe-* insets are hud.css's.
+ */
 export const layoutCss = (l: ScreenLayout) => {
   const m = shown(l, true);
-  return PART_IDS.flatMap((id) => [rule(`.btn${PARTS[id].css}`, l[id]), rule(`.mirror .btn${PARTS[id].css}`, m[id])]).join("\n");
+  const parts = PART_IDS.flatMap((id) => [rule(`.btn${PARTS[id].css}`, l[id]), rule(`.mirror .btn${PARTS[id].css}`, m[id])]);
+  const inPads = Object.values(SIDES).flat().flatMap((id) => [
+    lines(`.btn.area${PARTS[id].css}`, dividers(l, id), corners(l, id)),
+    lines(`.mirror .btn.area${PARTS[id].css}`, dividers(m, id), corners(m, id)),
+  ]);
+  const pads = Object.entries(SIDES).flatMap(([side, ids]) => [rule(`.pad-${side}`, padOf(l, ids)), rule(`.mirror .pad-${side}`, padOf(m, ids))]);
+  // Each band its share of its button, High on top: the lines are where they were placed.
+  const bands = BANDED.flatMap((b) => {
+    const { low, mid } = l.bands[b];
+    const share = { low, mid: mid - low, high: 100 - mid };
+    return (["low", "mid", "high"] as const).map((k) => `.${b} .band[data-band="${k}"] { flex: 0 0 ${round(share[k])}%; }`);
+  });
+  return [...parts, ...inPads, ...pads, ...bands].join("\n");
 };
+
+type Edges = { l: number; t: number; r: number; b: number };
+const edgesOf = (p: Place): Edges => ({ l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h });
+const placeOf = (e: Edges): Place => ({ x: round(e.l), y: round(e.t), w: round(e.r - e.l), h: round(e.b - e.t) });
+const OPPOSITE = { l: "r", r: "l", t: "b", b: "t" } as const;
+
+/**
+ * Section `id` of a pad sized to `next`, its pad kept whole: a moved edge takes every edge of the pad's
+ * other sections that lay on the same line, those across the dotted line and those beside it along it,
+ * the pad's rim too. So a dotted line drags the sections both sides of it, and the rim the whole pad's
+ * edge. A change that would leave a section smaller than a thumb is refused, and `l` comes back as it
+ * was. A part in no pad is only sized.
+ */
+export const sizedInPad = (l: ScreenLayout, id: PartId, next: Place): ScreenLayout => {
+  const side = sideOf(id);
+  const out = { ...l, [id]: next };
+  if (!side.length) return out;
+  const was = edgesOf(l[id]), now = edgesOf(next);
+  for (const o of side) {
+    if (o === id) continue;
+    const e = edgesOf(l[o]);
+    for (const k of ["l", "r", "t", "b"] as const) {
+      if (Math.abs(was[k] - now[k]) < 0.005) continue;
+      if (Math.abs(e[OPPOSITE[k]] - was[k]) <= TOUCHING) e[OPPOSITE[k]] = now[k];
+      if (Math.abs(e[k] - was[k]) <= 0.3) e[k] = now[k];
+    }
+    const p = placeOf(e);
+    if (p.w < SMALLEST.w || p.h < SMALLEST.h) return l;
+    out[o] = p;
+  }
+  return out;
+};
+
+export type Side = keyof typeof SIDES;
+/** Which Pad a part is a Section of, if any. */
+export const padSideOf = (id: PartId): Side | undefined => (Object.keys(SIDES) as Side[]).find((s) => (SIDES[s] as readonly PartId[]).includes(id));
+
+/** Pad `side` moved by dx, dy (shares of the screen), its Sections with it, kept on the screen. */
+export const padMoved = (l: ScreenLayout, side: Side, dx: number, dy: number): ScreenLayout => {
+  const pad = padOf(l, SIDES[side]);
+  const [mx, my] = [clamp(dx, -pad.x, 100 - pad.x - pad.w), clamp(dy, -pad.y, 100 - pad.y - pad.h)];
+  const out = { ...l };
+  for (const id of SIDES[side]) out[id] = { ...l[id], x: round(l[id].x + mx), y: round(l[id].y + my) };
+  return out;
+};
+
+/** Pad `side` sized to `next`, each Section keeping its share of it; refused, `l` coming back, if a Section would be smaller than a thumb. */
+export const padSized = (l: ScreenLayout, side: Side, next: Place): ScreenLayout => {
+  const pad = padOf(l, SIDES[side]);
+  const out = { ...l };
+  for (const id of SIDES[side]) {
+    const p = onScreen(inPad(l[id], pad), next);
+    if (p.w < SMALLEST.w - 0.01 || p.h < SMALLEST.h - 0.01) return l;
+    out[id] = p;
+  }
+  return out;
+};
+
+/**
+ * A Divider: the dotted line where a Pad's Sections meet. `axis` "x" is an upright line at x = `at`,
+ * "y" a level one at y = `at`; it runs from `from` to `to` along it. Shares of the screen.
+ */
+export interface Divider {
+  side: Side;
+  axis: "x" | "y";
+  at: number;
+  from: number;
+  to: number;
+}
+
+const startOf = (p: Place, axis: "x" | "y") => (axis === "x" ? p.x : p.y);
+const endOf = (p: Place, axis: "x" | "y") => (axis === "x" ? p.x + p.w : p.y + p.h);
+const across = (axis: "x" | "y") => (axis === "x" ? "y" : "x");
+
+/** Pad `side`'s Dividers, upright ones first: one per line, however many Sections it runs past. */
+export const padDividers = (l: ScreenLayout, side: Side): Divider[] => {
+  const ids = SIDES[side];
+  const out: Divider[] = [];
+  for (const axis of ["x", "y"] as const) {
+    const o = across(axis);
+    for (const a of ids)
+      for (const b of ids) {
+        const [p, q] = [l[a], l[b]];
+        if (a === b || Math.abs(endOf(p, axis) - startOf(q, axis)) > TOUCHING || !meet(startOf(p, o), endOf(p, o), startOf(q, o), endOf(q, o))) continue;
+        const d = { side, axis, at: (endOf(p, axis) + startOf(q, axis)) / 2, from: Math.max(startOf(p, o), startOf(q, o)), to: Math.min(endOf(p, o), endOf(q, o)) };
+        const same = out.find((e) => e.axis === axis && Math.abs(e.at - d.at) <= TOUCHING && e.from <= d.to + TOUCHING && d.from <= e.to + TOUCHING);
+        if (same) Object.assign(same, { from: Math.min(same.from, d.from), to: Math.max(same.to, d.to) });
+        else out.push(d);
+      }
+  }
+  return out.map((d) => ({ ...d, at: round(d.at), from: round(d.from), to: round(d.to) }));
+};
+
+/**
+ * Divider `d` dragged to `to`: the Sections ending on it grow or shrink and those starting on it follow,
+ * so the Pad stays whole. It stops where a Section either side would be smaller than a thumb.
+ */
+export const dividerMoved = (l: ScreenLayout, d: Divider, to: number): ScreenLayout => {
+  const o = across(d.axis), size = d.axis === "x" ? "w" : "h";
+  const on = (id: PartId) => meet(startOf(l[id], o), endOf(l[id], o), d.from, d.to);
+  const before = SIDES[d.side].filter((id) => on(id) && Math.abs(endOf(l[id], d.axis) - d.at) <= TOUCHING);
+  const after = SIDES[d.side].filter((id) => on(id) && Math.abs(startOf(l[id], d.axis) - d.at) <= TOUCHING);
+  const lo = Math.max(...before.map((id) => startOf(l[id], d.axis) + SMALLEST[size]));
+  const hi = Math.min(...after.map((id) => endOf(l[id], d.axis) - SMALLEST[size]));
+  if (lo > hi) return l;
+  const at = round(clamp(to, lo, hi));
+  const out = { ...l };
+  for (const id of before) out[id] = { ...l[id], [size]: round(at - startOf(l[id], d.axis)) };
+  for (const id of after) out[id] = { ...l[id], [d.axis]: at, [size]: round(endOf(l[id], d.axis) - at) };
+  return out;
+};
+
+/** The place that holds banded button `b`: the Brake sits in the hands' place with Brake with the steering on, else the feet's. */
+export const bandSlot = (b: Banded, brakeHands: boolean): PartId => (b === "throttle" ? "throttle" : brakeHands ? "hands" : "feet");
+
+/** The least a band of `b` may be, a share of its button: a thumb's `SMALLEST.h`, or a third on a short button. */
+const leastOf = (l: ScreenLayout, b: Banded, brakeHands: boolean) => Math.min((SMALLEST.h / l[bandSlot(b, brakeHands)].h) * 100, 100 / 3);
+
+/** `lines` made whole: every band at least `least`, Low's line below Mid's, both inside the button. */
+const fitted = (lines: Bands, least: number): Bands => {
+  const low = round(clamp(lines.low, least, 100 - 2 * least));
+  return { low, mid: round(clamp(lines.mid, low + least, 100 - least)) };
+};
+
+/**
+ * Banded button `b`'s line `which` dragged to `up` (a share of its height from its bottom), stopping
+ * where a band either side would be smaller than a thumb's `SMALLEST.h` (or a third, on a short button).
+ */
+export const bandMoved = (l: ScreenLayout, b: Banded, which: "low" | "mid", up: number, brakeHands: boolean): ScreenLayout => {
+  const least = leastOf(l, b, brakeHands);
+  const { low, mid } = l.bands[b];
+  const raw = which === "low" ? { low: clamp(up, least, mid - least), mid } : { low, mid: clamp(up, low + least, 100 - least) };
+  return { ...l, bands: { ...l.bands, [b]: fitted(raw, least) } };
+};
+
+/**
+ * `l` with every band at least a thumb tall again, after its button was made smaller (a Divider, a Pad's
+ * rim, the side pane): the lines are pushed apart. `l` itself when nothing needed moving.
+ */
+export const bandsFitted = (l: ScreenLayout, brakeHands: boolean): ScreenLayout => {
+  const bands = Object.fromEntries(BANDED.map((b) => [b, fitted(l.bands[b], leastOf(l, b, brakeHands))])) as Record<Banded, Bands>;
+  return BANDED.every((b) => bands[b].low === l.bands[b].low && bands[b].mid === l.bands[b].mid) ? l : { ...l, bands };
+};
+
+/** `id` put back where it started: a Section with its whole Pad and the bands of the buttons in it, else the button alone. */
+export const putBack = (l: ScreenLayout, id: PartId, brakeHands: boolean): ScreenLayout => {
+  const side = padSideOf(id);
+  const ids: readonly PartId[] = side ? SIDES[side] : [id];
+  const out = { ...l, bands: { ...l.bands } };
+  for (const i of ids) out[i] = DEFAULT_LAYOUT[i];
+  for (const b of BANDED) if (ids.includes(bandSlot(b, brakeHands))) out.bands[b] = DEFAULT_LAYOUT.bands[b];
+  return out;
+};
+
+/** The bands' lines on the screen, where the editor grabs them: at height `y`, running `from` to `to` across. */
+export const bandLines = (l: ScreenLayout, brakeHands: boolean) =>
+  BANDED.flatMap((b) => {
+    const p = l[bandSlot(b, brakeHands)];
+    return (["low", "mid"] as const).map((which) => ({ button: b, line: which, y: round(p.y + p.h * (1 - l.bands[b][which] / 100)), from: p.x, to: round(p.x + p.w) }));
+  });
 
 /** A drag's grip on a part: the whole of it, or one of its edges or corners, by compass point. */
 export type Grip = "move" | "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";

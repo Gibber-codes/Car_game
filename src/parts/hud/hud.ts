@@ -2,21 +2,33 @@ import "./hud.css";
 import type { Buttons } from "./controls";
 import type { GaugeParts } from "./gauges";
 import saved from "./screenLayout.json";
-import { layoutCss, parseLayout, type ScreenLayout } from "./screenLayout";
+import { BANDED, layoutCss, parseLayout, type ScreenLayout } from "./screenLayout";
 
 const MARKUP = `
+  <div class="pad pad-hands" aria-hidden="true">
+    <div class="meter-bar clutch" data-testid="clutch" data-clutch="0"><div></div><small>clutch</small></div>
+  </div>
+  <div class="pad pad-feet" aria-hidden="true"></div>
   <div class="btn area steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
   <div class="btn area steer right" data-testid="steer-right" aria-label="Steer right">▶</div>
-  <div class="btn area handbrake slot-hands" data-testid="handbrake">Handbrake</div>
-  <div class="btn area brake slot-feet" data-testid="brake">Brake</div>
-  <div class="btn area throttle" data-testid="throttle">Throttle</div>
+  <div class="btn area handbrake slot-feet" data-testid="handbrake">Handbrake</div>
+  <div class="btn area brake slot-hands" data-testid="brake" aria-label="Brake">
+    <span class="band" data-band="high">Hard<small>brake</small></span>
+    <span class="band" data-band="mid">Firm<small>brake</small></span>
+    <span class="band" data-band="low">Light<small>brake</small></span>
+  </div>
+  <div class="btn area throttle" data-testid="throttle" aria-label="Throttle">
+    <span class="band" data-band="high">High<small>burnout</small></span>
+    <span class="band" data-band="mid">Mid<small>drift</small></span>
+    <span class="band" data-band="low">Low<small>drive</small></span>
+    <div class="meter-bar revs" data-testid="rpm" data-rpm="0"><div></div><small>revs</small></div>
+  </div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn reset" data-testid="reset" role="button">Reset car</div>
   <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
   <div class="btn record" data-testid="record" role="button">Record</div>
   <div class="gauges">
     <div class="speed" data-testid="speed">0 km/h</div>
-    <div class="revs" data-testid="rpm" data-rpm="0"><div></div></div>
     <div class="gear" data-testid="gear">1</div>
   </div>
   <div class="drift-meter" data-testid="drift-meter" hidden>
@@ -50,9 +62,13 @@ export const mountHud = (root: HTMLElement) => {
   const sheet = document.createElement("style");
   sheet.dataset.screenLayout = "";
   document.head.append(sheet);
-  const place = (layout: ScreenLayout) => (sheet.textContent = layoutCss(layout));
-  place(savedLayout());
   const el = <E extends HTMLElement = HTMLElement>(id: string) => root.querySelector<E>(`[data-testid="${id}"]`)!;
+  // The band lines go on their buttons too, where controls.ts reads them to tell which band a thumb is in.
+  const place = (layout: ScreenLayout) => {
+    sheet.textContent = layoutCss(layout);
+    for (const b of BANDED) Object.assign(el(b).dataset, { low: String(layout.bands[b].low), mid: String(layout.bands[b].mid) });
+  };
+  place(savedLayout());
   const buttons: Buttons = {
     steerLeft: el("steer-left"),
     steerRight: el("steer-right"),
@@ -71,6 +87,7 @@ export const mountHud = (root: HTMLElement) => {
   const gauges: GaugeParts = {
     speed: el("speed"),
     revs: el("rpm"),
+    clutch: el("clutch"),
     gear: el("gear"),
     meter: el("drift-meter"),
     driftAngle: el("drift-angle"),

@@ -23,17 +23,42 @@
 .hud-frame { position: absolute; box-sizing: border-box; border: 1px dashed rgba(242, 194, 48, .55); border-radius: 12px; cursor: move; }
 .hud-frame:hover { border-color: #f2c230; background: rgba(242, 194, 48, .06); }
 .hud-frame.is-clash { border-color: #e06c6c; background: rgba(224, 108, 108, .1); }
-.hud-frame.is-picked { border: 2px solid #f2c230; background: rgba(242, 194, 48, .1); }
+.hud-frame.is-picked { z-index: 2; border: 2px solid #f2c230; background: rgba(242, 194, 48, .1); }
 .hud-frame-name { position: absolute; left: 6px; top: 4px; font: 600 10px system-ui, sans-serif; color: #f2c230; text-shadow: 0 1px 2px #000; pointer-events: none; white-space: nowrap; }
-.hud-grip { position: absolute; width: 10px; height: 10px; margin: -6px; box-sizing: border-box; background: #fff; border: 2px solid #f2c230; border-radius: 3px; }
-.hud-grip[data-grip="n"] { left: 50%; top: 0; cursor: ns-resize; }
-.hud-grip[data-grip="s"] { left: 50%; top: 100%; cursor: ns-resize; }
-.hud-grip[data-grip="e"] { left: 100%; top: 50%; cursor: ew-resize; }
-.hud-grip[data-grip="w"] { left: 0; top: 50%; cursor: ew-resize; }
-.hud-grip[data-grip="ne"] { left: 100%; top: 0; cursor: nesw-resize; }
-.hud-grip[data-grip="sw"] { left: 0; top: 100%; cursor: nesw-resize; }
-.hud-grip[data-grip="nw"] { left: 0; top: 0; cursor: nwse-resize; }
-.hud-grip[data-grip="se"] { left: 100%; top: 100%; cursor: nwse-resize; }
+/*
+ * The picked button's grips: each edge is a grip along its whole length, and each corner a square, so a
+ * thumb or a mouse that lands near an edge sizes rather than moves. A small handle marks each.
+ */
+.hud-grip { position: absolute; z-index: 1; --g: 22px; }
+.hud-grip::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px;
+  box-sizing: border-box; background: #fff; border: 2px solid #f2c230; border-radius: 3px; }
+.hud-grip[data-grip="n"], .hud-grip[data-grip="s"] { left: var(--g); right: var(--g); height: var(--g); cursor: ns-resize; }
+.hud-grip[data-grip="n"] { top: calc(var(--g) / -2); }
+.hud-grip[data-grip="s"] { bottom: calc(var(--g) / -2); }
+.hud-grip[data-grip="e"], .hud-grip[data-grip="w"] { top: var(--g); bottom: var(--g); width: var(--g); cursor: ew-resize; }
+.hud-grip[data-grip="e"] { right: calc(var(--g) / -2); }
+.hud-grip[data-grip="w"] { left: calc(var(--g) / -2); }
+.hud-grip[data-grip="ne"], .hud-grip[data-grip="nw"], .hud-grip[data-grip="se"], .hud-grip[data-grip="sw"] { width: var(--g); height: var(--g); }
+.hud-grip[data-grip="ne"] { right: calc(var(--g) / -2); top: calc(var(--g) / -2); cursor: nesw-resize; }
+.hud-grip[data-grip="sw"] { left: calc(var(--g) / -2); bottom: calc(var(--g) / -2); cursor: nesw-resize; }
+.hud-grip[data-grip="nw"] { left: calc(var(--g) / -2); top: calc(var(--g) / -2); cursor: nwse-resize; }
+.hud-grip[data-grip="se"] { right: calc(var(--g) / -2); bottom: calc(var(--g) / -2); cursor: nwse-resize; }
+
+/*
+ * A Pad's frame: its rim only, so a press inside lands on a Section (which moves the Pad) or a Divider.
+ * Above the Dividers, so where one meets the rim the rim's grip wins.
+ */
+.hud-pad-frame { position: absolute; z-index: 5; box-sizing: border-box; border-radius: 18px; pointer-events: none; }
+.hud-pad-frame.is-picked { border: 2px solid #f2c230; }
+.hud-pad-frame .hud-grip { pointer-events: auto; }
+/* A Divider's handle: a strip wide enough for a thumb, its line shown when it is near. */
+.hud-divider { position: absolute; z-index: 4; --d: 24px; }
+.hud-divider.axis-x { width: var(--d); margin-left: calc(var(--d) / -2); cursor: ew-resize; }
+.hud-divider.axis-y { height: var(--d); margin-top: calc(var(--d) / -2); cursor: ns-resize; }
+.hud-divider::after { content: ""; position: absolute; border: 0 dashed rgba(242, 194, 48, .7); }
+.hud-divider.axis-x::after { left: 50%; top: 6px; bottom: 6px; border-left-width: 2px; margin-left: -1px; }
+.hud-divider.axis-y::after { top: 50%; left: 6px; right: 6px; border-top-width: 2px; margin-top: -1px; }
+.hud-divider:hover::after, .hud-divider:active::after { border-style: solid; border-color: #f2c230; }
 
 .hud-pane-top, .hud-pane-bottom { position: absolute; left: 16px; right: 16px; display: flex; justify-content: center; pointer-events: none; }
 .hud-pane-top { top: 16px; }

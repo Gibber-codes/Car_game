@@ -28,3 +28,22 @@ to try placements by eye, as he draws the map.
 
 Button size (S, M, L) and layout A (decision 0007) are not yet joined to this; the Gauges and the Drift
 meter are not placed here yet.
+
+## Addendum, 2026-12-02: a Pad is one object, its Dividers dragged (DSM-37)
+
+_Gabriel: "make each control pad its own object with the controls sectioned off inside", "drag the
+barriers to resize the buttons inside the control pad"; grilled, yes to all._
+
+- **A Pad is one object on the HUD page**: a press on any of its Sections moves the whole Pad, and its
+  rim's grips size it, each Section keeping its share of it. A Section is no longer moved alone.
+- **A Divider is dragged itself**: the dotted line between Sections has a 24 px handle; dragging it grows
+  the Sections one side and shrinks the other, and it stops where one would pass `SMALLEST`.
+- **The file keeps each Pad's place and its Sections as shares of it** (`pads` in `screenLayout.json`),
+  so a Pad moved or sized by hand in the file carries its Sections. Reset car, Settings and Record stay
+  shares of the screen. The flat form (every part a share of the screen) is still read: the editor sends it.
+- Which Section sits where in a Pad is fixed. Editor only.
+- **The Throttle's and the Brake's band lines are dragged too** (Gabriel, the same day: "make the bands
+  inside the throttle draggable too and the brake"). Each keeps its two lines as shares of its height from
+  the bottom (`bands` in the file, thirds when missing), and the game presses by them: a thumb's band, how
+  far the Throttle opens and the Brake presses, and the fill. A band is never smaller than a thumb's 9% of
+  the screen. The Brake's lines go with the Brake, whichever place Brake with the steering puts it in.

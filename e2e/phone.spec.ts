@@ -19,6 +19,12 @@ const game = (page: Page) =>
 const along = (start: Seen["snapshot"], now: Seen["snapshot"]) =>
   (now.position.x - start.position.x) * Math.cos(start.yaw) + (now.position.y - start.position.y) * Math.sin(start.yaw);
 
+/** The Throttle's Mid band, where a press at its middle lands (GAS.mid in src/parts/hud/thumb.ts). */
+const MID = 0.65;
+/** The Brake's Low and Mid bands (BRAKE in src/parts/hud/thumb.ts). */
+const BRAKE_LOW = 0.3;
+const BRAKE_MID = 0.6;
+
 const centre = async (page: Page, testId: string) => {
   const box = await page.getByTestId(testId).boundingBox();
   if (!box) throw new Error(`${testId} is not on screen`);
@@ -64,6 +70,13 @@ const openSettings = async (page: Page) => {
   await touch.lift(9);
 };
 
+/** Turns Brake with the steering off, for the Handbrake above the steering and the Brake with the pedals. */
+const brakeWithPedals = async (page: Page) => {
+  await openSettings(page);
+  await page.getByTestId("brake-hands").uncheck();
+  await page.getByTestId("close-settings").click();
+};
+
 /** Turns Manual gears off, for what the Driver's own gears do. */
 const autoGears = async (page: Page) => {
   await openSettings(page);
@@ -97,13 +110,33 @@ test("◀ steers left and ▶ steers right, and letting go straightens up", asyn
   await page.goto("/");
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
-  await expect.poll(async () => (await game(page)).snapshot.driven.steer).toBe(1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(1);
+  await expect.poll(async () => Math.sign((await game(page)).snapshot.driven.steer)).toBe(1);
   await touch.lift(1);
   await touch.press(1, "steer-right");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(-1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(-1);
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).snapshot.driven.steer).toBe(0);
+});
+
+test("steering is a slider: full lock at the pad's outer edge, less toward the middle, straight in it", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  const left = (await page.getByTestId("steer-left").boundingBox())!;
+  const right = (await page.getByTestId("steer-right").boundingBox())!;
+  const steer = async () => (await game(page)).controls.steer;
+  await touch.press(1, "steer-left");
+  await touch.nudge(1, left.x + 4 - (left.x + left.width / 2), 0);
+  await expect.poll(steer).toBe(1);
+  await touch.nudge(1, left.width / 2, 0);
+  await expect.poll(steer).toBeLessThan(0.6);
+  expect(await steer()).toBeGreaterThan(0);
+  await touch.nudge(1, (left.x + right.x + right.width) / 2 - (left.x + 4 + left.width / 2), 0);
+  await expect.poll(steer).toBe(0);
+  await touch.nudge(1, right.x + right.width - 4 - (left.x + right.x + right.width) / 2, 0);
+  await expect.poll(steer).toBe(-1);
+  await touch.lift(1);
+  await expect.poll(steer).toBe(0);
 });
 
 test("steering and the pedals work at once, and a second finger never cancels a held button", async ({ page }) => {
@@ -111,13 +144,15 @@ test("steering and the pedals work at once, and a second finger never cancels a 
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
   await touch.press(2, "throttle");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 1, throttle: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: MID });
+  expect((await game(page)).controls.steer).toBeGreaterThan(0);
   await touch.press(3, "steer-left");
   await touch.lift(3);
   await touch.press(3, "handbrake");
   await touch.lift(3);
   const after = (await game(page)).controls;
-  expect(after).toMatchObject({ steer: 1, throttle: 1, handbrake: 0 });
+  expect(after).toMatchObject({ throttle: MID, handbrake: 0 });
+  expect(after.steer).toBeGreaterThan(0);
 });
 
 test("holding Throttle drives the car forward, and Reset puts it back where it started", async ({ page }) => {
@@ -132,23 +167,39 @@ test("holding Throttle drives the car forward, and Reset puts it back where it s
   await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start.position, speed: 0 });
 });
 
-test("a thumb slid down the Throttle feathers it, and slid back up opens it fully", async ({ page }) => {
+test("the Throttle has three bands, Low, Mid and High, and a thumb slid between them changes how far it opens", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);
   const box = (await page.getByTestId("throttle").boundingBox())!;
-  await touch.press(1, "throttle");
-  await expect.poll(async () => (await game(page)).controls.throttle).toBe(1);
   const gas = async () => (await game(page)).controls.throttle;
-  await touch.nudge(1, 0, box.height / 2 - 4);
-  await expect.poll(gas).toBeLessThan(0.3);
+  const fill = () => page.getByTestId("throttle").evaluate((el) => el.style.getPropertyValue("--gas"));
+  await touch.press(1, "throttle");
+  await expect.poll(gas).toBe(MID);
+  await touch.nudge(1, 0, box.height / 3);
+  await expect.poll(gas).toBeLessThan(MID);
   expect(await gas()).toBeGreaterThan(0);
-  await touch.nudge(1, 0, -box.height * 0.3);
-  await expect.poll(gas).toBeGreaterThan(0.3);
-  expect(await gas()).toBeLessThan(1);
-  await touch.nudge(1, 0, -box.height * 0.3);
+  expect(await fill()).toBe("33.33%");
+  await touch.nudge(1, 0, -box.height * 0.66);
   await expect.poll(gas).toBe(1);
+  expect(await fill()).toBe("100%");
   await touch.lift(1);
-  await expect.poll(async () => (await game(page)).controls.throttle).toBe(0);
+  await expect.poll(gas).toBe(0);
+});
+
+test("a dot shows under each finger on the controls, and goes when it lifts", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "steer-left");
+  await touch.press(2, "throttle");
+  await expect(page.getByTestId("thumb-dot")).toHaveCount(2);
+  const dot = (await page.getByTestId("thumb-dot").first().boundingBox())!;
+  const at = await centre(page, "steer-left");
+  expect(Math.abs(dot.x + dot.width / 2 - at.x)).toBeLessThan(2);
+  expect(Math.abs(dot.y + dot.height / 2 - at.y)).toBeLessThan(2);
+  await touch.lift(1);
+  await expect(page.getByTestId("thumb-dot")).toHaveCount(1);
+  await touch.lift(2);
+  await expect(page.getByTestId("thumb-dot")).toHaveCount(0);
 });
 
 test("Reset works with Throttle still held by the other thumb", async ({ page }) => {
@@ -167,11 +218,11 @@ test("a thumb rolled from ◀ onto ▶ without lifting steers right", async ({ p
   await page.goto("/");
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(1);
   await touch.slide(1, "steer-right");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(-1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(-1);
   await touch.slide(1, "steer-left");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(1);
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).controls.steer).toBe(0);
 });
@@ -259,6 +310,7 @@ test("a quick slide up onto the Handbrake, held, pulls it and never shifts", asy
   await page.goto("/");
   await openSettings(page);
   await page.getByTestId("manual-gears").check();
+  await page.getByTestId("brake-hands").uncheck();
   await page.getByTestId("close-settings").click();
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
@@ -272,6 +324,7 @@ test("a quick slide up onto the Handbrake, held, pulls it and never shifts", asy
 
 test("a thumb that only crosses the Handbrake on a flick up never pulls it", async ({ page }) => {
   await page.goto("/");
+  await brakeWithPedals(page);
   const pulled = await page.evaluate(() => {
     const steer = document.querySelector<HTMLElement>('[data-testid="steer-left"]')!.getBoundingClientRect();
     const hand = document.querySelector<HTMLElement>('[data-testid="handbrake"]')!.getBoundingClientRect();
@@ -290,11 +343,12 @@ test("a thumb that only crosses the Handbrake on a flick up never pulls it", asy
 
 test("one thumb slides from ◀ to ▶ and up onto the Handbrake without lifting", async ({ page }) => {
   await page.goto("/");
+  await brakeWithPedals(page);
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(1);
   await touch.slide(1, "steer-right");
-  await expect.poll(async () => (await game(page)).controls.steer).toBe(-1);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(-1);
   await touch.slide(1, "handbrake");
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, handbrake: 1 });
   await expect(page.getByTestId("handbrake")).toHaveClass(/\bdown\b/);
@@ -305,11 +359,12 @@ test("one thumb slides from ◀ to ▶ and up onto the Handbrake without lifting
 
 test("one thumb slides between Brake, Throttle and the Clutch kick", async ({ page }) => {
   await page.goto("/");
+  await brakeWithPedals(page);
   const touch = await fingers(page);
   await touch.press(1, "brake");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: 1, throttle: 0 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: BRAKE_MID, throttle: 0 });
   await touch.slide(1, "throttle");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: 0, throttle: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: 0, throttle: MID });
   await touch.slide(1, "clutch-kick");
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: 0, clutchKick: true });
   await touch.lift(1);
@@ -325,15 +380,10 @@ test("a thumb slid onto the other side's buttons never presses them", async ({ p
   await touch.lift(1);
 });
 
-test("Brake with the steering trades the Brake and the Handbrake between the thumbs, and is remembered", async ({ page }) => {
+test("on a fresh phone the Brake is with the steering; turned off, the Brake and the Handbrake trade thumbs, and that is remembered", async ({ page }) => {
   await page.goto("/");
   const half = page.viewportSize()!.width / 2;
   const x = async (id: string) => (await page.getByTestId(id).boundingBox())!.x;
-  expect(await x("handbrake")).toBeLessThan(half);
-  expect(await x("brake")).toBeGreaterThan(half);
-  await openSettings(page);
-  await page.getByTestId("brake-hands").check();
-  await page.getByTestId("close-settings").click();
   expect(await x("brake")).toBeLessThan(half);
   expect(await x("handbrake")).toBeGreaterThan(half);
 
@@ -342,12 +392,55 @@ test("Brake with the steering trades the Brake and the Handbrake between the thu
   await touch.slide(1, "brake");
   await touch.press(2, "throttle");
   await touch.slide(2, "handbrake");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, brake: 1, throttle: 0, handbrake: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, throttle: 0, handbrake: 1 });
+  expect((await game(page)).controls.brake).toBeGreaterThan(0);
   await touch.lift(1);
   await touch.lift(2);
 
+  await brakeWithPedals(page);
+  expect(await x("handbrake")).toBeLessThan(half);
+  expect(await x("brake")).toBeGreaterThan(half);
   await page.reload();
-  expect(await x("brake")).toBeLessThan(half);
+  expect(await x("brake")).toBeGreaterThan(half);
+});
+
+test("with Brake with the steering, a thumb slid up onto the Brake keeps steering by which side it is over", async ({ page }) => {
+  await page.goto("/");
+  await openSettings(page);
+  await page.getByTestId("brake-hands").check();
+  await page.getByTestId("close-settings").click();
+  const touch = await fingers(page);
+  await touch.press(1, "steer-left");
+  await touch.nudge(1, 0, -150);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(1);
+  await expect.poll(async () => (await game(page)).controls.brake).toBeGreaterThan(0);
+  const across = (await centre(page, "steer-right")).x - (await centre(page, "steer-left")).x;
+  await touch.nudge(1, across, 0);
+  await expect.poll(async () => Math.sign((await game(page)).controls.steer)).toBe(-1);
+  await touch.nudge(1, -across / 2, 0);
+  await expect.poll(async () => (await game(page)).controls.steer).toBe(0);
+  expect((await game(page)).controls.brake).toBeGreaterThan(0);
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, brake: 0 });
+});
+
+test("with Brake with the steering, the Brake has three levels, harder the higher the thumb, and fills to show it", async ({ page }) => {
+  await page.goto("/");
+  await openSettings(page);
+  await page.getByTestId("brake-hands").check();
+  await page.getByTestId("close-settings").click();
+  const box = (await page.getByTestId("brake").boundingBox())!;
+  const touch = await fingers(page);
+  await touch.press(1, "brake");
+  await expect.poll(async () => (await game(page)).controls.brake).toBe(BRAKE_MID);
+  await touch.nudge(1, 0, box.height / 2 - 4);
+  await expect.poll(async () => (await game(page)).controls.brake).toBe(BRAKE_LOW);
+  expect(await page.getByTestId("brake").evaluate((el) => el.style.getPropertyValue("--press"))).toBe("33.33%");
+  await touch.nudge(1, 0, -(box.height - 8));
+  await expect.poll(async () => (await game(page)).controls.brake).toBe(1);
+  expect(await page.getByTestId("brake").evaluate((el) => el.style.getPropertyValue("--press"))).toBe("100%");
+  await touch.lift(1);
+  await expect.poll(async () => (await game(page)).controls.brake).toBe(0);
 });
 
 test("Mirror trades the two sides' halves, works the same, and is remembered", async ({ page }) => {
@@ -356,6 +449,7 @@ test("Mirror trades the two sides' halves, works the same, and is remembered", a
   const x = async (id: string) => (await page.getByTestId(id).boundingBox())!.x;
   await openSettings(page);
   await page.getByTestId("mirror").check();
+  await page.getByTestId("brake-hands").uncheck();
   await page.getByTestId("close-settings").click();
   for (const id of ["steer-left", "steer-right", "handbrake"]) expect(await x(id), id).toBeGreaterThan(half);
   for (const id of ["throttle", "brake", "clutch-kick"]) expect(await x(id), id).toBeLessThan(half);
@@ -365,7 +459,7 @@ test("Mirror trades the two sides' halves, works the same, and is remembered", a
   await touch.press(1, "steer-left");
   await touch.slide(1, "handbrake");
   await touch.press(2, "throttle");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, handbrake: 1, throttle: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ steer: 0, handbrake: 1, throttle: MID });
   await touch.lift(1);
   await touch.lift(2);
   await swipe(page, "steer-right", -60);
@@ -381,15 +475,23 @@ test("the Drift meter shows the angle, speed and score during a Drift, and only 
   await expect(page.getByTestId("drift-meter")).toBeHidden();
   const touch = await fingers(page);
   await touch.press(1, "throttle");
+  await touch.nudge(1, 0, -(await page.getByTestId("throttle").boundingBox())!.height / 3);
+  await expect.poll(async () => (await game(page)).controls.throttle).toBe(1);
   await expect.poll(async () => (await game(page)).snapshot.speed, { timeout: 10000 }).toBeGreaterThan(18);
   await touch.press(2, "steer-left");
   await touch.press(3, "handbrake");
-  // Watched every frame inside the page, so a short Drift is never missed between polls.
-  await page.waitForFunction(() => (window as unknown as { driftSim: { snapshot(): { meter: { active: boolean } } } }).driftSim.snapshot().meter.active, null, { polling: "raf", timeout: 5000 });
+  // Watched every frame inside the page, so a short Drift, and its angle at its widest, is never missed between polls.
+  await page.waitForFunction(
+    () => {
+      const meter = document.querySelector<HTMLElement>('[data-testid="drift-meter"]')!;
+      const angle = Number(document.querySelector('[data-testid="drift-angle"]')!.textContent!.replace(/\D/g, ""));
+      return !meter.hidden && angle >= 7;
+    },
+    null,
+    { polling: "raf", timeout: 5000 },
+  );
   await touch.lift(3);
   await expect(page.getByTestId("drift-meter")).toBeVisible();
-  const angle = Number((await page.getByTestId("drift-angle").textContent())!.replace(/\D/g, ""));
-  expect(angle).toBeGreaterThanOrEqual(7);
   expect(Number((await page.getByTestId("drift-speed").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(10);
   await expect.poll(async () => Number((await page.getByTestId("drift-score").textContent())!.replace(/\D/g, ""))).toBeGreaterThan(0);
   await touch.lift(2);
@@ -505,7 +607,7 @@ test("the Clutch kick button: held, it dips the clutch and revs; slid down onto 
   await expect.poll(async () => (await game(page)).snapshot.engine.clutch).toBe(0);
   await expect.poll(async () => (await game(page)).snapshot.engine.rpm, { timeout: 5000 }).toBeGreaterThan(5000);
   await touch.slide(1, "throttle");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: MID });
   await expect.poll(async () => (await game(page)).snapshot.engine.clutch).toBeGreaterThan(0.5);
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: false, throttle: 0 });
@@ -518,7 +620,7 @@ test("a finger slid from the Clutch kick keeps Throttle looking pressed when ano
   await touch.slide(1, "throttle");
   await touch.press(2, "throttle");
   await touch.lift(2);
-  await expect.poll(async () => (await game(page)).controls.throttle).toBe(1);
+  await expect.poll(async () => (await game(page)).controls.throttle).toBe(MID);
   await expect(page.getByTestId("throttle")).toHaveClass(/\bdown\b/);
   await touch.lift(1);
   await expect(page.getByTestId("throttle")).not.toHaveClass(/\bdown\b/);
