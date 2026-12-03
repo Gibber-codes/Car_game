@@ -25,6 +25,25 @@ test("the Car page shows the car to spin, steer and roll", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("on the HUD page each frame sits on its button, inside the iPhone's safe area as the game has it", async ({ page }) => {
+  await page.goto("/hud.html");
+  // A built page can only press, which hides the frames; they are still placed, so show them to measure.
+  await page.addStyleTag({ content: ".hud-editor .hud-frames { display: block !important; }" });
+  await page.locator("select[data-phone]").selectOption({ label: "iPhone 14 · 844 × 390" });
+  const parts = { steerLeft: "steer-left", steerRight: "steer-right", hands: "brake", feet: "handbrake", throttle: "throttle", kick: "clutch-kick", pause: "pause" };
+  const stage = (await page.getByTestId("hud-stage").boundingBox())!;
+  const k = stage.width / 844;
+  for (const [part, id] of Object.entries(parts)) {
+    const frame = (await page.locator(`[data-part="${part}"]`).boundingBox())!;
+    const button = (await page.getByTestId(id).boundingBox())!;
+    for (const side of ["x", "y", "width", "height"] as const) expect(Math.abs(frame[side] - button[side]), `${part} ${side}`).toBeLessThan(1);
+    // Nothing in the notch's strips (47 px each side) or the home bar's (21 px at the foot).
+    expect(button.x, part).toBeGreaterThanOrEqual(stage.x + 47 * k - 1);
+    expect(button.x + button.width, part).toBeLessThanOrEqual(stage.x + stage.width - 47 * k + 1);
+    expect(button.y + button.height, part).toBeLessThanOrEqual(stage.y + stage.height - 21 * k + 1);
+  }
+});
+
 test("the HUD page shows faked gauges and what each button sends", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

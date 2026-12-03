@@ -15,12 +15,15 @@ type Icon = (name: string) => Element;
 
 /** The strips at a phone's edges the game keeps its buttons out of (the notch, the home bar), CSS px. */
 type Safe = { l: number; r: number; t: number; b: number };
-type Phone = { name: string; w: number; h: number; safe: Safe };
+/** A phone on its side; `live` is the screen the page is on, measured again whenever it changes. */
+type Phone = { name: string; w: number; h: number; safe: Safe; live?: true };
 const NONE: Safe = { l: 0, r: 0, t: 0, b: 0 };
+/** The home bar's strip on an iPhone held sideways, px (34 when upright). */
+const HOME_BAR_SIDEWAYS = 21;
 /**
  * Phones on their side to place the buttons on, in CSS px, with the safe area iOS gives the game in
- * landscape (env(safe-area-inset-*), which hud.css keeps the buttons inside). The first is the one the
- * layout was measured on.
+ * landscape (env(safe-area-inset-*), which hud.css keeps the buttons inside). The layout was measured on
+ * the iPhone 14.
  */
 const PHONES: Phone[] = [
   { name: "iPhone 14", w: 844, h: 390, safe: { l: 47, r: 47, t: 0, b: 21 } },
@@ -29,19 +32,27 @@ const PHONES: Phone[] = [
   { name: "iPhone SE", w: 667, h: 375, safe: NONE },
   { name: "Pixel 7", w: 915, h: 412, safe: NONE },
 ];
-/** The screen the page is open on, safe area and all: on a phone, exactly what the game will have. */
+/**
+ * The screen the page is open on, safe area and all: on a phone held sideways, exactly what the game
+ * will have. Held upright, the notch's strip is at the top and the home bar's at the foot, so they are
+ * turned to where they will be sideways: the notch's on both sides (iOS gives both the same) and the
+ * home bar's at the foot, shorter.
+ */
 const thisScreen = (): Phone => {
   const probe = document.createElement("div");
   probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
   document.body.append(probe);
   const c = getComputedStyle(probe);
-  const safe = { l: parseFloat(c.paddingLeft) || 0, r: parseFloat(c.paddingRight) || 0, t: parseFloat(c.paddingTop) || 0, b: parseFloat(c.paddingBottom) || 0 };
+  const seen = { l: parseFloat(c.paddingLeft) || 0, r: parseFloat(c.paddingRight) || 0, t: parseFloat(c.paddingTop) || 0, b: parseFloat(c.paddingBottom) || 0 };
   probe.remove();
+  const upright = innerHeight > innerWidth;
+  const safe = upright ? { l: seen.t, r: seen.t, t: 0, b: seen.b ? Math.min(seen.b, HOME_BAR_SIDEWAYS) : 0 } : seen;
   const [w, h] = [Math.max(innerWidth, innerHeight), Math.min(innerWidth, innerHeight)];
-  return { name: "This phone", w, h, safe };
+  return { name: "This phone", w, h, safe, live: true };
 };
 /** On a touch screen the page offers the phone it is on, first. */
 const phones = (): Phone[] => (matchMedia("(pointer: coarse)").matches ? [thisScreen(), ...PHONES] : PHONES);
+const phoneText = (p: Phone) => `${p.name} · ${p.w} × ${p.h}`;
 const TOOLS: Record<Tool, { name: string; key: string; icon: string; about: string }> = {
   move: { name: "Move and size", key: "1", icon: "open_with", about: "Pick a button on the screen or in the list. A pad is one object: drag any button in it to move the pad, pull its rim to size it, its buttons keeping their shares. Drag a dotted line inside a pad to size the buttons either side of it, or one inside the Throttle or the Brake to size its bands. Other buttons: drag to move, pull an edge or a corner to size. Edges stick to the others' and the screen's; hold Alt to place freely. The arrow keys nudge it." },
   press: { name: "Press", key: "2", icon: "touch_app", about: "The buttons work as in the game: press them and see what they send under Try it." },
@@ -67,7 +78,7 @@ const iconButton = (attr: string, icon: string, text: string, key = "") =>
 const field = (k: keyof Place, text: string, v: number) =>
   stat(text, `<input class="hud-field" type="number" data-field="${k}" aria-label="${text}, a share of the screen" min="0" max="100" step="0.5" value="${+v.toFixed(2)}"> %`);
 
-const chromeOf = (canSave: boolean) => `
+const chromeOf = (canSave: boolean, phoneList: Phone[]) => `
   <header class="topbar">
     <h1>HUD</h1>
     <span class="screen-meta" data-testid="hud-meta"></span>
@@ -81,7 +92,7 @@ const chromeOf = (canSave: boolean) => `
       ${canSave ? `<div class="hud-pane-top"><div class="toolbar" role="toolbar" aria-label="Tools">${(["move", "press"] as const).map((t) => iconButton(`data-tool="${t}"`, TOOLS[t].icon, TOOLS[t].name, TOOLS[t].key)).join("")}</div></div>` : ""}
       <div class="hud-stage-box"><div class="hud-stage" data-testid="hud-stage"><div class="hud-car" aria-hidden="true"></div><div class="hud-safe" aria-hidden="true"></div><div class="hud-frames" data-testid="hud-frames"></div></div></div>
       <div class="hud-pane-bottom"><div class="toolbar hud-choices" role="toolbar" aria-label="The phone">
-        <select class="hud-field" data-phone aria-label="Phone">${phones().map((p, i) => `<option value="${i}">${p.name} · ${p.w} × ${p.h}</option>`).join("")}</select>
+        <select class="hud-field" data-phone aria-label="Phone">${phoneList.map((p, i) => `<option value="${i}">${phoneText(p)}</option>`).join("")}</select>
         <span class="sep-v" aria-hidden="true"></span>
         <label><input type="checkbox" data-preview="mirror" /> Mirror</label>
         <label><input type="checkbox" data-preview="brakeHands" /> Brake with the steering</label>
@@ -132,7 +143,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
   const me = Math.random().toString(36).slice(2, 10);
 
   root.classList.add("hud-editor");
-  root.innerHTML = chromeOf(canSave);
+  root.innerHTML = chromeOf(canSave, phoneList);
   const $ = <T extends HTMLElement = HTMLElement>(q: string) => root.querySelector<T>(q)!;
   const pane = $(".hud-pane"), box = $(".hud-stage-box"), stage = $('[data-testid="hud-stage"]'), layer = $('[data-testid="hud-frames"]');
 
@@ -152,6 +163,15 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
 
   /** The phone, as big as the view allows: drawn at its own size in px and scaled, so the HUD looks as it does on it. */
   const fitStage = () => {
+    // The phone the page is on is measured again: it may have turned, or Safari's bars grown or shrunk.
+    if (phone.live) {
+      const now = thisScreen();
+      if (phoneText(now) !== phoneText(phone) || JSON.stringify(now.safe) !== JSON.stringify(phone.safe)) {
+        phone = phoneList[0] = now;
+        $<HTMLSelectElement>("[data-phone]").options[0]!.text = phoneText(now);
+        if (hud) chrome();
+      }
+    }
     const r = pane.getBoundingClientRect();
     const k = Math.max(0.2, Math.min((r.width - 48) / phone.w, (r.height - 150) / phone.h, 1.75));
     Object.assign(box.style, { width: `${phone.w * k}px`, height: `${phone.h * k}px` });
