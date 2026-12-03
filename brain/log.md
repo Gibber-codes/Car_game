@@ -1,6 +1,18 @@
 # Log
 
-## 2026-12-03 (DSM-39, a hump in a road; branch `dsm-39-hump-in-a-road`, not merged)
+## 2026-12-03 (DSM-40 and DSM-42: a road over a road, and barriers at their own height; merged, not pushed)
+
+Each in its own worktree, test-first, fast-forwarded into `main` (`e49ecaf`, `f719ae9`). DSM-40: no road
+stores a level; `heightAt` and `surfaceAt` take the height the car was at and answer the ground nearest
+it, never more than 1.5 m away, so a car stays on its own road where two cross; the spawn may say its
+`z`. DSM-42: `pastBarrier` takes that height too. A road 1 m up or more holds the car at its edges (gapped
+where a road at the same height joins), its bank stops a car on the ground at its foot, and a road
+running through the bank or under has walls along its own edges; all 3 m deep, off the roads' grid. The
+edge barriers are drawn in plain concrete, 0.8 m tall. 368 tests pass, typecheck clean, the phone test 47
+of 47 both times. Not seen driven: the hub would not start a worktree's page for me ("Only the hub page
+can send"), so the games' `CLAUDE.md` note on that is out of date.
+
+## 2026-12-03 (DSM-39, a hump in a road; merged as `9b07a67`)
 
 Test-first through the four agreed seams. A dot's last item may be an object, `{ "z": 3 }`, so nothing
 guesses by how many numbers a point has; `smoothHigh` eases the height between dots without overshoot;

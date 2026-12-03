@@ -26,13 +26,17 @@ No road stores a level: the car's height picks the ground under it. Gabriel appr
 ending in something to drive or see: DSM-39 a hump in a road, DSM-40 a road over a road, DSM-42 barriers at
 their own height, DSM-41 a width on each dot, DSM-43 the Stadium's 8 (the old Track goes here), DSM-44 the
 Drift course beneath, DSM-46 Banks, bridge and Tunnels to look at, DSM-45 the stands. The first three use
-throwaway test roads on today's Track. **DSM-39 and DSM-40 are built, merged into `main` (9b07a67, e49ecaf, not pushed) and in review on the
-board.** DSM-39: a dot may carry `{ "z": metres }`, the map answers `heightAt`, the sim's snapshot carries
+throwaway test roads on today's Track. **DSM-39, DSM-40 and DSM-42 are built, merged into `main` (9b07a67, e49ecaf, f719ae9, not pushed) and in
+review on the board; none has been driven on screen yet.** DSM-39: a dot may carry `{ "z": metres }`, the map answers `heightAt`, the sim's snapshot carries
 `height`, `drawn.z` and each wheel's `z`, and the road, its banks, the car, the Chase cam, Tyre marks and
 Tyre smoke are drawn there. DSM-40: given the height a car was at, the ground is whatever is nearest it and
 within 1.5 m, so a car stays on its own road where one passes over another. A 1.5 m "test hump" lies ahead
-of the spawn and a 4.5 m "test flyover" crosses over the 8's crossing, both until DSM-43. Next: DSM-42
-(barriers at their own height) in the worktree `.claude/worktrees/dsm-42`; DSM-41 can run beside it.
+of the spawn and a 4.5 m "test flyover" crosses over the 8's crossing, both until DSM-43. DSM-42: `pastBarrier` takes the car's
+height; a road 1 m up or more holds a car on it at its edges (drawn as a plain concrete barrier), and a car
+below is held out of its bank and by walls along its own road where that passes through or under. No road
+asks for barriers: a raised road has them. Left for later: tyres on the outside of raised bends, and the
+Tunnel's walls drawn (DSM-46). Next: Gabriel drives the hump, the flyover and its barrier; then DSM-41 (a
+width on each dot), then DSM-43. The worktree `.claude/worktrees/dsm-42` can go.
 
 **Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
 the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip
