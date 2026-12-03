@@ -146,3 +146,9 @@ the car settles at a steady speed. The boost is only pulling away forwards, the 
 the engine at `launchRpm` (after that the clutch is right out in any gear), and the cap only in first in Manual
 gears, because anywhere wider they changed how Low takes slow turns and corners, slipped the clutch for good in
 third, or capped Low's speed in every gear (the review of 2026-12-03). All three numbers are first guesses.
+- **The right pad is Brake, Clutch kick, Throttle, left to right**, the Throttle at the far right
+  (Gabriel, the same day: "throttle far right clutch middle and brake left"). So **Brake with the
+  steering is off by default** again and the Handbrake is back above the steering; turned on, the Brake
+  and the Handbrake trade places as before. A phone that already chose keeps its choice.
+- **Rulers at the screen's edges** show where the invisible buttons are: a faint bar along the bottom
+  under each Pad and up the side beside it, with a mark at each of its lines (`rulers`).

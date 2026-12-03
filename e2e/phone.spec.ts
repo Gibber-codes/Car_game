@@ -84,7 +84,7 @@ const closeSettings = async (page: Page) => {
   await page.getByTestId("resume").click();
 };
 
-/** Turns Brake with the steering off, for the Handbrake above the steering and the Brake with the pedals. */
+/** Makes sure Brake with the steering is off (as on a fresh phone), for the Handbrake above the steering and the Brake with the pedals. */
 const brakeWithPedals = async (page: Page) => {
   await openSettings(page);
   await page.getByTestId("brake-hands").uncheck();
@@ -151,6 +151,9 @@ test("the Steer buttons are on and off: full lock anywhere on them, split at the
   await touch.lift(1);
   await expect.poll(steer).toBe(0);
   // Brake with the steering: the Brake's left half steers left, its middle straight.
+  await openSettings(page);
+  await page.getByTestId("brake-hands").check();
+  await closeSettings(page);
   await touch.press(1, "brake");
   await expect.poll(steer).toBe(0);
   await touch.nudge(1, left.x + 8 - (left.x + right.x + right.width) / 2, 0);
@@ -402,33 +405,35 @@ test("a thumb slid onto the other side's buttons never presses them", async ({ p
   await touch.lift(1);
 });
 
-test("on a fresh phone the Brake is with the steering and the Handbrake beside the Throttle; turned off, they trade thumbs, and that is remembered", async ({ page }) => {
+test("on a fresh phone the Handbrake is above the steering and the right pad is Brake, Clutch kick, Throttle; turned on, Brake with the steering trades them, and that is remembered", async ({ page }) => {
   await page.goto("/");
   const half = page.viewportSize()!.width / 2;
   const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
-  expect((await box("brake")).x).toBeLessThan(half);
-  expect((await box("handbrake")).x).toBeGreaterThan(half);
-  // The right pad's three columns, left to right: Clutch kick, Throttle, Handbrake (decision 0011, 2026-12-02).
-  const [kick, throttle, handbrake] = [await box("clutch-kick"), await box("throttle"), await box("handbrake")];
+  expect((await box("handbrake")).x).toBeLessThan(half);
+  expect((await box("brake")).x).toBeGreaterThan(half);
+  // The right pad's three columns, left to right: Brake, Clutch kick, Throttle (decision 0011, 2026-12-03).
+  const [brake, kick, throttle] = [await box("brake"), await box("clutch-kick"), await box("throttle")];
+  expect(brake.x).toBeLessThan(kick.x);
   expect(kick.x).toBeLessThan(throttle.x);
-  expect(throttle.x).toBeLessThan(handbrake.x);
-  for (const b of [kick, handbrake]) expect(Math.abs(b.height - throttle.height)).toBeLessThan(2);
+  for (const b of [brake, kick]) expect(Math.abs(b.height - throttle.height)).toBeLessThan(2);
 
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
-  await touch.slide(1, "brake");
+  await touch.slide(1, "handbrake");
   await touch.press(2, "throttle");
-  await touch.slide(2, "handbrake");
+  await touch.slide(2, "brake");
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: 0, handbrake: 1 });
   expect((await game(page)).controls.brake).toBeGreaterThan(0);
   await touch.lift(1);
   await touch.lift(2);
 
-  await brakeWithPedals(page);
-  expect((await box("handbrake")).x).toBeLessThan(half);
-  expect((await box("brake")).x).toBeGreaterThan(half);
+  await openSettings(page);
+  await page.getByTestId("brake-hands").check();
+  await closeSettings(page);
+  expect((await box("brake")).x).toBeLessThan(half);
+  expect((await box("handbrake")).x).toBeGreaterThan(half);
   await page.reload();
-  expect((await box("brake")).x).toBeGreaterThan(half);
+  expect((await box("brake")).x).toBeLessThan(half);
 });
 
 test("with Brake with the steering, a thumb slid up onto the Brake keeps steering by which side it is over", async ({ page }) => {

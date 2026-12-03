@@ -11,7 +11,7 @@ What is drawn over the game and what the player presses.
   the buttons straight. The buttons themselves are invisible (decision 0011, 2026-12-03): a light under
   each finger shows only on the Section (or band) it holds, and the clutch's bar is gone.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
-  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default) and Brake with the steering (off by default: the right pad is Brake, Clutch kick, Throttle)
   and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
