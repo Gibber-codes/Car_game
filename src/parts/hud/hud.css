@@ -36,7 +36,7 @@
 .pause-menu h2 { margin: 0; font: 700 18px system-ui, sans-serif; text-align: center; }
 .pause-menu button { min-height: 44px; }
 .pause-menu .record.on { background: #c62828; }
-.gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
+.gauges { position: fixed; top: calc(var(--safe-t) + 10px); right: calc(var(--safe-r) + 16px); display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 /*
  * The revs up the Throttle's outer edge, and the clutch up the left pad's: bars filled from the bottom

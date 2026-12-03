@@ -18,8 +18,13 @@
 .hud-car { position: absolute; left: 50%; top: 62%; width: 12%; height: 15%; transform: translate(-50%, -50%);
   border-radius: 22% 22% 12% 12%; background: linear-gradient(#d9452b 0 45%, #a8321f 45%); opacity: .55; }
 
-.hud-frames { position: absolute; inset: 0; z-index: 4; }
+/* The safe area, which the game's buttons sit inside: the frames fill it, and the strips outside it
+   (the notch's and the home bar's) are shaded, as the game leaves them empty. */
+.hud-frames, .hud-safe { position: absolute; left: var(--safe-l); right: var(--safe-r); top: var(--safe-t); bottom: var(--safe-b); z-index: 4; }
+.hud-safe { z-index: 3; pointer-events: none; box-shadow: 0 0 0 999px rgba(0, 0, 0, .35); }
 .hud-editor[data-tool="press"] .hud-frames { display: none; }
+/* Against pages.css's gap between [data-part] sections, which pushed every frame but the first 32 px down. */
+.hud-editor .hud-frames > .hud-frame { margin: 0; }
 .hud-frame { position: absolute; box-sizing: border-box; border: 1px dashed rgba(242, 194, 48, .55); border-radius: 12px; cursor: move; }
 .hud-frame:hover { border-color: #f2c230; background: rgba(242, 194, 48, .06); }
 .hud-frame.is-clash { border-color: #e06c6c; background: rgba(224, 108, 108, .1); }

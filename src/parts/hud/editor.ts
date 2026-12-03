@@ -13,12 +13,35 @@ type Hud = ReturnType<typeof mountHud>;
 type Tool = "move" | "press";
 type Icon = (name: string) => Element;
 
-/** Phones on their side to place the buttons on, in CSS px. The first is the one the layout was measured on. */
-const PHONES = [
-  { name: "iPhone 14", w: 844, h: 390 },
-  { name: "Small phone", w: 667, h: 375 },
-  { name: "Pixel 7", w: 915, h: 412 },
+/** The strips at a phone's edges the game keeps its buttons out of (the notch, the home bar), CSS px. */
+type Safe = { l: number; r: number; t: number; b: number };
+type Phone = { name: string; w: number; h: number; safe: Safe };
+const NONE: Safe = { l: 0, r: 0, t: 0, b: 0 };
+/**
+ * Phones on their side to place the buttons on, in CSS px, with the safe area iOS gives the game in
+ * landscape (env(safe-area-inset-*), which hud.css keeps the buttons inside). The first is the one the
+ * layout was measured on.
+ */
+const PHONES: Phone[] = [
+  { name: "iPhone 14", w: 844, h: 390, safe: { l: 47, r: 47, t: 0, b: 21 } },
+  { name: "iPhone 15 / 16", w: 852, h: 393, safe: { l: 59, r: 59, t: 0, b: 21 } },
+  { name: "iPhone 16 Pro", w: 874, h: 402, safe: { l: 62, r: 62, t: 0, b: 21 } },
+  { name: "iPhone SE", w: 667, h: 375, safe: NONE },
+  { name: "Pixel 7", w: 915, h: 412, safe: NONE },
 ];
+/** The screen the page is open on, safe area and all: on a phone, exactly what the game will have. */
+const thisScreen = (): Phone => {
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;visibility:hidden;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)";
+  document.body.append(probe);
+  const c = getComputedStyle(probe);
+  const safe = { l: parseFloat(c.paddingLeft) || 0, r: parseFloat(c.paddingRight) || 0, t: parseFloat(c.paddingTop) || 0, b: parseFloat(c.paddingBottom) || 0 };
+  probe.remove();
+  const [w, h] = [Math.max(innerWidth, innerHeight), Math.min(innerWidth, innerHeight)];
+  return { name: "This phone", w, h, safe };
+};
+/** On a touch screen the page offers the phone it is on, first. */
+const phones = (): Phone[] => (matchMedia("(pointer: coarse)").matches ? [thisScreen(), ...PHONES] : PHONES);
 const TOOLS: Record<Tool, { name: string; key: string; icon: string; about: string }> = {
   move: { name: "Move and size", key: "1", icon: "open_with", about: "Pick a button on the screen or in the list. A pad is one object: drag any button in it to move the pad, pull its rim to size it, its buttons keeping their shares. Drag a dotted line inside a pad to size the buttons either side of it, or one inside the Throttle or the Brake to size its bands. Other buttons: drag to move, pull an edge or a corner to size. Edges stick to the others' and the screen's; hold Alt to place freely. The arrow keys nudge it." },
   press: { name: "Press", key: "2", icon: "touch_app", about: "The buttons work as in the game: press them and see what they send under Try it." },
@@ -56,9 +79,9 @@ const chromeOf = (canSave: boolean) => `
   <main>
     <div class="hud-pane">
       ${canSave ? `<div class="hud-pane-top"><div class="toolbar" role="toolbar" aria-label="Tools">${(["move", "press"] as const).map((t) => iconButton(`data-tool="${t}"`, TOOLS[t].icon, TOOLS[t].name, TOOLS[t].key)).join("")}</div></div>` : ""}
-      <div class="hud-stage-box"><div class="hud-stage" data-testid="hud-stage"><div class="hud-car" aria-hidden="true"></div><div class="hud-frames" data-testid="hud-frames"></div></div></div>
+      <div class="hud-stage-box"><div class="hud-stage" data-testid="hud-stage"><div class="hud-car" aria-hidden="true"></div><div class="hud-safe" aria-hidden="true"></div><div class="hud-frames" data-testid="hud-frames"></div></div></div>
       <div class="hud-pane-bottom"><div class="toolbar hud-choices" role="toolbar" aria-label="The phone">
-        <select class="hud-field" data-phone aria-label="Phone">${PHONES.map((p, i) => `<option value="${i}">${p.name} · ${p.w} × ${p.h}</option>`).join("")}</select>
+        <select class="hud-field" data-phone aria-label="Phone">${phones().map((p, i) => `<option value="${i}">${p.name} · ${p.w} × ${p.h}</option>`).join("")}</select>
         <span class="sep-v" aria-hidden="true"></span>
         <label><input type="checkbox" data-preview="mirror" /> Mirror</label>
         <label><input type="checkbox" data-preview="brakeHands" /> Brake with the steering</label>
@@ -89,7 +112,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
   let layout = saved;
   let tool: Tool = canSave ? "move" : "press";
   let picked: PartId | undefined;
-  let phone = PHONES[0]!;
+  const phoneList = phones();
+  let phone = phoneList[0]!;
   let hud: Hud | undefined;
   /** A drag under way: a part alone, a Pad (moved, or sized by its rim) or a Divider. */
   let drag:
@@ -132,6 +156,9 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     const k = Math.max(0.2, Math.min((r.width - 48) / phone.w, (r.height - 150) / phone.h, 1.75));
     Object.assign(box.style, { width: `${phone.w * k}px`, height: `${phone.h * k}px` });
     Object.assign(stage.style, { width: `${phone.w}px`, height: `${phone.h}px`, transform: `scale(${k})` });
+    // The phone's safe area, as the game has it: the buttons (hud.css) and the frames sit inside it.
+    const s = phone.safe;
+    for (const [side, v] of [["l", s.l], ["r", s.r], ["t", s.t], ["b", s.b]] as const) stage.style.setProperty(`--safe-${side}`, `${v}px`);
   };
   new ResizeObserver(fitStage).observe(pane);
 
@@ -207,7 +234,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
             field("y", "From the top", p.y),
             field("w", "Width", p.w),
             field("h", "Height", p.h),
-            stat("On this phone", `${Math.round((p.w * phone.w) / 100)} × ${Math.round((p.h * phone.h) / 100)} px`),
+            stat("On this phone", `${Math.round((p.w * (phone.w - phone.safe.l - phone.safe.r)) / 100)} × ${Math.round((p.h * (phone.h - phone.safe.t - phone.safe.b)) / 100)} px`),
             ...BANDED.filter((b) => bandSlot(b, brakeHands()) === picked).map((b) => stat("Bands", `Low to ${pct(layout.bands[b].low)}, Mid to ${pct(layout.bands[b].mid)} up`)),
             `<div class="side-actions">${act("one", "undo", padSideOf(picked) ? "Put its pad back where it started" : "Put it back where it started", unchanged(putBack(layout, picked, brakeHands()), layout))}</div>`,
           ].join("")
@@ -301,7 +328,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < STILL) return;
     drag.moved = true;
-    const r = stage.getBoundingClientRect();
+    // Shares of the safe area, which the frames' layer fills.
+    const r = layer.getBoundingClientRect();
     const [dx, dy] = [((e.clientX - drag.x) / r.width) * 100, ((e.clientY - drag.y) / r.height) * 100];
     const before = shown(drag.before, mirrored());
     // A band line moves as far up its button as the pointer does; Mirror never moves it.
@@ -353,7 +381,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
   root.addEventListener("change", (e) => {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     if (el.dataset.phone !== undefined) {
-      phone = PHONES[Number(el.value)] ?? PHONES[0]!;
+      phone = phoneList[Number(el.value)] ?? phoneList[0]!;
       fitStage();
       return chrome();
     }

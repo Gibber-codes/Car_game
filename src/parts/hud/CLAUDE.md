@@ -42,7 +42,9 @@ What is drawn over the game and what the player presses.
   too, mirrored too), `shown` (Mirror, its own inverse), `dragged`, `stick`, `overlaps`. `hudLayout.ts` beside `vite.config.ts` saves it (PUT `/api/hud/layout`, through
   the shared `savedJson.ts`); the game reloads with it.
 - `editor.ts`, `editor.css`: the HUD page's editor, after the Map page's: the HUD on a phone-shaped
-  screen (drawn at the phone's px size and scaled), Move and size (1) and Press (2), a frame per button,
+  screen (drawn at the phone's px size and scaled, with its safe area: the iPhones' notch and home-bar
+  strips are shaded and kept clear as the game keeps them; on a phone, "This phone" is measured from the
+  screen it is on), Move and size (1) and Press (2), a frame per button,
   a Pad's frame with grips on its rim when one of its Sections is picked, a 24 px handle on every
   Divider, grips on a picked button in no Pad, undo and redo, and a side pane with the buttons, the picked one's
   place as numbers and Try it. A press on a Section moves its whole Pad. Each finished change is saved; a built page can only press.
