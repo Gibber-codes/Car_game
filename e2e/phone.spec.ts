@@ -64,30 +64,44 @@ const fingers = async (page: Page) => {
   };
 };
 
+/** Opens the pause menu with a tap on its button, by `touch`'s finger 9 or a fresh hand's. */
+const openPause = async (page: Page, touch?: Awaited<ReturnType<typeof fingers>>) => {
+  const hand = touch ?? (await fingers(page));
+  await hand.press(9, "pause");
+  await hand.lift(9);
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+};
+
 const openSettings = async (page: Page) => {
-  const touch = await fingers(page);
-  await touch.press(9, "settings");
-  await touch.lift(9);
+  await openPause(page);
+  await page.getByTestId("settings").click();
+};
+
+/** Closes Settings, back to the pause menu, and goes back to the game. */
+const closeSettings = async (page: Page) => {
+  await page.getByTestId("close-settings").click();
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await page.getByTestId("resume").click();
 };
 
 /** Turns Brake with the steering off, for the Handbrake above the steering and the Brake with the pedals. */
 const brakeWithPedals = async (page: Page) => {
   await openSettings(page);
   await page.getByTestId("brake-hands").uncheck();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
 };
 
 /** Turns Manual gears off, for what the Driver's own gears do. */
 const autoGears = async (page: Page) => {
   await openSettings(page);
   await page.getByTestId("manual-gears").uncheck();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
 };
 
 test("the game loads on a phone in landscape with its 3D view and buttons", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("canvas")).toBeVisible();
-  for (const id of ["steer-left", "steer-right", "throttle", "clutch-kick", "brake", "handbrake", "reset"]) await expect(page.getByTestId(id)).toBeVisible();
+  for (const id of ["steer-left", "steer-right", "throttle", "clutch-kick", "brake", "handbrake", "pause"]) await expect(page.getByTestId(id)).toBeVisible();
   await expect(page.getByTestId("turn-phone")).toBeHidden();
 });
 
@@ -162,8 +176,8 @@ test("holding Throttle drives the car forward, and Reset puts it back where it s
   await touch.press(1, "throttle");
   await expect.poll(async () => along(start, (await game(page)).snapshot), { timeout: 5000 }).toBeGreaterThan(3);
   await touch.lift(1);
-  await touch.press(1, "reset");
-  await touch.lift(1);
+  await openPause(page, touch);
+  await page.getByTestId("reset").click();
   await expect.poll(async () => (await game(page)).snapshot).toMatchObject({ position: start.position, speed: 0 });
 });
 
@@ -208,8 +222,8 @@ test("Reset works with Throttle still held by the other thumb", async ({ page })
   const touch = await fingers(page);
   await touch.press(1, "throttle");
   await expect.poll(async () => along(start, (await game(page)).snapshot), { timeout: 5000 }).toBeGreaterThan(3);
-  await touch.press(2, "reset");
-  await touch.lift(2);
+  await openPause(page, touch);
+  await page.getByTestId("reset").click();
   await expect.poll(async () => along(start, (await game(page)).snapshot)).toBeLessThan(1);
   await touch.lift(1);
 });
@@ -262,7 +276,7 @@ test("on a fresh phone Manual gears is on, and turned off it stays off after a r
   await openSettings(page);
   await expect(page.getByTestId("manual-gears")).toBeChecked();
   await page.getByTestId("manual-gears").uncheck();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   await page.reload();
   await expect.poll(async () => (await game(page)).controls.manualGears).toBe(false);
 });
@@ -296,7 +310,7 @@ test("a Gear flick (a swipe up or down, lifted) on the steering shifts, only wit
 
   await openSettings(page);
   await page.getByTestId("manual-gears").check();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   await expect.poll(async () => (await game(page)).controls.manualGears).toBe(true);
   await swipe(page, "steer-right", -60);
   await expect.poll(async () => (await game(page)).snapshot.engine.gear).toBe(2);
@@ -311,7 +325,7 @@ test("a quick slide up onto the Handbrake, held, pulls it and never shifts", asy
   await openSettings(page);
   await page.getByTestId("manual-gears").check();
   await page.getByTestId("brake-hands").uncheck();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
   await touch.nudge(1, 0, -80);
@@ -408,7 +422,7 @@ test("with Brake with the steering, a thumb slid up onto the Brake keeps steerin
   await page.goto("/");
   await openSettings(page);
   await page.getByTestId("brake-hands").check();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   const touch = await fingers(page);
   await touch.press(1, "steer-left");
   await touch.nudge(1, 0, -150);
@@ -428,7 +442,7 @@ test("with Brake with the steering, the Brake has three levels, harder the highe
   await page.goto("/");
   await openSettings(page);
   await page.getByTestId("brake-hands").check();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   const box = (await page.getByTestId("brake").boundingBox())!;
   const touch = await fingers(page);
   await touch.press(1, "brake");
@@ -450,7 +464,7 @@ test("Mirror trades the two sides' halves, works the same, and is remembered", a
   await openSettings(page);
   await page.getByTestId("mirror").check();
   await page.getByTestId("brake-hands").uncheck();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   for (const id of ["steer-left", "steer-right", "handbrake"]) expect(await x(id), id).toBeGreaterThan(half);
   for (const id of ["throttle", "brake", "clutch-kick"]) expect(await x(id), id).toBeLessThan(half);
   expect(await x("steer-left")).toBeLessThan(await x("steer-right"));
@@ -514,15 +528,15 @@ for (const size of [null, { width: 667, height: 375 }]) {
     });
     const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
     const meter = await box("meter-copy");
-    for (const other of ["speed", "settings", "reset"]) {
+    for (const other of ["speed", "pause"]) {
       const o = await box(other);
       const apart = meter.x + meter.width <= o.x || o.x + o.width <= meter.x || meter.y + meter.height <= o.y || o.y + o.height <= meter.y;
       expect(apart, other).toBe(true);
     }
-    // A tap on Settings reaches Settings even while the meter shows.
-    const settings = await box("settings");
-    const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement).dataset.testid, [settings.x + settings.width - 4, settings.y + settings.height / 2]);
-    expect(hit).toBe("settings");
+    // A tap on the pause button reaches it even while the meter shows.
+    const pause = await box("pause");
+    const hit = await page.evaluate(([x, y]) => (document.elementFromPoint(x!, y!) as HTMLElement).dataset.testid, [pause.x + pause.width - 4, pause.y + pause.height / 2]);
+    expect(hit).toBe("pause");
   });
 }
 
@@ -553,8 +567,8 @@ test("on a fresh phone Sound is off, and tapping about makes no sound", async ({
   const touch = await fingers(page);
   await touch.press(1, "throttle");
   await touch.lift(1);
-  await touch.press(1, "settings");
-  await touch.lift(1);
+  await openPause(page, touch);
+  await page.getByTestId("settings").click();
   await expect(page.getByTestId("sound")).not.toBeChecked();
   expect(await audioMade(page)).toBe(0);
 });
@@ -563,10 +577,10 @@ test("Sound turned on starts on a tap and is remembered after a reload", async (
   await countAudio(page);
   await page.goto("/");
   const touch = await fingers(page);
-  await touch.press(1, "settings");
-  await touch.lift(1);
+  await openPause(page, touch);
+  await page.getByTestId("settings").click();
   await page.getByTestId("sound").check();
-  await page.getByTestId("close-settings").click();
+  await closeSettings(page);
   await touch.press(1, "throttle");
   await touch.lift(1);
   await expect.poll(() => audioMade(page)).toBe(1);
@@ -641,4 +655,38 @@ test("on a keyboard, C is the Clutch kick", async ({ page }) => {
   await expect.poll(async () => (await game(page)).controls.clutchKick).toBe(true);
   await page.keyboard.up("c");
   await expect.poll(async () => (await game(page)).controls.clutchKick).toBe(false);
+});
+
+test("the pause button freezes the game until Resume, and Esc does the same", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  await touch.press(1, "throttle");
+  await expect.poll(async () => (await game(page)).snapshot.speed, { timeout: 5000 }).toBeGreaterThan(2);
+  await openPause(page, touch);
+  const frozen = (await game(page)).snapshot;
+  await page.waitForTimeout(400);
+  expect((await game(page)).snapshot.position).toEqual(frozen.position);
+  await page.getByTestId("resume").click();
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await expect.poll(async () => (await game(page)).snapshot.position).not.toEqual(frozen.position);
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await touch.lift(1);
+});
+
+test("Reset car, Record and Settings are in the pause menu, not on the screen", async ({ page }) => {
+  await page.goto("/");
+  for (const id of ["reset", "record", "settings"]) await expect(page.getByTestId(id)).toBeHidden();
+  await openPause(page);
+  await page.getByTestId("record").click();
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await openPause(page);
+  await expect(page.getByTestId("record")).toHaveText("● Stop");
+  await page.getByTestId("settings").click();
+  await expect(page.getByTestId("settings-sheet")).toBeVisible();
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await closeSettings(page);
+  await expect(page.getByTestId("settings-sheet")).toBeHidden();
 });

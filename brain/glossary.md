@@ -109,7 +109,7 @@ _Avoid_: left-handed mode, flip
 A setting: Small, Medium (the default) or Large, every button growing or shrinking from its corner.
 
 **Settings**:
-The sheet the **Player** opens from the cog: **Manual gears**, Sound, **Mirror**, the **Chase cam**
+The sheet the **Player** opens from the **Pause menu**: **Manual gears**, Sound, **Mirror**, the **Chase cam**
 view, speed in mph (the default) or km/h, and **Button size**. Never the car: that is the **Garage**.
 _Avoid_: options, menu, preferences
 
@@ -144,11 +144,16 @@ and Throttle together and the **Line lock** does the rest.
 ## On screen
 
 **Screen layout**:
-Everything drawn over the road: the **Gauges**, the **Drift meter**, the buttons, Reset and the cog for
-**Settings**. The **Gauges** sit in one cluster at the bottom middle, the **Drift meter** at the top
-middle, Reset and the cog as icons top left (decision 0007). Where each button sits is placed on the
+Everything drawn over the road: the **Gauges**, the **Drift meter**, the buttons and the pause button,
+which opens the **Pause menu**. The **Gauges** sit in one cluster at the bottom middle, the **Drift meter**
+at the top middle, the pause button top left. Where each button sits is placed on the
 HUD page and kept in `src/parts/hud/screenLayout.json` (decision 0013).
 _Avoid_: HUD, overlay, UI
+
+**Pause menu**:
+What the pause button (or Esc) opens: the game stands still until Resume. It holds Resume, Reset car,
+Record and **Settings**; nothing of these is on the screen while driving.
+_Avoid_: menu, options
 
 **Drift meter**:
 The rules that decide when a **Drift** starts and ends and what it scores, and what the screen

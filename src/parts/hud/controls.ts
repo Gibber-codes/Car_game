@@ -108,13 +108,9 @@ export interface Buttons {
   clutchKick: HTMLElement;
   brake: HTMLElement;
   handbrake: HTMLElement;
-  reset: HTMLElement;
-  settings: HTMLElement;
-  sheet: HTMLElement;
   manualGears: HTMLInputElement;
   brakeHands: HTMLInputElement;
   mirror: HTMLInputElement;
-  closeSettings: HTMLElement;
 }
 
 const MANUAL_KEY = "drift-sim.manualGears";
@@ -155,8 +151,6 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   });
   addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
   addEventListener("blur", () => keys.clear());
-  // On the touch itself, not a click: a phone sends no click while another finger is down.
-  b.reset.addEventListener("pointerdown", onReset);
 
   // Manual gears, on by default: the Gear flick on the hands' side shifts only when it is on.
   const manualKept = kept(MANUAL_KEY, true);
@@ -193,8 +187,6 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     mirrorKept.write(b.mirror.checked);
     showSides(b.mirror.checked);
   });
-  b.settings.addEventListener("pointerdown", () => (b.sheet.hidden = false));
-  b.closeSettings.addEventListener("click", () => (b.sheet.hidden = true));
 
   const HANDS = 0;
   // Each Gear flick is owed to the game as one read with the shift on, then one with it off, so the

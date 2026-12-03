@@ -2,6 +2,7 @@ import type { Tuning } from "../car/sim";
 import tuning from "../../tuning.json";
 import { loadIcons } from "../../design/styles";
 import { createControls } from "./controls";
+import { createPause } from "./pause";
 import { hudEditor } from "./editor";
 import { createGauges } from "./gauges";
 import { mountHud, savedLayout } from "./hud";
@@ -49,6 +50,8 @@ export const showHud = (root: HTMLElement) => {
   $("fake-rpm").value = "900";
   const gauges = createGauges(hud.gauges, redline);
   const controls = createControls(hud.buttons, () => {});
+  // The pause menu opens here too, to see it; Esc stays the editor's.
+  createPause(hud.pause, { reset: () => {}, keys: false });
   editor.use(hud);
 
   const gearName = (g: number) => (g < 0 ? "R" : g === 0 ? "N" : String(g));

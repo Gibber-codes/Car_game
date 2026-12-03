@@ -29,6 +29,14 @@ to try placements by eye, as he draws the map.
 Button size (S, M, L) and layout A (decision 0007) are not yet joined to this; the Gauges and the Drift
 meter are not placed here yet.
 
+## Addendum, 2026-12-02: one pause button instead of the top row (DSM-38)
+
+_Gabriel: "move all the settings and other actions to a pause menu"; he tapped one pause button, the game
+freezing, and Resume, Reset car and Record in it._ The Screen layout's Reset car, Settings and Record
+are one part, `pause`, placed and sized on the HUD page as they were. A file saved before takes the
+pause button in Reset car's corner and drops the three. Settings is in the menu too, since the cog has
+gone (Claude's call: the sheet could not be reached otherwise).
+
 ## Addendum, 2026-12-02: a Pad is one object, its Dividers dragged (DSM-37)
 
 _Gabriel: "make each control pad its own object with the controls sectioned off inside", "drag the

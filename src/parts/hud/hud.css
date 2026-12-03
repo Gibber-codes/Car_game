@@ -29,8 +29,13 @@
 .band small { display: block; font-size: 10px; opacity: .7; }
 .throttle { background: linear-gradient(to top, rgba(90, 230, 110, .3) var(--gas, 0%), transparent var(--gas, 0%)); }
 .brake { background: linear-gradient(to top, rgba(240, 80, 70, .3) var(--press, 0%), transparent var(--press, 0%)); }
-.reset, .settings-btn, .record { padding: 0 6px; border-radius: 12px; font-size: 13px; white-space: nowrap; overflow: hidden; }
-.record.on { background: rgba(220, 40, 40, .55); border-color: #ff8080; }
+/* Two bars, drawn, so every phone shows the same pause sign. */
+.pause-btn { border-radius: 12px; }
+.pause-btn::before { content: ""; width: 14px; height: 18px; box-sizing: border-box; border: solid #fff; border-width: 0 5px; }
+/* The pause menu: the Settings sheet's look, its buttons a column a thumb can reach. */
+.pause-menu h2 { margin: 0; font: 700 18px system-ui, sans-serif; text-align: center; }
+.pause-menu button { min-height: 44px; }
+.pause-menu .record.on { background: #c62828; }
 .gauges { position: fixed; top: 10px; right: 16px; display: flex; align-items: center; gap: 12px; text-shadow: 0 1px 3px #000; }
 .speed { font: 700 22px system-ui, sans-serif; min-width: 4.5em; text-align: right; }
 /*

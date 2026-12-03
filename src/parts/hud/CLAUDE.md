@@ -7,7 +7,7 @@ What is drawn over the game and what the player presses.
   snapshot.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
   per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
-  and Mirror, kept on the phone; Reset and keys (C is the Clutch kick). The car's `sim/driver.ts`
+  and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
   flick (`flickOf`, `FLICK`), how far the Throttle opens by the band the thumb is in (`bandAt`, `gasAt`,
@@ -16,13 +16,18 @@ What is drawn over the game and what the player presses.
   `BRAKE`: Light, Firm, Hard; `fillAt` lights both up to the band's line), and
   steering as a slider by how far across ◀ and ▶ the thumb is, on them or on the Brake above them
   (`steerAt`, `STEER`: straight in the middle, full lock near the pad's edge); `test/thumb.test.ts` holds it.
+- `pause.ts`: the pause menu (DSM-38): the pause button, or Esc, opens it and the game freezes
+  (`main.ts` stops stepping, recording and sound while `paused()`); Resume, Reset car and Record go back
+  to the game, Settings opens the Settings sheet, whose Close goes back to the menu. The HUD page opens it
+  too, without Esc, which is the editor's. Tried by `e2e/phone.spec.ts`.
 - `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off
   by dotted lines, the Throttle in its three bands; `controls.ts` puts a dot (`.thumb-dot`) under each finger. `mountHud` puts
   it on a page, places its buttons from the Screen layout and hands back its parts and `place`; the game
   (`src/main.ts`) and the HUD page both mount it, so they draw the same. `hud.css` holds only the look.
 - `screenLayout.ts`, `screenLayout.json`: the Screen layout (decision 0013): where each button sits and
   how big it is, as shares of the screen inside its safe area; the six areas (`hands` and `feet` are the
-  Handbrake's and Brake's places, which Brake with the steering trades) and Reset car, Settings, Record.
+  Handbrake's and Brake's places, which Brake with the steering trades) and the pause button (`pause`; a
+  file saved before it gets it in Reset car's corner, and its Reset car, Settings and Record are dropped).
   Each thumb's sections are one pad (`SIDES`, `padOf`), split by dotted lines where they meet (`dividers`)
   and rounded at the pad's corners (`corners`). A Pad is one object in the editor (glossary: Pad, Section,
   Divider): `padMoved` and `padSized` move it and size it by its rim, each Section keeping its share;

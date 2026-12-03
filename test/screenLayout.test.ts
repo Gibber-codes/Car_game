@@ -49,8 +49,21 @@ describe("the Screen layout's places", () => {
 
   it("are read back from their own text, and a part's other keys are dropped", () => {
     expect(parseLayout(JSON.parse(layoutText(DEFAULT_LAYOUT)))).toEqual(DEFAULT_LAYOUT);
-    const extra = { ...copy(DEFAULT_LAYOUT), reset: { ...DEFAULT_LAYOUT.reset, colour: "red" } };
-    expect(parseLayout(extra).reset).toEqual(DEFAULT_LAYOUT.reset);
+    const extra = { ...copy(DEFAULT_LAYOUT), pause: { ...DEFAULT_LAYOUT.pause, colour: "red" } };
+    expect(parseLayout(extra).pause).toEqual(DEFAULT_LAYOUT.pause);
+  });
+
+  it("put the pause button in place of the top row in a file saved before the pause menu, dropping Reset car, Settings and Record", () => {
+    const { pause: _, ...before } = copy(DEFAULT_LAYOUT);
+    const old = { ...before, reset: { x: 3, y: 2, w: 11.85, h: 10.77 }, settings: { x: 15, y: 2, w: 11, h: 10.77 }, record: { x: 27, y: 2, w: 10, h: 10.77 } };
+    const out = parseLayout(old);
+    expect(out.pause).toEqual({ ...DEFAULT_LAYOUT.pause, x: 3, y: 2 });
+    expect(Object.keys(out)).not.toContain("reset");
+  });
+
+  it("start the pause button at the top left, big enough for a thumb", () => {
+    expect(px(DEFAULT_LAYOUT.pause)).toMatchObject({ x: 14, y: 12 });
+    expect(DEFAULT_LAYOUT.pause.w).toBeGreaterThanOrEqual(SMALLEST.w);
   });
 
   it("refuse a file missing a part, with a place not a number, off the screen, or too small for a thumb", () => {
@@ -71,7 +84,7 @@ describe("Mirror", () => {
     for (const id of ["throttle", "kick", "feet"] as const) expect(right(m[id]), id).toBeLessThanOrEqual(50);
     expect(m.steerLeft.x).toBeLessThan(m.steerRight.x);
     expect(px(m.steerRight)).toMatchObject({ x: 688, w: 142 });
-    for (const id of ["reset", "settings", "record"] as const) expect(m[id]).toEqual(DEFAULT_LAYOUT[id]);
+    expect(m.pause).toEqual(DEFAULT_LAYOUT.pause);
   });
 
   it("undoes itself, so a change made on the mirrored screen maps back", () => {
@@ -83,7 +96,7 @@ describe("Mirror", () => {
 describe("the layout's CSS", () => {
   it("places every part, and again under Mirror, as shares of the screen inside its safe area", () => {
     const css = layoutCss(DEFAULT_LAYOUT);
-    for (const sel of [".steer.left", ".steer.right", ".slot-hands", ".slot-feet", ".throttle", ".kick", ".reset", ".settings-btn", ".record"]) {
+    for (const sel of [".steer.left", ".steer.right", ".slot-hands", ".slot-feet", ".throttle", ".kick", ".pause-btn"]) {
       expect(css).toContain(`.btn${sel} {`);
       expect(css).toContain(`.mirror .btn${sel} {`);
     }
@@ -146,7 +159,7 @@ describe("the pads", () => {
   it("never draw a line between sections of different thumbs, or far apart", () => {
     const apart = { ...DEFAULT_LAYOUT, steerRight: { ...DEFAULT_LAYOUT.steerRight, x: 30 } };
     expect(dividers(apart, "steerRight").left).toBe(false);
-    expect(dividers(DEFAULT_LAYOUT, "reset")).toEqual({ top: false, left: false });
+    expect(dividers(DEFAULT_LAYOUT, "pause")).toEqual({ top: false, left: false });
   });
 
   it("follow Mirror, the lines too", () => {
@@ -323,8 +336,8 @@ describe("putting a button back", () => {
   });
 
   it("puts back a button in no Pad alone", () => {
-    const out = putBack({ ...moved, reset: { ...L.reset, x: 40 } }, "reset", false);
-    expect(out.reset).toEqual(L.reset);
+    const out = putBack({ ...moved, pause: { ...L.pause, x: 40 } }, "pause", false);
+    expect(out.pause).toEqual(L.pause);
     expect(out.kick).toEqual(moved.kick);
   });
 });
@@ -360,8 +373,8 @@ describe("sizing a button in a pad", () => {
   });
 
   it("sizes a button in no pad alone", () => {
-    const out = sizedInPad(L, "reset", { ...L.reset, w: 14 });
-    expect(out.reset.w).toBe(14);
-    expect(out.settings).toEqual(L.settings);
+    const out = sizedInPad(L, "pause", { ...L.pause, w: 14 });
+    expect(out.pause.w).toBe(14);
+    expect(out.kick).toEqual(L.kick);
   });
 });

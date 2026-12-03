@@ -2,6 +2,7 @@ import { WebGLRenderer } from "three";
 import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
 import { mountHud } from "./parts/hud/hud";
+import { createPause } from "./parts/hud/pause";
 import { lockLandscapeOnFirstTouch } from "./landscape";
 import { stopZoom } from "./noZoom";
 import { setUpInstall, stayAwake } from "./install";
@@ -71,7 +72,6 @@ const toggleRecord = () => {
   recorder.start();
   showRecord("● Stop", true);
 };
-recordBtn.addEventListener("pointerdown", toggleRecord);
 addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
 const gauges = createGauges(hud.gauges, (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
@@ -101,12 +101,18 @@ soundBox.addEventListener("change", () => {
 // Every kind of tap, captured, so a button that keeps its touch still counts: an iPhone lets sound start only
 // from a lift (pointerup, touchend, click) or a key, never from a touch-down.
 for (const tap of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(tap, () => sound.unlock(), { capture: true });
-document.addEventListener("visibilitychange", () => sound.pause(document.hidden));
+// The pause menu freezes the game: nothing is driven, recorded or heard until Resume.
+const pause = createPause(hud.pause, { reset, record: toggleRecord, changed: (paused) => sound.pause(paused || document.hidden) });
+document.addEventListener("visibilitychange", () => sound.pause(document.hidden || pause.paused()));
 
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (pause.paused()) {
+    renderer.render(view.scene, view.camera);
+    return requestAnimationFrame(frame);
+  }
   const pressed = controls.read();
   sim = stepSim(sim, pressed, dt);
   const snap = readSim(sim);

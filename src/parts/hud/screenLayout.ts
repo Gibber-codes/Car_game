@@ -7,7 +7,7 @@
 
 import { THIRDS, type Bands } from "./thumb";
 
-export const PART_IDS = ["steerLeft", "steerRight", "hands", "feet", "throttle", "kick", "reset", "settings", "record"] as const;
+export const PART_IDS = ["steerLeft", "steerRight", "hands", "feet", "throttle", "kick", "pause"] as const;
 export type PartId = (typeof PART_IDS)[number];
 
 /** x and y from the screen's top left, w and h: every one a share of the screen, 0 to 100. */
@@ -34,9 +34,7 @@ export const PARTS: Record<PartId, { name: string; css: string; mirrors: boolean
   feet: { name: "Brake", css: ".slot-feet", mirrors: true },
   throttle: { name: "Throttle", css: ".throttle", mirrors: true },
   kick: { name: "Clutch kick", css: ".kick", mirrors: true },
-  reset: { name: "Reset car", css: ".reset", mirrors: false },
-  settings: { name: "Settings", css: ".settings-btn", mirrors: false },
-  record: { name: "Record", css: ".record", mirrors: false },
+  pause: { name: "Pause", css: ".pause-btn", mirrors: false },
 };
 
 /** Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured on an 844 × 390 phone. */
@@ -47,9 +45,7 @@ export const DEFAULT_LAYOUT: ScreenLayout = {
   feet: { x: 64, y: 14.36, w: 16.82, h: 82.05 },
   throttle: { x: 80.82, y: 32.36, w: 17.53, h: 64.05 },
   kick: { x: 80.82, y: 14.36, w: 17.53, h: 18 },
-  reset: { x: 1.66, y: 3.08, w: 11.85, h: 10.77 },
-  settings: { x: 14.69, y: 3.08, w: 11.02, h: 10.77 },
-  record: { x: 26.54, y: 3.08, w: 9.95, h: 10.77 },
+  pause: { x: 1.66, y: 3.08, w: 7, h: 10.77 },
   bands: { throttle: THIRDS, brake: THIRDS },
 };
 
@@ -108,10 +104,20 @@ const unpadded = (data: Record<string, unknown>): Record<string, unknown> => {
   return out;
 };
 
+/**
+ * A file saved before the pause menu (DSM-38) has Reset car, Settings and Record across the top and no
+ * pause button: it takes Reset car's corner. Those three keys are then dropped with any other.
+ */
+const withPause = (flat: Record<string, unknown>): Record<string, unknown> => {
+  if (flat.pause !== undefined || !isObject(flat.reset)) return flat;
+  const at = placeIn(flat.reset, "reset");
+  return { ...flat, pause: { ...DEFAULT_LAYOUT.pause, x: at.x, y: at.y } };
+};
+
 /** Checks a saved layout's shape: every part, each place's numbers on the screen and big enough. Other keys are dropped. */
 export const parseLayout = (data: unknown): ScreenLayout => {
   if (!isObject(data)) throw new Error("the layout is not an object of parts");
-  const flat = unpadded(data);
+  const flat = withPause(unpadded(data));
   const out = { bands: bandsIn(data.bands) } as ScreenLayout;
   for (const id of PART_IDS) {
     const { x, y, w, h } = placeIn(flat[id], id);

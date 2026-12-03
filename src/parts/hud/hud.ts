@@ -1,6 +1,7 @@
 import "./hud.css";
 import type { Buttons } from "./controls";
 import type { GaugeParts } from "./gauges";
+import type { PauseParts } from "./pause";
 import saved from "./screenLayout.json";
 import { BANDED, layoutCss, parseLayout, type ScreenLayout } from "./screenLayout";
 
@@ -24,9 +25,7 @@ const MARKUP = `
     <div class="meter-bar revs" data-testid="rpm" data-rpm="0"><div></div><small>revs</small></div>
   </div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
-  <div class="btn reset" data-testid="reset" role="button">Reset car</div>
-  <div class="btn settings-btn" data-testid="settings" role="button">Settings</div>
-  <div class="btn record" data-testid="record" role="button">Record</div>
+  <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
   <div class="gauges">
     <div class="speed" data-testid="speed">0 km/h</div>
     <div class="gear" data-testid="gear">1</div>
@@ -35,6 +34,15 @@ const MARKUP = `
     <div><small>Angle</small> <span data-testid="drift-angle">0°</span></div>
     <div class="drift-score" data-testid="drift-score">0</div>
     <div><small>Speed</small> <span data-testid="drift-speed">0 km/h</span></div>
+  </div>
+  <div class="sheet pause-menu" data-testid="pause-menu" hidden>
+    <div>
+      <h2>Paused</h2>
+      <button type="button" data-testid="resume">Resume</button>
+      <button type="button" data-testid="reset">Reset car</button>
+      <button type="button" class="record" data-testid="record">Record</button>
+      <button type="button" data-testid="settings">Settings</button>
+    </div>
   </div>
   <div class="sheet" data-testid="settings-sheet" hidden>
     <div>
@@ -54,7 +62,7 @@ const MARKUP = `
 export const savedLayout = (): ScreenLayout => parseLayout(saved);
 
 /**
- * Puts the HUD (the buttons, the Gauges, the Drift meter and the Settings sheet) at the start of `root`,
+ * Puts the HUD (the buttons, the Gauges, the Drift meter, the pause menu and the Settings sheet) at the start of `root`,
  * its buttons where the Screen layout places them, and hands back its parts and `place`, to move them.
  */
 export const mountHud = (root: HTMLElement) => {
@@ -76,12 +84,18 @@ export const mountHud = (root: HTMLElement) => {
     clutchKick: el("clutch-kick"),
     brake: el("brake"),
     handbrake: el("handbrake"),
-    reset: el("reset"),
-    settings: el("settings"),
-    sheet: el("settings-sheet"),
     manualGears: el<HTMLInputElement>("manual-gears"),
     brakeHands: el<HTMLInputElement>("brake-hands"),
     mirror: el<HTMLInputElement>("mirror"),
+  };
+  const pause: PauseParts = {
+    button: el("pause"),
+    menu: el("pause-menu"),
+    resume: el("resume"),
+    reset: el("reset"),
+    record: el("record"),
+    settings: el("settings"),
+    sheet: el("settings-sheet"),
     closeSettings: el("close-settings"),
   };
   const gauges: GaugeParts = {
@@ -98,6 +112,7 @@ export const mountHud = (root: HTMLElement) => {
     place,
     buttons,
     gauges,
+    pause,
     sound: el<HTMLInputElement>("sound"),
     record: el("record"),
     install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
