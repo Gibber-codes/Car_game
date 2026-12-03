@@ -13,12 +13,18 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   its own, a road on the ground cuts through a bank, and nothing lifts or drops it more than `MOST_STEP`:
   DSM-39, DSM-40). No road stores a level. `surfaceAt` takes the car's height the same way, counting
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
-  the nearest to a height); `roadBelow` says a road passes under a spot. A path may carry `heights`, one for each of its points. It also holds `figureEight`, the first track written out in
+  the nearest to a height); `roadBelow` says a road passes under a spot. A path may carry `heights`, one for each of its points,
+  and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
+  `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
+  edge lines (`edgeLine`), the junction dashes and the bumpers' stand-off all go by the width where they are;
+  `offsetLine` takes an offset worked out at each point. It also holds `figureEight`, the first track written out in
   code (the 8, the Drift course and two side roads on grass): the game no longer drives it, but the
   sim's and the view's tests do, and its wall and spawn are the game's. Pure data and maths, no three.js.
-- `track.ts`: its look in three.js (every ribbon laid at its path's heights, concrete banks beside a raised road, cut open where a road passes under; paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
+- `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
-- `plan.ts`: a place from above as SVG, sizes in metres, from its own data.
+- `plan.ts`: a place from above as SVG, sizes in metres, from its own data. A road of one width is a
+  stroke along its centreline; one that widens is a shape, a piece to each stretch (`across`), labelled
+  with how its width runs ("8 to 11 m"); `pathFacts` gives `narrowest` and `widest`.
 - `roads.ts`, `roads.json`: the map, as drawn on the Map page: every road, the figure 8 among them,
   and the patches of grass. Each is a name, a kind and the points it runs smoothly through. A road's
   kind (`ROAD_KINDS`) is asphalt (18 m, tarmac) or concrete (6 m, a path with `surface: "concrete"`,
@@ -29,8 +35,10 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   and how strongly; `smooth` lays those stretches as Bézier curves, and `handleAt` gives the handle a
   dot without one would show). Last of all a point may carry an object saying what else it is
   (`More`): `{ "z": 3 }` is its height in metres, 0 to 30, and the road rises and falls smoothly
-  between its dots, level through a crest or a dip (`smoothHigh`). Make and read dots with `dotOf`,
-  `ownHandle`, `moreOf` and `heightOf`, never by counting their numbers.
+  between its dots, level through a crest or a dip (`smoothHigh`); `{ "w": 11 }` is the road's width
+  there in metres, 2 to 40, easing between dots the same way, and a dot that says nothing is as wide as
+  the road (its own `width`, or its kind's). Make and read dots with `dotOf`,
+  `ownHandle`, `moreOf`, `heightOf` and `ownWidth`, never by counting their numbers.
   `parseRoads` checks the file's shape. It reads none of `place.ts`'s code, so the dev server's save
   can load it alone.
 - `drawn.ts`: `theTrack`, what the game drives: `emptyLot` (the tyre wall with concrete inside it and
@@ -54,8 +62,10 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   `roads.json`; the game then reloads with it. Only the computer the game runs on can save (a phone
   on the Wi-Fi is refused), another open editor reloads when the file changes under it, and a built
   page can only look round. The plan is framed on the empty lot, so it holds still, and points stay
-  inside it. The tyre wall and the spawn are not editable there yet, nor a dot's height: the side pane shows
-  it, and a dot keeps it when it is moved or its curve changed.
+  inside it. The tyre wall and the spawn are not editable there yet, nor a dot's height or its own width: the side pane shows
+  them, and a dot keeps them when it is moved or its curve changed. A dot added to a road that widens
+  is given the width the road has there, so adding it leaves the road as it was; the width typed in the
+  side pane is the road's, for the dots that say none.
 - `page.ts`: `showMapEditor`, the Map page (`/map.html`), and `showMap`, the map's section on the
   Style guide: the plan as a picture, with its figures and each path's facts.
 

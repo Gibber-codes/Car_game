@@ -15,7 +15,7 @@ export const pathOf = (road: Road): Path => {
   const closed = joins(road);
   path = {
     name: road.name,
-    ...smoothHigh(road.through, closed),
+    ...smoothHigh(road.through, closed, road.width ?? ROAD_KINDS[road.kind].width),
     closed,
     ...ROAD_KINDS[road.kind],
     ...(road.width !== undefined ? { width: road.width } : {}),

@@ -2,10 +2,10 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { recordingName, saveRecording } from "../recordings";
+import { recordingName, saveRecording, saveVoice } from "../recordings";
 import { createSim, readSim, stepSim, type Controls, type Tuning } from "../src/parts/car/sim";
 import { theTrack } from "../src/parts/map/drawn";
-import { BIGGEST, LONGEST, checkRecording, createRecorder, recordingText } from "../src/recording";
+import { BIGGEST, BIGGEST_VOICE, LONGEST, checkRecording, createRecorder, recordingText } from "../src/recording";
 import tuning from "../src/tuning.json";
 
 const throttle: Controls = { steer: 0, throttle: 1, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
@@ -60,6 +60,22 @@ describe("a Recording", () => {
     expect(taken).toBe(LONGEST);
   });
 
+  it("keeps the frame its Voice began on, and has none when the microphone never listened", () => {
+    const rec = createRecorder(tuning as Tuning);
+    const snap = readSim(createSim(tuning as Tuning, theTrack, theTrack.spawn));
+    rec.start();
+    for (let i = 0; i < 3; i++) rec.add(1 / 60, throttle, snap);
+    rec.voiceBegan();
+    rec.add(1 / 60, throttle, snap);
+    const done = rec.stop()!;
+    expect(done.voice).toEqual({ fromFrame: 3 });
+    expect(checkRecording(JSON.parse(recordingText(done))).voice).toEqual({ fromFrame: 3 });
+    expect(recordDrive(2)!.voice).toBeUndefined();
+    // A microphone that answers with Record off marks nothing.
+    rec.voiceBegan();
+    expect(rec.stop()).toBeNull();
+  });
+
   it("reads back with its shape, rounded to four decimals", () => {
     const back = checkRecording(JSON.parse(recordingText(recordDrive(10)!)));
     expect(back.frames).toHaveLength(10);
@@ -92,7 +108,15 @@ describe("the dev server's save", () => {
   it("refuses anything that isn't a Recording, and writes nothing", () => {
     const dir = scratch();
     const good = JSON.parse(recordingText(recordDrive(2)!));
-    for (const bad of ["not json", "{}", JSON.stringify({ ...good, frames: [] }), JSON.stringify({ ...good, tuning: null }), JSON.stringify({ ...good, frames: [{ dt: "x" }] })])
+    for (const bad of [
+      "not json",
+      "{}",
+      JSON.stringify({ ...good, frames: [] }),
+      JSON.stringify({ ...good, tuning: null }),
+      JSON.stringify({ ...good, frames: [{ dt: "x" }] }),
+      JSON.stringify({ ...good, voice: { fromFrame: "soon" } }),
+      JSON.stringify({ ...good, voice: { fromFrame: 99 } }),
+    ])
       expect(saveRecording(bad, dir, at).status).toBe(400);
     expect(readdirSync(dir)).toEqual([]);
   });
@@ -109,5 +133,67 @@ describe("the dev server's save", () => {
     expect(saveRecording(JSON.stringify(sneaky), dir, at).body).toMatchObject({ saved: "2026-12-02_09-05-07.json" });
     expect(readdirSync(dir)).toEqual(["2026-12-02_09-05-07.json"]);
     expect(recordingName(at, 3)).toBe("2026-12-02_09-05-07-3.json");
+  });
+
+  describe("of a Voice", () => {
+    const name = "2026-12-02_09-05-07.json";
+    /** The first bytes of each kind of sound file a phone records, padded out. */
+    const sound = (kind: "webm" | "mp4" | "ogg") => {
+      const head = { webm: [0x1a, 0x45, 0xdf, 0xa3], mp4: [0, 0, 0, 0x1c, 0x66, 0x74, 0x79, 0x70], ogg: [0x4f, 0x67, 0x67, 0x53] }[kind];
+      return Buffer.concat([Buffer.from(head), Buffer.alloc(64, 7)]);
+    };
+    /** A folder with one Recording in it, as the game leaves it before it sends the Voice. */
+    const withRecording = () => {
+      const dir = scratch();
+      saveRecording(recordingText(recordDrive(2)!), dir, at);
+      return dir;
+    };
+
+    it("writes it beside its Recording, under the same name", () => {
+      const dir = withRecording();
+      expect(saveVoice(sound("webm"), "audio/webm;codecs=opus", name, dir)).toEqual({ status: 200, body: { saved: "2026-12-02_09-05-07.webm" } });
+      expect(readdirSync(dir).sort()).toEqual(["2026-12-02_09-05-07.json", "2026-12-02_09-05-07.webm"]);
+      expect(readFileSync(path.join(dir, "2026-12-02_09-05-07.webm")).equals(sound("webm"))).toBe(true);
+    });
+
+    it("takes an iPhone's mp4 and Firefox's ogg too", () => {
+      const dir = withRecording();
+      expect(saveVoice(sound("mp4"), "audio/mp4", name, dir).body).toEqual({ saved: "2026-12-02_09-05-07.m4a" });
+      saveRecording(recordingText(recordDrive(2)!), dir, at);
+      expect(saveVoice(sound("ogg"), "audio/ogg; codecs=opus", "2026-12-02_09-05-07-1.json", dir).body).toEqual({ saved: "2026-12-02_09-05-07-1.ogg" });
+    });
+
+    it("goes only beside a Recording that is there: no other name or path is written to", () => {
+      const dir = withRecording();
+      for (const bad of ["../2026-12-02_09-05-07.json", "evil.json", "2026-12-02_09-05-07.json/../x", "2026-12-02_09-05-07.webm", "", "..\\2026-12-02_09-05-07.json"])
+        expect(saveVoice(sound("webm"), "audio/webm", bad, dir).status).toBe(400);
+      expect(saveVoice(sound("webm"), "audio/webm", "2026-12-02_09-05-08.json", dir).status).toBe(404);
+      expect(readdirSync(dir)).toEqual([name]);
+    });
+
+    it("refuses what isn't a sound file of the kind it says", () => {
+      const dir = withRecording();
+      expect(saveVoice(sound("webm"), "application/json", name, dir).status).toBe(415);
+      expect(saveVoice(sound("webm"), "audio/wav", name, dir).status).toBe(415);
+      expect(saveVoice(Buffer.from("<script>alert(1)</script> and some more text"), "audio/webm", name, dir).status).toBe(400);
+      expect(saveVoice(sound("mp4"), "audio/webm", name, dir).status).toBe(400);
+      expect(saveVoice(Buffer.alloc(0), "audio/webm", name, dir).status).toBe(400);
+      expect(readdirSync(dir)).toEqual([name]);
+    });
+
+    it("refuses one past the size limit", () => {
+      const dir = withRecording();
+      const big = Buffer.concat([sound("webm"), Buffer.alloc(BIGGEST_VOICE)]);
+      expect(saveVoice(big, "audio/webm", name, dir).status).toBe(413);
+      expect(readdirSync(dir)).toEqual([name]);
+    });
+
+    it("never writes over a Voice, nor gives a Recording a second one", () => {
+      const dir = withRecording();
+      saveVoice(sound("webm"), "audio/webm", name, dir);
+      expect(saveVoice(sound("webm"), "audio/webm", name, dir).status).toBe(409);
+      expect(saveVoice(sound("mp4"), "audio/mp4", name, dir).status).toBe(409);
+      expect(readdirSync(dir)).toHaveLength(2);
+    });
   });
 });

@@ -1,4 +1,4 @@
-import { BUMPER_DEPTH, bumpers, EDGE_LINE_IN, edgeLines, junctionMarks, offsetLine, stretches, type Path, type Place, type Point } from "./place";
+import { BUMPER_DEPTH, bumpers, edgeLine, edgeLines, junctionMarks, offsetLine, stretches, widthAt, type Path, type Place, type Point } from "./place";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, its patches of grass, every path's apron, grass
@@ -37,12 +37,42 @@ const polyline = (points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"
 const stroke = (path: Path, attr: string, width: number, colour: string, extra = "") =>
   `<path ${attr}="${path.name}" d="${line(path)}" fill="none" stroke="${colour}" stroke-width="${n(width)}" stroke-linejoin="round" stroke-linecap="${path.closed ? "butt" : "round"}"${extra}/>`;
 
+/**
+ * A path that widens and narrows, `beyond` metres past its road's edge each side, as one shape: a piece
+ * to each stretch (those `keep` says, or all), as wide as the road is at its two ends.
+ */
+const pieces = (path: Path, beyond: number, keep?: (i: number) => boolean) => {
+  const out = (k: number) => widthAt(path, k) / 2 + beyond;
+  const left = offsetLine(path, out), right = offsetLine(path, (k) => -out(k));
+  const count = path.points.length;
+  const spot = ([x, y]: Point) => `${n(x)},${n(-y)}`;
+  let d = "";
+  for (let i = 0; i < (path.closed ? count : count - 1); i++) {
+    const j = (i + 1) % count;
+    if (!keep || keep(i)) d += `M${spot(left[i]!)}L${spot(left[j]!)}L${spot(right[j]!)}L${spot(right[i]!)}Z`;
+  }
+  return d;
+};
+
+/**
+ * A path's road and `beyond` metres past its edge each side, drawn: a stroke along its centreline when
+ * it is one width, as it always was; a shape as wide as the road is at each point when it widens.
+ */
+const across = (path: Path, attr: string, beyond: number, colour: string) =>
+  path.widths
+    ? // A hair of stroke in its own colour closes the seams between the pieces.
+      `<path ${attr}="${path.name}" d="${pieces(path, beyond)}" fill="${colour}" stroke="${colour}" stroke-width="0.1" stroke-linejoin="round"/>`
+    : stroke(path, attr, path.width + 2 * beyond, colour);
+
+/** A path's narrowest and widest, metres. */
+const span = (path: Path): [narrowest: number, widest: number] => (path.widths ? [n(Math.min(...path.widths)), n(Math.max(...path.widths))] : [path.width, path.width]);
+
 /** How long a path's centreline is, metres. */
 const lengthOf = (path: Path) => stretches(path).reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
 
-/** Each path's sizes and surface, for the table beside the drawing; apron 0 for none. */
+/** Each path's sizes and surface, for the table beside the drawing; apron 0 for none. `width` is the road's own; `narrowest` and `widest` differ from it on one that widens. */
 export const pathFacts = (place: Place) =>
-  place.paths.map((p) => ({ name: p.name, width: p.width, curb: p.curb, grass: p.grass, apron: p.apron ?? 0, length: Math.round(lengthOf(p)), closed: p.closed, surface: p.surface ?? "tarmac", lines: p.lines ?? "white" }));
+  place.paths.map((p) => ({ name: p.name, width: p.width, narrowest: span(p)[0], widest: span(p)[1], curb: p.curb, grass: p.grass, apron: p.apron ?? 0, length: Math.round(lengthOf(p)), closed: p.closed, surface: p.surface ?? "tarmac", lines: p.lines ?? "white" }));
 
 /** What the drawing covers: the wall, or every path with its edges, and room round it for the labels. */
 const boundsOf = (place: Place) => {
@@ -50,7 +80,7 @@ const boundsOf = (place: Place) => {
   const take = (x: number, y: number, r = 0) => {
     x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r);
   };
-  for (const p of place.paths) for (const [x, y] of p.points) take(x, y, p.width / 2 + p.curb + p.grass + (p.apron ?? 0));
+  for (const p of place.paths) p.points.forEach(([x, y], i) => take(x, y, widthAt(p, i) / 2 + p.curb + p.grass + (p.apron ?? 0)));
   if (place.wall) {
     const { x, y, rx, ry } = place.wall;
     take(x - rx - WALL_DEPTH, y - ry - WALL_DEPTH);
@@ -92,26 +122,28 @@ export const planOf = (place: Place, frame: Place = place) => {
 
   // Each path's concrete apron, under everything else on it.
   for (const p of place.paths)
-    if (p.apron) parts.push(stroke(p, "data-apron", p.width + 2 * (p.curb + p.grass + p.apron), CONCRETE));
+    if (p.apron) parts.push(across(p, "data-apron", p.curb + p.grass + p.apron, CONCRETE));
 
   // Layer by layer across all the paths, so a road crossing another's edge is drawn over it.
-  for (const p of place.paths) if (p.grass > 0) parts.push(stroke(p, "data-grass", p.width + 2 * (p.curb + p.grass), GRASS));
+  for (const p of place.paths) if (p.grass > 0) parts.push(across(p, "data-grass", p.curb + p.grass, GRASS));
   for (const p of place.paths)
     if (p.curb > 0)
       parts.push(
-        stroke(p, "data-curb", p.width + 2 * p.curb, RED),
-        // The white blocks of the curb, over its red.
-        `<path d="${line(p)}" fill="none" stroke="${WHITE}" stroke-width="${n(p.width + 2 * p.curb)}" stroke-dasharray="1.5 1.5" stroke-linejoin="round"/>`,
+        across(p, "data-curb", p.curb, RED),
+        // The white blocks of the curb, over its red: two metres on, two off, as the game lays them, where the road widens.
+        p.widths
+          ? `<path d="${pieces(p, p.curb, (i) => Math.floor(i / 2) % 2 === 1)}" fill="${WHITE}"/>`
+          : `<path d="${line(p)}" fill="none" stroke="${WHITE}" stroke-width="${n(p.width + 2 * p.curb)}" stroke-dasharray="1.5 1.5" stroke-linejoin="round"/>`,
       );
   // Concrete roads under the tarmac ones, as the game lays them; a concrete road's paint is yellow dashes along its edges.
   const concrete = (p: Path) => p.surface === "concrete";
-  for (const p of place.paths) if (concrete(p)) parts.push(stroke(p, "data-road", p.width, CONCRETE));
-  for (const p of place.paths) if (!concrete(p)) parts.push(stroke(p, "data-road", p.width, TARMAC));
+  for (const p of place.paths) if (concrete(p)) parts.push(across(p, "data-road", 0, CONCRETE));
+  for (const p of place.paths) if (!concrete(p)) parts.push(across(p, "data-road", 0, TARMAC));
   for (const p of place.paths) {
     if (!concrete(p)) parts.push(stroke(p, "data-centre", 0.3, WHITE, ` stroke-dasharray="3 3" opacity="0.7"`));
     else
       for (const side of [1, -1])
-        parts.push(`<path data-edge-dash="${p.name}" d="${polyline(offsetLine(p, side * (p.width / 2 - EDGE_LINE_IN)))}" fill="none" stroke="${YELLOW}" stroke-width="0.3" stroke-dasharray="1 1"/>`);
+        parts.push(`<path data-edge-dash="${p.name}" d="${polyline(edgeLine(p, side))}" fill="none" stroke="${YELLOW}" stroke-width="0.3" stroke-dasharray="1 1"/>`);
   }
   // A road outlined in yellow: its two edge lines, broken where another road lies over them.
   for (const p of place.paths)
@@ -138,13 +170,13 @@ export const planOf = (place: Place, frame: Place = place) => {
   const tip = [s.x + 5 * fx, -s.y + 5 * fy], l = [s.x - 2 * fx - 2 * fy, -s.y - 2 * fy + 2 * fx], r = [s.x - 2 * fx + 2 * fy, -s.y - 2 * fy - 2 * fx];
   parts.push(`<path data-spawn d="M${n(tip[0]!)},${n(tip[1]!)}L${n(l[0]!)},${n(l[1]!)}L${n(r[0]!)},${n(r[1]!)}Z" fill="#f2c94c" stroke="${RUBBER}" stroke-width="0.4"/>`);
 
-  // Sizes in metres: the whole thing across and up, and each road's width at its first point.
+  // Sizes in metres: the whole thing across and up, and at each road's first point its width, or how its width runs.
   const [top, left] = [-b.y1 - 6, b.x0 - 6];
   parts.push(dimension(b.x0, top, b.x1, top, wall ? metres(2 * wall.rx) : metres(b.x1 - b.x0)));
   parts.push(dimension(left, -b.y1, left, -b.y0, wall ? metres(2 * wall.ry) : metres(b.y1 - b.y0), true));
   for (const p of place.paths) {
     const [x, y] = p.points[0]!;
-    parts.push(`<text data-label="${p.name}" x="${n(x)}" y="${n(-y)}" dy="1.4" text-anchor="middle" fill="${WHITE}" stroke="${RUBBER}" stroke-width="0.6" paint-order="stroke">${p.width} m</text>`);
+    parts.push(`<text data-label="${p.name}" x="${n(x)}" y="${n(-y)}" dy="1.4" text-anchor="middle" fill="${WHITE}" stroke="${RUBBER}" stroke-width="0.6" paint-order="stroke">${span(p)[0] === span(p)[1] ? p.width : `${span(p)[0]} to ${span(p)[1]}`} m</text>`);
   }
   // A 20 m bar at the foot, so any length can be judged.
   const [bx, by] = [b.x1 - 20, -b.y0 + 9];
