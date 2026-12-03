@@ -1,5 +1,23 @@
 # Log
 
+## 2026-12-03 (HUD, later in the DSM-36 chat: Steer buttons, light, rulers, arc)
+
+Same chat as the 2026-12-02 HUD entry below, carried on from the phone. All on `main`:
+
+- `68d90b1` Gabriel's left pad kept; pushed and deployed to Netlify (the build also took his uncommitted
+  `roads.json`).
+- `a9a721a` Steer buttons back to plain on/off ◀ ▶ (easy to carry to a computer), their line locked in the
+  middle (`steerCentred`; no handle on the HUD page), pads invisible, a soft light under the finger clipped
+  to its Section. `3492827` the Drift meter top left, score on top, angle and speed under it. Both pushed.
+- Not pushed, not deployed: `ce06af4` rulers at the screen's edges marking the lines between buttons;
+  `c5bdd71` right pad Brake | Clutch kick | Throttle; `677370e` faint names at the edges and dotted band
+  lines; `30bf32f` the side rulers mark the band lines; `1b9bd5b` the revs as an arc round the bottom
+  corner beside the Throttle, the right pad's three columns back (Handbrake | Clutch kick | Throttle), the
+  Handbrake on the right by default ("Brake with the steering" on by default), the dotted band lines
+  removed again (only the ruler marks show them).
+- Seen on the PC only, never on a phone. 47 phone tests pass. A deploy would also carry another session's
+  uncommitted car physics. The Pixel 7 cutout margin still needs a real Pixel.
+
 ## 2026-12-03 (the Stadium, a grill; nothing built)
 
 Gabriel asked for a drift stadium: the 8 on 3D terrain, a smaller track under it, roads at real-life
@@ -8,8 +26,9 @@ and Ramp are in the glossary. Found on the way: the car's model is already true 
 from the sim to the Chase cam assumes flat ground, and only one Chase cam view exists though the
 glossary names three. `/to-spec` then wrote it as plan DSM-P3 on the board (a draft, 39 stories, no
 cards), with one change from the grill: no road stores a level, the car's height picks the ground under
-it. `roads.json` committed alone as `37bb549` so his drawing is kept; not pushed. The
-brain's notes are not committed.
+it. `/to-tickets` then cut it into eight cards, each ending in something to drive or see, which Gabriel
+approved: DSM-39 to DSM-46, all planned, placed in the plan's Work. `roads.json` committed alone as
+`37bb549` so his drawing is kept, and the brain's notes as `b9f71aa`; neither pushed.
 
 ## 2026-12-03 (the clutch after a kick, from Gabriel's recording)
 
@@ -37,6 +56,12 @@ car part's CLAUDE.md); not pushed. No card was named for this work.
   slipped the clutch at 16% for good), now only pulling away; the boost forwards only; the rev ceiling first
   gear only; lit rears free road grip; three tests for road grip; the car part's CLAUDE.md. A throttle-only
   donut is the same with road grip (389° in 5 s).
+- Committed as 05dd392 (the Driver, the car's note, decisions); the brain notes and `roads.json` were left
+  for their own sessions' commits.
+- A black game screen (only the controls) was not these changes: another session's HUD edit to `gauges.ts`
+  briefly had `bar is not defined`, and the dev server missed the fixed save (1b9bd5b). Touching the file
+  cleared it; reload once the HUD session is done.
+- No card for this work (board DSM): the clutch, Low and cornering changes still want one if they are kept.
 
 ## 2026-12-02 (HUD: no gaps, three columns, faint buttons, pedals at the foot; DSM-36, five commits, not pushed)
 

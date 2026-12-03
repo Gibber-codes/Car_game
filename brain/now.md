@@ -7,11 +7,22 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**The Stadium, 2026-12-03 (plan DSM-P3, a draft; not built, no cards yet):** a grill settled a new Track: the
+**HUD, later 2026-12-03 (DSM-36, `main`, to `1b9bd5b`; pushed to 3492827, the last five commits not pushed or deployed):**
+Steer buttons are plain on/off again with their line locked in the middle; pads invisible with a light under
+the finger; Drift meter top left; rulers at the screen's edges mark every line between buttons, band lines
+included; faint names at the edges; the revs are an arc round the bottom corner by the Throttle; the right
+pad is Handbrake | Clutch kick | Throttle with the Brake above the steering (decision 0011). Seen on the PC
+only. Next: Gabriel tries it on his phone; push, and deploy once the car physics session has committed.
+
+**The Stadium, 2026-12-03 (plan DSM-P3, a draft; eight cards planned, DSM-39 to DSM-46; not built):** a grill settled a new Track: the
 8 raised on Banks with a bridge, a Drift course beneath through Tunnels, two Ramps, real-life road widths,
 no grass ([decision 0015](decisions/0015-the-stadium.md)). Gabriel's drawn map is kept at `37bb549`.
-No road stores a level: the car's height picks the ground under it. Next: Gabriel runs `/to-tickets` to
-cut DSM-P3 into cards.
+No road stores a level: the car's height picks the ground under it. Gabriel approved eight cards, each
+ending in something to drive or see: DSM-39 a hump in a road, DSM-40 a road over a road, DSM-42 barriers at
+their own height, DSM-41 a width on each dot, DSM-43 the Stadium's 8 (the old Track goes here), DSM-44 the
+Drift course beneath, DSM-46 Banks, bridge and Tunnels to look at, DSM-45 the stands. The first three use
+throwaway test roads on today's Track. Next: DSM-39 with `/tdd` on its own branch; nothing else can start
+until it is done.
 
 **Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
 the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip
