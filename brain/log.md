@@ -1,5 +1,18 @@
 # Log
 
+## 2026-12-03 (DSM-47, the Voice; a cloud session's branch `ccr-e18ab3ea-u9fwni`)
+
+Gabriel asked to talk while he records a drive. Test-first: `src/voice.ts` (`createVoice` over a `Mic`, so
+the tests use a pretend one; `browserMic` is getUserMedia and MediaRecorder), `voiceBegan` on the
+recorder, `saveVoice` and POST `/api/recordings/voice?for=<name>` in `recordings.ts`. The sound goes only
+beside a Recording that is there, named by the server's own pattern, one each, checked by its type, first
+bytes and size (16 MB). Only on the dev server (`import.meta.env.DEV`), so the live game never asks for the
+microphone. `vite.config.ts` lets `.ts.net` names in, for `tailscale serve`, not tried. 14 new tests, 370
+pass, typecheck clean, the phone tests 47 of 47 (one skips itself). Checked in Chromium on a development build with a pretend microphone: a drive of
+4.1 s with a 3 s pause gave a 2.9 s opus file against 2.95 s of frames from `fromFrame`; a refused
+microphone and a plain http address each saved the drive and said why. Not tried on a real phone or an
+iPhone (which records mp4 and may quieten the game's Sound while the microphone is open).
+
 ## 2026-12-03 (DSM-39, a hump in a road; branch `dsm-39-hump-in-a-road`, not merged)
 
 Test-first through the four agreed seams. A dot's last item may be an object, `{ "z": 3 }`, so nothing

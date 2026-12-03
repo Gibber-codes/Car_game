@@ -17,12 +17,20 @@ export interface Recording {
   frames: Frame[];
   /** The frame index each Reset came before. */
   resets: number[];
+  /**
+   * Only when the Player's Voice was recorded too (DSM-47): the index of the frame it begins on. The
+   * sound is the file beside this one with the same name, and it stops whenever the game is paused, so
+   * a moment in it is that long after `fromFrame` by the frames' `dt`.
+   */
+  voice?: { fromFrame: number };
 }
 
 /** A drive stops recording by itself after this long, seconds, so a forgotten one never fills the phone's memory. */
 export const LONGEST = 120;
 /** The biggest Recording the dev server takes, bytes. */
 export const BIGGEST = 64 * 1024 * 1024;
+/** The biggest Voice it takes, bytes: many times what LONGEST of talk comes to. */
+export const BIGGEST_VOICE = 16 * 1024 * 1024;
 
 export const createRecorder = (tuning: Tuning, now = () => new Date()) => {
   let rec: Recording | null = null;
@@ -45,6 +53,10 @@ export const createRecorder = (tuning: Tuning, now = () => new Date()) => {
     },
     reset() {
       rec?.resets.push(rec.frames.length);
+    },
+    /** The microphone began listening: the Voice starts on the next frame. */
+    voiceBegan() {
+      if (rec) rec.voice = { fromFrame: rec.frames.length };
     },
     /** Ends the drive and hands it back, or null if Record was never pressed or no frame came. */
     stop(): Recording | null {
@@ -71,5 +83,9 @@ export const checkRecording = (x: unknown): Recording => {
     if (!isObject(f) || typeof f.dt !== "number" || !isObject(f.controls) || !isObject(f.snapshot)) throw new Error(`frame ${i} is not a frame`);
   });
   if (!Array.isArray(x.resets) || !x.resets.every((r) => Number.isInteger(r))) throw new Error("resets are not frame numbers");
+  if (x.voice !== undefined) {
+    const from = isObject(x.voice) ? x.voice.fromFrame : null;
+    if (typeof from !== "number" || !Number.isInteger(from) || from < 0 || from > x.frames.length) throw new Error("the Voice begins on no frame");
+  }
   return x as unknown as Recording;
 };

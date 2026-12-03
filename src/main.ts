@@ -12,6 +12,7 @@ import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
 import tuning from "./tuning.json";
 import { createRecorder, recordingText } from "./recording";
 import { createSound, type Store } from "./sound";
+import { browserMic, createVoice } from "./voice";
 import { createScene } from "./view/scene";
 
 // On the dev server, a road saved on the Map page (mapRoads.ts), or a Screen layout saved on the HUD page
@@ -55,14 +56,29 @@ const showRecord = (text: string, on = false) => {
   recordBtn.textContent = text;
   recordBtn.classList.toggle("on", on);
 };
+// The Voice (DSM-47): the microphone heard from Record to Stop, kept beside the Recording. Only on the dev
+// server, the one place a Recording is kept, so the live game never asks for the microphone.
+const voice = createVoice(import.meta.env.DEV ? browserMic : null);
+const showRecording = () => showRecord(`● Stop${voice.listening() ? " · mic on" : voice.why() ? " · no mic" : ""}`, true);
 const sendRecording = async () => {
   const rec = recorder.stop();
+  const noVoice = voice.why();
+  const heard = voice.stop();
   if (!rec) return showRecord("Record");
   showRecord("Saving…");
   try {
+    const said = await heard;
+    // A microphone that heard nothing leaves no file, so the Recording names none.
+    if (!said) delete rec.voice;
     const res = await fetch("/api/recordings", { method: "POST", headers: { "Content-Type": "application/json" }, body: recordingText(rec) });
     const out = (await res.json().catch(() => ({}))) as { saved?: string; error?: string };
-    showRecord(res.ok ? "Saved" : `Not saved: ${out.error ?? res.status}`);
+    if (!res.ok) showRecord(`Not saved: ${out.error ?? res.status}`);
+    else if (!said) showRecord(noVoice ? `Saved, no voice: ${noVoice}` : "Saved");
+    else {
+      const sent = await fetch(`/api/recordings/voice?for=${encodeURIComponent(out.saved ?? "")}`, { method: "POST", headers: { "Content-Type": said.type || "audio/webm" }, body: said });
+      const back = (await sent.json().catch(() => ({}))) as { error?: string };
+      showRecord(sent.ok ? "Saved with voice" : `Saved, voice not saved: ${back.error ?? sent.status}`);
+    }
   } catch {
     showRecord("Not saved: no dev server");
   }
@@ -71,7 +87,9 @@ const sendRecording = async () => {
 const toggleRecord = () => {
   if (recorder.recording()) return void sendRecording();
   recorder.start();
-  showRecord("● Stop", true);
+  showRecording();
+  // The drive records at once; the Voice joins it when the Player allows the microphone, if they do.
+  void voice.start(() => recorder.voiceBegan()).then(() => recorder.recording() && showRecording());
 };
 addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
@@ -104,8 +122,18 @@ soundBox.addEventListener("change", () => {
 // from a lift (pointerup, touchend, click) or a key, never from a touch-down.
 for (const tap of ["pointerdown", "pointerup", "touchend", "click", "keydown"]) addEventListener(tap, () => sound.unlock(), { capture: true });
 // The pause menu freezes the game: nothing is driven, recorded or heard until Resume.
-const pause = createPause(hud.pause, { reset, record: toggleRecord, changed: (paused) => sound.pause(paused || document.hidden) });
-document.addEventListener("visibilitychange", () => sound.pause(document.hidden || pause.paused()));
+const pause = createPause(hud.pause, {
+  reset,
+  record: toggleRecord,
+  changed: (paused) => {
+    sound.pause(paused || document.hidden);
+    voice.pause(paused || document.hidden);
+  },
+});
+document.addEventListener("visibilitychange", () => {
+  sound.pause(document.hidden || pause.paused());
+  voice.pause(document.hidden || pause.paused());
+});
 
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.

@@ -31,6 +31,8 @@ export default defineConfig({
     },
   },
   // The hub asks 127.0.0.1, and "localhost" can resolve to IPv6 only; `--host` opens it to the Wi-Fi.
-  server: { host: "127.0.0.1", port: 5211, strictPort: true },
+  // A phone is given the microphone (the Voice, DSM-47) only over https, which `tailscale serve 5211`
+  // gives at the computer's own .ts.net name; Vite turns away a name it was not told of.
+  server: { host: "127.0.0.1", port: 5211, strictPort: true, allowedHosts: [".ts.net"] },
   test: { include: ["test/**/*.test.ts"] },
 });
