@@ -39,8 +39,8 @@ export const PARTS: Record<PartId, { name: string; css: string; mirrors: boolean
 
 /** Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured on an 844 × 390 phone. */
 export const DEFAULT_LAYOUT: ScreenLayout = {
-  steerLeft: { x: 1.66, y: 64.87, w: 16.82, h: 31.54 },
-  steerRight: { x: 18.48, y: 64.87, w: 17.52, h: 31.54 },
+  steerLeft: { x: 1.66, y: 64.87, w: 17.17, h: 31.54 },
+  steerRight: { x: 18.83, y: 64.87, w: 17.17, h: 31.54 },
   hands: { x: 1.66, y: 14.36, w: 34.34, h: 50.51 },
   feet: { x: 64, y: 14.36, w: 16.82, h: 82.05 },
   throttle: { x: 80.82, y: 32.36, w: 17.53, h: 64.05 },
@@ -293,7 +293,8 @@ export const sizedInPad = (l: ScreenLayout, id: PartId, next: Place): ScreenLayo
 /**
  * Each Pad with no gaps in it: every Section's edges grown out, one Section after another, to the
  * nearest Section of its Pad beyond them or to the Pad's rim. A thumb in a gap would press nothing, and
- * the gap shows as a hole in the Pad. Nothing shrinks or moves; a layout with no gaps comes back the same.
+ * the gap shows as a hole in the Pad. Nothing else shrinks or moves, but the line between ◀ and ▶,
+ * which is locked in their middle (`steerCentred`); a layout with neither comes back the same.
  */
 export const filled = (l: ScreenLayout): ScreenLayout => {
   const out = { ...l };
@@ -313,8 +314,21 @@ export const filled = (l: ScreenLayout): ScreenLayout => {
       if (!same(next, out[id])) out[id] = next;
     }
   }
-  return out;
+  return steerCentred(out);
 };
+
+/**
+ * The line between ◀ and ▶ in the middle of the two, wherever the Pad is and however big (Gabriel,
+ * 2026-12-03): the Steer buttons are on and off, each half the steering's width.
+ */
+export const steerCentred = (l: ScreenLayout): ScreenLayout => {
+  const [a, b] = l.steerLeft.x <= l.steerRight.x ? (["steerLeft", "steerRight"] as const) : (["steerRight", "steerLeft"] as const);
+  const from = l[a].x, to = l[b].x + l[b].w, mid = round((from + to) / 2);
+  if (Math.abs(l[a].x + l[a].w - mid) < 0.005 && Math.abs(l[b].x - mid) < 0.005) return l;
+  return { ...l, [a]: { ...l[a], w: round(mid - from) }, [b]: { ...l[b], x: mid, w: round(to - mid) } };
+};
+/** The upright line between ◀ and ▶, which is never dragged. */
+const steerLine = (axis: "x" | "y", a: PartId, b: PartId) => axis === "x" && a.startsWith("steer") && b.startsWith("steer");
 const same = (a: Place, b: Place) => Math.abs(a.x - b.x) < 0.005 && Math.abs(a.y - b.y) < 0.005 && Math.abs(a.w - b.w) < 0.005 && Math.abs(a.h - b.h) < 0.005;
 
 export type Side = keyof typeof SIDES;
@@ -358,7 +372,7 @@ const startOf = (p: Place, axis: "x" | "y") => (axis === "x" ? p.x : p.y);
 const endOf = (p: Place, axis: "x" | "y") => (axis === "x" ? p.x + p.w : p.y + p.h);
 const across = (axis: "x" | "y") => (axis === "x" ? "y" : "x");
 
-/** Pad `side`'s Dividers, upright ones first: one per line, however many Sections it runs past. */
+/** Pad `side`'s Dividers, upright ones first: one per line, however many Sections it runs past; never the steering's middle line. */
 export const padDividers = (l: ScreenLayout, side: Side): Divider[] => {
   const ids = SIDES[side];
   const out: Divider[] = [];
@@ -367,7 +381,7 @@ export const padDividers = (l: ScreenLayout, side: Side): Divider[] => {
     for (const a of ids)
       for (const b of ids) {
         const [p, q] = [l[a], l[b]];
-        if (a === b || Math.abs(endOf(p, axis) - startOf(q, axis)) > TOUCHING || !meet(startOf(p, o), endOf(p, o), startOf(q, o), endOf(q, o))) continue;
+        if (a === b || steerLine(axis, a, b) || Math.abs(endOf(p, axis) - startOf(q, axis)) > TOUCHING || !meet(startOf(p, o), endOf(p, o), startOf(q, o), endOf(q, o))) continue;
         const d = { side, axis, at: (endOf(p, axis) + startOf(q, axis)) / 2, from: Math.max(startOf(p, o), startOf(q, o)), to: Math.min(endOf(p, o), endOf(q, o)) };
         const same = out.find((e) => e.axis === axis && Math.abs(e.at - d.at) <= TOUCHING && e.from <= d.to + TOUCHING && d.from <= e.to + TOUCHING);
         if (same) Object.assign(same, { from: Math.min(same.from, d.from), to: Math.max(same.to, d.to) });

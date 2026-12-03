@@ -16,24 +16,35 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
   // Each finger, latest down last: its side, the button it holds, its latest moves for the flick.
   const fingers = new Map<number, { side: number; on: HTMLElement | null; slid: boolean; since: number; path: Sample[] }>();
   const every = sides().flat();
-  // A dot under each finger, so the thumb sees where it is among the sections; dim when it holds nothing.
-  const dots = new Map<number, HTMLElement>();
-  const dotAt = (id: number, x: number, y: number, on: boolean) => {
-    let dot = dots.get(id);
-    if (!dot) {
-      dot = document.createElement("div");
-      dot.className = "thumb-dot";
-      dot.dataset.testid = "thumb-dot";
-      document.body.append(dot);
-      dots.set(id, dot);
-    }
-    dot.style.transform = `translate(${x}px, ${y}px)`;
-    dot.classList.toggle("off", !on);
-  };
   const holding = () => new Set([...fingers.values()].map((f) => f.on));
+  // A light under each finger, only on the section it holds (on the Throttle and the Brake, only its
+  // band), so the light's cut edge shows the line it is beside; the pads themselves are invisible.
+  const lit = new Set<HTMLElement>();
+  const light = () => {
+    const now = new Map<HTMLElement, Sample>();
+    for (const f of fingers.values()) {
+      const at = f.path.at(-1);
+      if (!f.on || !at) continue;
+      const band = [...f.on.querySelectorAll<HTMLElement>(".band")].find((b) => {
+        const r = b.getBoundingClientRect();
+        return at.y >= r.top && at.y < r.bottom;
+      });
+      now.set(band ?? f.on, at);
+    }
+    for (const el of lit) if (!now.has(el)) el.classList.remove("lit");
+    lit.clear();
+    for (const [el, at] of now) {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--fx", `${Math.round(at.x - r.left)}px`);
+      el.style.setProperty("--fy", `${Math.round(at.y - r.top)}px`);
+      el.classList.add("lit");
+      lit.add(el);
+    }
+  };
   const show = () => {
     const held = holding();
     for (const el of every) el.classList.toggle("down", held.has(el));
+    light();
   };
   const place = (f: { side: number; on: HTMLElement | null; slid: boolean; since: number }, x: number, y: number, t: number) => {
     const els = sides()[f.side]!;
@@ -55,7 +66,6 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
         since: e.timeStamp,
         path: [{ x: e.clientX, y: e.clientY, t: e.timeStamp }],
       });
-      dotAt(e.pointerId, e.clientX, e.clientY, true);
       // The finger's moves keep coming here once it slides off this button, until it lifts.
       try {
         el.setPointerCapture(e.pointerId);
@@ -66,7 +76,6 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
       const f = fingers.get(e.pointerId);
       if (!f) return;
       place(f, e.clientX, e.clientY, e.timeStamp);
-      dotAt(e.pointerId, e.clientX, e.clientY, f.on !== null);
       // Kept back to one sample older than a flick's length, which says where the thumb was then.
       const old = f.path.findLastIndex((p) => p.t <= e.timeStamp - FLICK.ms);
       f.path = [...f.path.slice(Math.max(old, 0)), { x: e.clientX, y: e.clientY, t: e.timeStamp }];
@@ -80,8 +89,6 @@ const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" 
     for (const end of ["pointerup", "pointercancel"] as const)
       el.addEventListener(end, (e) => {
         fingers.delete(e.pointerId);
-        dots.get(e.pointerId)?.remove();
-        dots.delete(e.pointerId);
         show();
       });
   }
@@ -136,8 +143,8 @@ const kept = (key: string, fresh = false) => ({
 
 /**
  * The Player's controls from the thumbs and the keys, as plain on and off but for the Throttle, which
- * opens by the band the thumb is in (`gasAt`), the Brake, the same (`brakeAt`), and the steering, a
- * slider by how far across the thumb is (`steerAt`): the Driver, inside the
+ * opens by the band the thumb is in (`gasAt`), the Brake, the same (`brakeAt`), and the steering, on
+ * and off by the button, or the Brake's side of the middle line (`steerAt`): the Driver, inside the
  * simulation, winds the wheel and eases the pedals. Steering is +1 left. With Manual gears on, a Gear
  * flick on the hands' side (or E and Q) shifts. C is the Clutch kick: held, it kicks; let go with W
  * held, that is the slide onto Throttle, the snap.
@@ -203,10 +210,12 @@ export const createControls = (b: Buttons, onReset: () => void) => {
       if (side === HANDS && manual) owed[way]++;
     },
   );
-  // Steering is a slider: how far across ◀ and ▶ the thumb is, on them or (Brake with the steering) on
-  // the Brake above them.
+  // Steering is two buttons, on and off like A and D on a keyboard: ◀ full left, ▶ full right. On the
+  // Brake above them (Brake with the steering), by which side of their middle line the thumb is.
   const steering = () => {
     const on = touch.latest(brakeHands ? [b.steerLeft, b.steerRight, b.brake] : [b.steerLeft, b.steerRight]);
+    if (on === b.steerLeft) return 1;
+    if (on === b.steerRight) return -1;
     const x = on ? touch.acrossOn(on) : null;
     return x === null ? 0 : steerAt(b.steerLeft.getBoundingClientRect(), b.steerRight.getBoundingClientRect(), x);
   };

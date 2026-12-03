@@ -120,3 +120,19 @@ center of the controls", then "the right control pad to be 3 columns clutch thro
   there was about 80 px between the Pads on an iPhone 14, too little.
 - **A Pad has no gaps**: each Section grows to the next Section or the Pad's rim, on load and on every
   change on the HUD page (`filled`), so a thumb anywhere on a Pad presses something.
+
+## Addendum, 2026-12-03: Steer buttons again, invisible pads, a light under the finger
+
+_Gabriel, from a screenshot of the HUD page: steering "back to buttons... it's easy to transfer over to
+computer", "the line for the steering locked into the middle", "the pads completely invisible", and a
+light on "only a part where your finger is. It kind of just shows the dividing line."_
+
+- **The Steer buttons are on and off again**, not a slider: anywhere on ◀ is full left, on ▶ full right,
+  as A and D are on a keyboard; the Driver still eases the wheel. On the Brake (Brake with the steering)
+  the thumb's side of the middle line steers the same way, a strip 10% of each half on the line straight,
+  so the Brake can stop the car straight.
+- **The line between ◀ and ▶ is locked in their middle**: on every load and change (`steerCentred`), and
+  the HUD page gives it no handle.
+- **The Pads are invisible**: no edge at all now. **A light shows under each finger**, only on the Section
+  it holds (on the Throttle and the Brake, only on its band), so its cut edge shows the line beside it. It
+  takes the dot's place.

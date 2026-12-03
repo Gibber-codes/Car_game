@@ -133,24 +133,29 @@ test("◀ steers left and ▶ steers right, and letting go straightens up", asyn
   await expect.poll(async () => (await game(page)).snapshot.driven.steer).toBe(0);
 });
 
-test("steering is a slider: full lock at the pad's outer edge, less toward the middle, straight in it", async ({ page }) => {
+test("the Steer buttons are on and off: full lock anywhere on them, split at their middle; on the Brake, by its side of that line", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);
   const left = (await page.getByTestId("steer-left").boundingBox())!;
   const right = (await page.getByTestId("steer-right").boundingBox())!;
+  expect(Math.abs(left.width - right.width)).toBeLessThan(2);
   const steer = async () => (await game(page)).controls.steer;
+  const mid = left.x + left.width / 2;
   await touch.press(1, "steer-left");
-  await touch.nudge(1, left.x + 4 - (left.x + left.width / 2), 0);
   await expect.poll(steer).toBe(1);
-  await touch.nudge(1, left.width / 2, 0);
-  await expect.poll(steer).toBeLessThan(0.6);
-  expect(await steer()).toBeGreaterThan(0);
-  await touch.nudge(1, (left.x + right.x + right.width) / 2 - (left.x + 4 + left.width / 2), 0);
-  await expect.poll(steer).toBe(0);
-  await touch.nudge(1, right.x + right.width - 4 - (left.x + right.x + right.width) / 2, 0);
+  // Just left of the line, still full left: a button, not a slider.
+  await touch.nudge(1, left.x + left.width - 6 - mid, 0);
+  await expect.poll(steer).toBe(1);
+  await touch.nudge(1, 12, 0);
   await expect.poll(steer).toBe(-1);
   await touch.lift(1);
   await expect.poll(steer).toBe(0);
+  // Brake with the steering: the Brake's left half steers left, its middle straight.
+  await touch.press(1, "brake");
+  await expect.poll(steer).toBe(0);
+  await touch.nudge(1, left.x + 8 - (left.x + right.x + right.width) / 2, 0);
+  await expect.poll(steer).toBe(1);
+  await touch.lift(1);
 });
 
 test("steering and the pedals work at once, and a second finger never cancels a held button", async ({ page }) => {
@@ -201,20 +206,20 @@ test("the Throttle has three bands, Low, Mid and High, and a thumb slid between 
   await expect.poll(gas).toBe(0);
 });
 
-test("a dot shows under each finger on the controls, and goes when it lifts", async ({ page }) => {
+test("a light shows under each finger, only on the section or band it holds, and goes when it lifts", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);
+  const lit = () => page.locator(".lit").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.testid ?? `band of ${(el.parentElement as HTMLElement).dataset.testid}`));
   await touch.press(1, "steer-left");
   await touch.press(2, "throttle");
-  await expect(page.getByTestId("thumb-dot")).toHaveCount(2);
-  const dot = (await page.getByTestId("thumb-dot").first().boundingBox())!;
-  const at = await centre(page, "steer-left");
-  expect(Math.abs(dot.x + dot.width / 2 - at.x)).toBeLessThan(2);
-  expect(Math.abs(dot.y + dot.height / 2 - at.y)).toBeLessThan(2);
+  await expect.poll(lit).toEqual(["steer-left", "band of throttle"]);
+  const at = await page.getByTestId("steer-left").evaluate((el) => [getComputedStyle(el).getPropertyValue("--fx"), el.clientWidth]);
+  expect(parseFloat(at[0] as string)).toBeCloseTo((at[1] as number) / 2, -1);
+  await touch.slide(1, "steer-right");
+  await expect.poll(lit).toEqual(["steer-right", "band of throttle"]);
   await touch.lift(1);
-  await expect(page.getByTestId("thumb-dot")).toHaveCount(1);
   await touch.lift(2);
-  await expect(page.getByTestId("thumb-dot")).toHaveCount(0);
+  await expect.poll(lit).toEqual([]);
 });
 
 test("Reset works with Throttle still held by the other thumb", async ({ page }) => {
@@ -328,8 +333,10 @@ test("a quick slide up onto the Handbrake, held, pulls it and never shifts", asy
   await page.getByTestId("brake-hands").uncheck();
   await closeSettings(page);
   const touch = await fingers(page);
+  // From ◀'s middle to just inside the Handbrake above it, however tall the layout makes ◀.
+  const steer = (await page.getByTestId("steer-left").boundingBox())!;
   await touch.press(1, "steer-left");
-  await touch.nudge(1, 0, -80);
+  await touch.nudge(1, 0, -(steer.height / 2 + 20));
   await expect.poll(async () => (await game(page)).controls.handbrake).toBe(1);
   await page.waitForTimeout(400);
   await touch.lift(1);

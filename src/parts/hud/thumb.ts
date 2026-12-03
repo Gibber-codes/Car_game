@@ -96,19 +96,19 @@ export const fillAt = (band: Band, lines: Bands = THIRDS) => (band === "high" ? 
  * from the middle, that keeps the wheels straight; `full` is how far out full lock comes, so it is
  * reached before the pad's edge. First guesses.
  */
-export const STEER = { straight: 0.1, full: 0.85 };
+export const STEER = { straight: 0.1 };
 
 /**
- * How far a thumb at `x` steers, +1 full left to -1 full right, by where it is between ◀'s outer edge
- * and ▶'s, whichever of them it is on or the Brake above them. Eased in from the straight band, so a
- * small slide is a small correction.
+ * How a thumb at `x` on the Brake above ◀ and ▶ steers: full left (+1) anywhere left of the steering's
+ * middle line, full right (-1) anywhere right of it, like the buttons below, and straight in a narrow
+ * strip on the line (`STEER.straight` of each half), so the Brake can stop the car straight.
  */
 export const steerAt = (left: Pick<Box, "left" | "right">, right: Pick<Box, "left" | "right">, x: number) => {
   const [l, r] = [Math.min(left.left, right.left), Math.max(left.right, right.right)];
   const half = Math.max((r - l) / 2, 1);
   const off = ((l + r) / 2 - x) / half;
-  const amount = Math.min(Math.max((Math.abs(off) - STEER.straight) / (STEER.full - STEER.straight), 0), 1);
+  if (Math.abs(off) <= STEER.straight) return 0;
   // Which way is by which of the two buttons is on the left, so Mirror's swap never turns it round.
   const leftward = left.left <= right.left ? 1 : -1;
-  return Math.round(Math.sign(off) * amount * leftward * 1000) / 1000 || 0;
+  return Math.sign(off) * leftward;
 };

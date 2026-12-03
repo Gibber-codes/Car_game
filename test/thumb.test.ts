@@ -99,26 +99,22 @@ describe("how far the Throttle opens", () => {
   });
 });
 
-describe("steering, a slider across ◀ and ▶", () => {
+describe("steering on the Brake, by which side of the steering's middle line the thumb is", () => {
   const [left, right] = [hands[0]!, hands[1]!];
   // ◀'s outer edge to ▶'s: 14 to 278, the middle at 146, each half 132 px.
   const at = (share: number) => 146 - share * 132;
 
-  it("is full left at ◀'s outer edge and full right at ▶'s, reached a little before them", () => {
+  it("is full left anywhere left of the line and full right anywhere right of it, like the buttons below", () => {
     expect(steerAt(left, right, 14)).toBe(1);
-    expect(steerAt(left, right, at(STEER.full))).toBe(1);
+    expect(steerAt(left, right, at(0.3))).toBe(1);
     expect(steerAt(left, right, 278)).toBe(-1);
-    expect(steerAt(left, right, 300)).toBe(-1);
+    expect(steerAt(left, right, 146 + 0.3 * 132)).toBe(-1);
   });
 
-  it("is straight in the middle, and turns more the further out the thumb slides", () => {
+  it("is straight in a narrow strip on the line, so the Brake can stop straight", () => {
     expect(steerAt(left, right, 146)).toBe(0);
-    expect(steerAt(left, right, at(STEER.straight))).toBe(0);
-    const a = steerAt(left, right, at(0.3)), b = steerAt(left, right, at(0.6));
-    expect(a).toBeGreaterThan(0);
-    expect(b).toBeGreaterThan(a);
-    expect(b).toBeLessThan(1);
-    expect(steerAt(left, right, 146 + 0.6 * 132)).toBeCloseTo(-b);
+    expect(steerAt(left, right, at(STEER.straight * 0.9))).toBe(0);
+    expect(steerAt(left, right, 146 + STEER.straight * 0.9 * 132)).toBe(0);
   });
 
   it("follows the buttons wherever they are", () => {

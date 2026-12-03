@@ -37,8 +37,8 @@ const copy = (l: ScreenLayout): ScreenLayout => JSON.parse(JSON.stringify(l));
 
 describe("the Screen layout's places", () => {
   it("start as each side's outer 36% of the screen, 14 px from its edges, its sections touching as one pad", () => {
-    expect(px(DEFAULT_LAYOUT.steerLeft)).toEqual({ x: 14, y: 253, w: 142, h: 123 });
-    expect(px(DEFAULT_LAYOUT.steerRight)).toMatchObject({ x: 156, y: 253, w: 148 });
+    expect(px(DEFAULT_LAYOUT.steerLeft)).toEqual({ x: 14, y: 253, w: 145, h: 123 });
+    expect(px(DEFAULT_LAYOUT.steerRight)).toMatchObject({ x: 159, y: 253, w: 145 });
     expect(px(DEFAULT_LAYOUT.throttle)).toMatchObject({ x: 682, w: 148 });
     expect(px(DEFAULT_LAYOUT.hands)).toMatchObject({ x: 14, y: 56, w: 290 });
     expect(overlaps(DEFAULT_LAYOUT)).toEqual([]);
@@ -84,7 +84,7 @@ describe("Mirror", () => {
     for (const id of ["steerLeft", "steerRight", "hands"] as const) expect(m[id].x, id).toBeGreaterThanOrEqual(50);
     for (const id of ["throttle", "kick", "feet"] as const) expect(right(m[id]), id).toBeLessThanOrEqual(50);
     expect(m.steerLeft.x).toBeLessThan(m.steerRight.x);
-    expect(px(m.steerRight)).toMatchObject({ x: 688, w: 142 });
+    expect(px(m.steerRight)).toMatchObject({ x: 685, w: 145 });
     expect(m.pause).toEqual(DEFAULT_LAYOUT.pause);
   });
 
@@ -226,14 +226,15 @@ describe("a Divider", () => {
   const upright = (l: ScreenLayout, side: "hands" | "feet") => padDividers(l, side).find((d) => d.axis === "x")!;
 
   it("is each line where a Pad's Sections meet, one line however many Sections it runs past", () => {
-    expect(padDividers(L, "hands")).toEqual([
-      { side: "hands", axis: "x", at: 18.48, from: 64.87, to: 96.41 },
-      { side: "hands", axis: "y", at: 64.87, from: 1.66, to: 36 },
-    ]);
+    expect(padDividers(L, "hands")).toEqual([{ side: "hands", axis: "y", at: 64.87, from: 1.66, to: 36 }]);
     expect(padDividers(L, "feet")).toEqual([
       { side: "feet", axis: "x", at: 80.82, from: 14.36, to: 96.41 },
       { side: "feet", axis: "y", at: 32.36, from: 80.82, to: 98.35 },
     ]);
+  });
+
+  it("is never the line between ◀ and ▶: that one is locked in the middle", () => {
+    for (const m of [false, true]) expect(padDividers(shown(L, m), "hands").filter((d) => d.axis === "x")).toEqual([]);
   });
 
   it("dragged, grows the Sections one side and shrinks the other, the Pad staying put", () => {
@@ -246,16 +247,34 @@ describe("a Divider", () => {
   });
 
   it("stops where a Section would be smaller than a thumb", () => {
-    expect(dividerMoved(L, upright(L, "hands"), 0).steerLeft.w).toBe(SMALLEST.w);
-    expect(dividerMoved(L, upright(L, "hands"), 100).steerRight.w).toBe(SMALLEST.w);
+    const narrowest = (l: ScreenLayout) => Math.min(...SIDES.feet.map((id) => l[id].w));
+    expect(narrowest(dividerMoved(L, upright(L, "feet"), 0))).toBe(SMALLEST.w);
+    expect(narrowest(dividerMoved(L, upright(L, "feet"), 100))).toBe(SMALLEST.w);
   });
 
   it("works on the mirrored screen, mapped back by Mirror", () => {
     const m = shown(L, true);
-    const d = upright(m, "hands");
+    const d = upright(m, "feet");
     const out = shown(dividerMoved(m, d, d.at + 5), true);
-    expect(out.steerLeft.w + out.steerRight.w).toBeCloseTo(L.steerLeft.w + L.steerRight.w);
-    expect(Math.abs(out.steerLeft.w - L.steerLeft.w)).toBeCloseTo(5);
+    expect(padOf(out, SIDES.feet)).toEqual(padOf(L, SIDES.feet));
+    expect(SIDES.feet.some((id) => Math.abs(Math.abs(out[id].w - L[id].w) - 5) < 0.01)).toBe(true);
+  });
+});
+
+describe("the steering's middle line", () => {
+  it("is locked in the middle of ◀ and ▶: a file with it elsewhere loads with it in the middle", () => {
+    const l = parseLayout({ ...DEFAULT_LAYOUT, steerLeft: { ...DEFAULT_LAYOUT.steerLeft, w: 10 }, steerRight: { ...DEFAULT_LAYOUT.steerRight, x: 11.66, w: 24.34 } });
+    expect(l.steerLeft.w).toBeCloseTo(l.steerRight.w);
+    expect(l.steerLeft.x + l.steerLeft.w).toBeCloseTo(l.steerRight.x);
+    expect(l.steerLeft.x).toBeCloseTo(1.66);
+    expect(l.steerRight.x + l.steerRight.w).toBeCloseTo(36);
+  });
+
+  it("stays in the middle as the Pad is sized, and the saved layout has it there", () => {
+    const l = filled(sizedInPad(DEFAULT_LAYOUT, "steerLeft", { ...DEFAULT_LAYOUT.steerLeft, w: 8 }));
+    expect(l.steerLeft.w).toBeCloseTo(l.steerRight.w);
+    const s = parseLayout(saved);
+    expect(s.steerLeft.w).toBeCloseTo(s.steerRight.w, 1);
   });
 });
 

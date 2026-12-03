@@ -8,8 +8,8 @@ What is drawn over the game and what the player presses.
 - `pedals.ts`: the pedals at the bottom middle (Clutch, Brake, Gas) and the Handbrake lever, a guide to
   how far each is down: `pedalsOf` (pure, `test/pedals.test.ts`) reads them from the snapshot's `driven`
   (the clutch pedal is down when the clutch is out); `createPedals` fills them. The HUD page feeds them
-  the buttons straight. The buttons themselves are faint (decision 0011, 2026-12-02): only the Pads'
-  edges show, and the clutch's bar is gone.
+  the buttons straight. The buttons themselves are invisible (decision 0011, 2026-12-03): a light under
+  each finger shows only on the Section (or band) it holds, and the clutch's bar is gone.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
   per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
   and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The car's `sim/driver.ts`
@@ -19,14 +19,15 @@ What is drawn over the game and what the player presses.
   `GAS`: Low, Mid and High, for driving, drifting and burnouts, split at the lines placed on the HUD page,
   `Bands`, thirds by default, `THIRDS`), how hard the Brake presses by its band the same way (`brakeAt`,
   `BRAKE`: Light, Firm, Hard; `fillAt` lights both up to the band's line), and
-  steering as a slider by how far across ◀ and ▶ the thumb is, on them or on the Brake above them
-  (`steerAt`, `STEER`: straight in the middle, full lock near the pad's edge); `test/thumb.test.ts` holds it.
+  on the Brake above ◀ and ▶, which way it steers by the thumb's side of their middle line (`steerAt`,
+  `STEER`: a narrow straight strip on the line; ◀ and ▶ themselves are plain on and off);
+  `test/thumb.test.ts` holds it.
 - `pause.ts`: the pause menu (DSM-38): the pause button, or Esc, opens it and the game freezes
   (`main.ts` stops stepping, recording and sound while `paused()`); Resume, Reset car and Record go back
   to the game, Settings opens the Settings sheet, whose Close goes back to the menu. The HUD page opens it
   too, without Esc, which is the editor's. Tried by `e2e/phone.spec.ts`.
 - `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off
-  by dotted lines, the Throttle in its three bands; `controls.ts` puts a dot (`.thumb-dot`) under each finger. `mountHud` puts
+  by dotted lines, the Throttle in its three bands; in the game they are invisible, and `controls.ts` lights the Section (or band) under each finger (`.lit`, at `--fx`, `--fy`). `mountHud` puts
   it on a page, places its buttons from the Screen layout and hands back its parts and `place`; the game
   (`src/main.ts`) and the HUD page both mount it, so they draw the same. `hud.css` holds only the look.
 - `screenLayout.ts`, `screenLayout.json`: the Screen layout (decision 0013): where each button sits and
@@ -42,7 +43,7 @@ What is drawn over the game and what the player presses.
   none; `bandMoved` drags one (each band at least a thumb's `SMALLEST.h`), `bandLines` places their
   handles, `bandSlot` says which place holds the Brake. `hud.ts` puts them on the buttons as `data-low`
   and `data-mid`, which `controls.ts` reads. The file keeps each Pad's place and its
-  Sections as shares of it (`pads`), the other parts flat; `parseLayout` reads that and the flat form the
+  Sections as shares of it (`pads`), the other parts flat; the line between ◀ and ▶ is locked in their middle (`steerCentred`, in `filled`; `padDividers` leaves it out); `parseLayout` reads that and the flat form the
   editor sends. Pure: `parseLayout`, `layoutText`, `layoutCss` (its CSS, pads and lines
   too, mirrored too), `shown` (Mirror, its own inverse), `dragged`, `stick`, `overlaps`. `hudLayout.ts` beside `vite.config.ts` saves it (PUT `/api/hud/layout`, through
   the shared `savedJson.ts`); the game reloads with it.

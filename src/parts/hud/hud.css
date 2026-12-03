@@ -9,18 +9,13 @@
  * Where each button sits and how big it is comes from the Screen layout (screenLayout.json, placed on the
  * HUD page's editor), which hud.ts turns into CSS inside the safe area above. Here only the look.
  * Each thumb's controls are one pad (.pad, placed round them by screenLayout.ts), its sections split by
- * dotted lines (which edges, screenLayout.ts too), clear inside with a small name, so the road shows.
+ * dotted lines (which edges, screenLayout.ts too); in the game they are invisible (the end of this sheet).
  */
 .pad { position: fixed; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .3); border-radius: 18px;
   background: rgba(255, 255, 255, .04); pointer-events: none; }
 .area { border-width: 2px; border-color: rgba(255, 255, 255, .3); border-radius: 0; background: transparent;
   font-size: 12px; color: rgba(255, 255, 255, .7); }
 .area.down { filter: none; box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .08); }
-/* The dot under each finger on the controls (controls.ts), dim when it is off every section. */
-.thumb-dot { position: fixed; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 3px rgba(0, 0, 0, .35), 0 0 12px rgba(255, 255, 255, .6);
-  pointer-events: none; z-index: 5; }
-.thumb-dot.off { opacity: .35; }
 .steer { font-size: 26px; }
 /* Throttle and Brake in three bands, the hardest on top, split by dotted lines; lit up to the thumb's band (controls.ts). */
 .throttle, .brake { display: flex; flex-direction: column; place-items: stretch; }
@@ -74,15 +69,17 @@
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
 /*
- * Faint buttons (decision 0011, 2026-12-02): only each Pad's edge shows, faintly, so the road shows
- * through; no names, dotted lines or fill. The dot under the thumb shows where it presses, and the
- * pedals at the bottom how far. Last in the sheet, and a step more particular than the Screen layout's
- * dotted lines, so they win.
+ * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, name, dotted line or fill, so the road
+ * shows through. A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
+ * Section it holds, on the Throttle and the Brake only on its band, so its cut edge shows the line beside
+ * it; the pedals at the bottom show how far. Last in the sheet, and a step more particular than the
+ * Screen layout's dotted lines, so they win.
  */
-.pad { border-color: rgba(255, 255, 255, .14); background: none; }
-.btn.area { border-color: transparent; color: transparent; text-shadow: none; background: none; }
+.pad { border-color: transparent; background: none; }
+.btn.area { border-color: transparent; color: transparent; text-shadow: none; background: none; overflow: hidden; }
 .btn.area.down { box-shadow: none; }
 .band + .band { border-top-color: transparent; }
+.btn.area.lit, .band.lit { background: radial-gradient(70px circle at var(--fx) var(--fy), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
 /*
  * The pedals at the bottom middle, between the Pads, and the Handbrake lever beside them: a guide to how
  * far each is down (pedals.ts sets --down, 0 to 1). Each fills from the bottom and sinks a little.
