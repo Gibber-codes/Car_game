@@ -21,7 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, roadBelow, SAME_LEVEL } from "./place";
+import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, EDGE_LINE_IN, roadBelow, SAME_LEVEL, widthAt } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -60,24 +60,31 @@ const lefts = (path: Path): Point[] => {
  */
 const underAnotherRoad = (place: Place, path: Path, i: number, x: number, y: number) =>
   place.paths.some((other) => {
-    const half = other.width / 2 - 0.05;
     const z = path.heights?.[i] ?? 0;
     return stretches(other).some(([a, b], j) => {
+      const half = widthAt(other, j) / 2 - 0.05;
       // A road passing over or under is not on this one: its paint shows.
       if (Math.abs((other.heights?.[j] ?? 0) - z) > SAME_LEVEL) return false;
       if (other === path) {
         const n = path.points.length;
         const apart = Math.abs(i - j);
-        if ((path.closed ? Math.min(apart, n - apart) : apart) < path.width * 2) return false;
+        if ((path.closed ? Math.min(apart, n - apart) : apart) < widthAt(path, i) * 2) return false;
       }
       return Math.abs(x - a[0]) < half + 2 && Math.abs(y - a[1]) < half + 2 && distanceTo(x, y, a, b) < half;
     });
   });
 
+/** How far left of the centreline, metres: one number all along, or worked out at each point, as on a road that widens. */
+type Off = number | ((k: number) => number);
+const offAt = (off: Off, k: number) => (typeof off === "number" ? off : off(k));
+
+/** Half a path's width at each of its points: where its edge is. */
+const half = (p: Path) => (k: number) => widthAt(p, k) / 2;
+
 interface Band {
   /** The band's left and right edges, metres left of the centreline. */
-  from: number;
-  to: number;
+  from: Off;
+  to: Off;
   /** Whether to lay the piece from point i to i + 1. */
   keep?: (i: number, x: number, y: number) => boolean;
   colour?: (i: number) => Color;
@@ -91,12 +98,13 @@ const ribbon = (path: Path, band: Band, lift: number) => {
   const col: number[] = [];
   for (let i = 0; i < (path.closed ? n : n - 1); i++) {
     const j = (i + 1) % n;
-    const mid = (band.from + band.to) / 2;
+    const mid = (offAt(band.from, i) + offAt(band.to, i)) / 2;
     const [px, py] = path.points[i]!;
     const [lx, ly] = left[i]!;
     if (band.keep && !band.keep(i, px + lx * mid, py + ly * mid)) continue;
-    const corner = (k: number, off: number) => {
+    const corner = (k: number, edge: Off) => {
       const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
+      const off = offAt(edge, k);
       return [x + ax * off, lift + (path.heights?.[k] ?? 0), -(y + ay * off)];
     };
     const a = corner(i, band.to), b = corner(j, band.to), c = corner(j, band.from), d = corner(i, band.from);
@@ -122,7 +130,7 @@ const ribbon = (path: Path, band: Band, lift: number) => {
 const banks = (place: Place, path: Path) => {
   const left = lefts(path);
   const n = path.points.length;
-  const out = path.width / 2 + path.curb;
+  const out = (k: number) => widthAt(path, k) / 2 + path.curb;
   const pos: number[] = [];
   const z = (k: number) => path.heights?.[k] ?? 0;
   for (let i = 0; i < (path.closed ? n : n - 1); i++) {
@@ -131,13 +139,13 @@ const banks = (place: Place, path: Path) => {
     for (const side of [1, -1]) {
       // The piece's middle, at its top, half way down and at its foot: a road beneath any of them cuts it out.
       const mid = (share: number) => {
-        const off = side * (out + (share * BANK_RUN * (z(i) + z(j))) / 2);
+        const off = side * ((out(i) + out(j)) / 2 + (share * BANK_RUN * (z(i) + z(j))) / 2);
         return [(path.points[i]![0] + path.points[j]![0]) / 2 + ((left[i]![0] + left[j]![0]) / 2) * off, (path.points[i]![1] + path.points[j]![1]) / 2 + ((left[i]![1] + left[j]![1]) / 2) * off] as const;
       };
       if ([0.02, 0.5, 1].some((share) => roadBelow(place, path, ...mid(share), (z(i) + z(j)) / 2))) continue;
       const corner = (k: number, foot: boolean) => {
         const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
-        const off = side * (out + (foot ? BANK_RUN * z(k) : 0));
+        const off = side * (out(k) + (foot ? BANK_RUN * z(k) : 0));
         return [x + ax * off, foot ? 0 : z(k), -(y + ay * off)];
       };
       // As the ribbon is wound, so the face looks up: on the left the foot is the further left, on the right the top is.
@@ -345,7 +353,7 @@ const makeGrass = (place: Place) => {
   geometry.rotateX(-Math.PI / 2);
   const wall = place.wall;
   // Every fourth centreline point is near enough for shading.
-  const near = wall ? [] : place.paths.flatMap((p) => p.points.filter((_, i) => i % 4 === 0).map(([x, y]) => [x, y, p.width / 2 + p.curb] as const));
+  const near = wall ? [] : place.paths.flatMap((p) => p.points.filter((_, i) => i % 4 === 0).map(([x, y], i) => [x, y, widthAt(p, i * 4) / 2 + p.curb] as const));
   const position = geometry.getAttribute("position");
   const colours: number[] = [];
   const c = new Color();
@@ -481,8 +489,8 @@ export const makeTrack = (place: Place) => {
   const aprons = place.paths
     .filter((p) => p.apron)
     .map((p) => {
-      const out = p.width / 2 + p.curb + p.grass + p.apron!;
-      return ribbon(p, { from: -out, to: out }, 0.01);
+      const out = (k: number) => half(p)(k) + p.curb + p.grass + p.apron!;
+      return ribbon(p, { from: (k) => -out(k), to: out }, 0.01);
     });
   if (aprons.length) group.add(new Mesh(merge(aprons), concrete()));
   if (bumpers(place).length) group.add(makeBumpers(place));
@@ -493,17 +501,21 @@ export const makeTrack = (place: Place) => {
   const edges = place.paths
     .filter((p) => p.grass > 0)
     .flatMap((p) => {
-      const from = p.width / 2 + p.curb;
-      return [from, -(from + p.grass)].map((f) => ribbon(p, { from: f, to: f + p.grass, keep: clear(p) }, 0.015));
+      // The left grass edge and the right one, each band given right edge first so it faces up.
+      const inner = (k: number) => half(p)(k) + p.curb;
+      return [
+        ribbon(p, { from: inner, to: (k) => inner(k) + p.grass, keep: clear(p) }, 0.015),
+        ribbon(p, { from: (k) => -(inner(k) + p.grass), to: (k) => -inner(k), keep: clear(p) }, 0.015),
+      ];
     });
   if (edges.length) group.add(new Mesh(merge(edges), layer(new MeshLambertMaterial({ color: GRASS_NEAR }), 3)));
 
   // Concrete roads lie just under the tarmac ones, so tarmac shows where they cross.
   const isConcrete = (p: Path) => p.surface === "concrete";
-  const concreteRoads = place.paths.filter(isConcrete).map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.018));
+  const concreteRoads = place.paths.filter(isConcrete).map((p) => ribbon(p, { from: (k) => -half(p)(k), to: half(p) }, 0.018));
   if (concreteRoads.length) group.add(new Mesh(merge(concreteRoads), concrete(3)));
 
-  const roads = place.paths.filter((p) => !isConcrete(p)).map((p) => ribbon(p, { from: -p.width / 2, to: p.width / 2 }, 0.02));
+  const roads = place.paths.filter((p) => !isConcrete(p)).map((p) => ribbon(p, { from: (k) => -half(p)(k), to: half(p) }, 0.02));
   // Seen from beneath too, where a road passes under a raised one.
   const asphalt = roughen(new MeshPhongMaterial({ color: "#232427", specular: "#6b6b6b", shininess: 14, side: DoubleSide }), { grain: 0.5, speckle: 1, sheen: 1 });
   if (roads.length) group.add(new Mesh(merge(roads), layer(asphalt, 4)));
@@ -512,14 +524,14 @@ export const makeTrack = (place: Place) => {
     .filter((p) => p.curb > 0)
     .flatMap((p) =>
       // The left curb and the right one, each band given right edge first so it faces up.
-      [p.width / 2, -(p.width / 2 + p.curb)].map((from) =>
-        ribbon(p, { from, to: from + p.curb, keep: clear(p), colour: (i) => (Math.floor(i / 2) % 2 ? WHITE : RED) }, 0.02),
+      [half(p), (k: number) => -(half(p)(k) + p.curb)].map((from) =>
+        ribbon(p, { from, to: (k) => from(k) + p.curb, keep: clear(p), colour: (i) => (Math.floor(i / 2) % 2 ? WHITE : RED) }, 0.02),
       ),
     );
   if (curbs.length) group.add(new Mesh(merge(curbs), layer(new MeshLambertMaterial({ vertexColors: true }), 4)));
 
   // A tarmac road's paint: a line along each edge, white unless the road says yellow, and white dashes down its middle.
-  const edgeLines = (p: Path) => [1, -1].map((side) => ribbon(p, { from: side * (p.width / 2 - 0.35) - 0.12, to: side * (p.width / 2 - 0.35) + 0.12, keep: clear(p) }, 0.03));
+  const edgeLines = (p: Path) => [1, -1].map((side) => ribbon(p, { from: (k) => side * (half(p)(k) - EDGE_LINE_IN) - 0.12, to: (k) => side * (half(p)(k) - EDGE_LINE_IN) + 0.12, keep: clear(p) }, 0.03));
   const tarmac = place.paths.filter((p) => !isConcrete(p));
   const paint = tarmac.flatMap((p) => {
     const dashed = (i: number, x: number, y: number) => Math.floor(i / 3) % 2 === 0 && clear(p)(i, x, y);
@@ -534,8 +546,8 @@ export const makeTrack = (place: Place) => {
   // A concrete road's paint: yellow dashes along both edges, a metre on, a metre off, hidden under a road over it.
   const dashes = place.paths.filter(isConcrete).flatMap((p) =>
     [1, -1].map((side) => {
-      const edge = side * (p.width / 2 - 0.35);
-      return ribbon(p, { from: edge - 0.12, to: edge + 0.12, keep: (i, x, y) => i % 2 === 0 && clear(p)(i, x, y) }, 0.03);
+      const edge = (k: number) => side * (half(p)(k) - EDGE_LINE_IN);
+      return ribbon(p, { from: (k) => edge(k) - 0.12, to: (k) => edge(k) + 0.12, keep: (i, x, y) => i % 2 === 0 && clear(p)(i, x, y) }, 0.03);
     }),
   );
   const yellow = [...marks, ...dashes, ...tarmac.filter((p) => p.lines === "yellow").flatMap(edgeLines)];

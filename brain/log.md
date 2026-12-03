@@ -1,5 +1,20 @@
 # Log
 
+## 2026-12-03 (DSM-41, a width on each dot; the same cloud session's branch)
+
+Gabriel asked the cloud session to work the map cards and to start DSM-41 at once, though `main` on
+GitHub lacks DSM-42. Test-first, 11 tests: a dot's `More` gains `w` (2 to 40 m, refused otherwise, and on
+grass); `smoothHigh` eases widths as it does heights (given the road's own width for the dots that say
+none) and `pathOf` lays them on the path as `widths`; the roads' grid keeps how much each stretch grows,
+so `surfaceAt` and `heightAt` cost one multiply more; `edgeLine`, `junctionMarks`, `bumpers`, `roadBelow`
+and the track's ribbons, banks and paint read `widthAt`. On the plan a road that widens is a shape, a
+piece to each stretch; one width is still one stroke, so nothing drawn before changes. The Map page finds
+such a road by its width where the pointer is, shows a picked dot's width, and gives a dot added to it
+the width the road has there. `roads.json` gains "test widening" (changes the car's world: a strip of
+tarmac and curb on the concrete, top left; the 8's bumper there is gone, gapped by the road). Seen on
+the plan and in 3D on a throwaway page. 381 tests pass, typecheck clean, the phone tests 47 of 47 (one
+skips itself). Never driven.
+
 ## 2026-12-03 (DSM-47, the Voice; a cloud session's branch `ccr-e18ab3ea-u9fwni`)
 
 Gabriel asked to talk while he records a drive. Test-first: `src/voice.ts` (`createVoice` over a `Mic`, so

@@ -1,6 +1,6 @@
 import "./editor.css";
 import { outlineOf, pathOf, withRoads } from "./drawn";
-import { distanceTo, dotOf, handleAt, heightOf, insideOutline, junctionMarks, moreOf, ownHandle, surfaceAt, type Dot, type Place, type Point } from "./place";
+import { distanceTo, dotOf, handleAt, heightOf, insideOutline, junctionMarks, moreOf, ownHandle, ownWidth, stretches, surfaceAt, widthAt, type Dot, type Place, type Point } from "./place";
 import { pathFacts, planOf } from "./plan";
 import { fewest, joins, MOST_POINTS, MOST_ROADS, NARROWEST, nextName, ROAD_KINDS, WIDEST, widthOf, type Kind, type Road } from "./roads";
 
@@ -65,8 +65,20 @@ const gapTo = (road: Road, [x, y]: Point) => {
   for (let i = closed ? 0 : 1; i < points.length; i++) best = Math.min(best, distanceTo(x, y, points[(i - 1 + points.length) % points.length]!, points[i]!));
   return best;
 };
-/** Whether a thing lies under a spot: a road within half its width (its curb too), a patch inside its outline. */
-const covers = (road: Road, p: Point) => (isGrass(road) ? insideOutline(outlineOf(road), p[0], p[1]) : gapTo(road, p) <= widthOf(road) / 2 + pathOf(road).curb);
+/** Whether a thing lies under a spot: a road within half its width there (its curb too), a patch inside its outline. */
+const covers = (road: Road, p: Point) => {
+  if (isGrass(road)) return insideOutline(outlineOf(road), p[0], p[1]);
+  const path = pathOf(road);
+  if (!path.widths) return gapTo(road, p) <= widthOf(road) / 2 + path.curb;
+  // A road that widens: by the wider end of each stretch, which is within centimetres of the edge.
+  const n = path.points.length;
+  return stretches(path).some(([a, b], i) => distanceTo(p[0], p[1], a, b) <= Math.max(widthAt(path, i), widthAt(path, (i + 1) % n)) / 2 + path.curb);
+};
+/** How a road's width runs, in words: "8 m", or "8 to 11 m" on one that widens. */
+const widthSays = (road: Road) => {
+  const widths = pathOf(road).widths;
+  return widths ? `${+Math.min(...widths).toFixed(1)} to ${m(Math.max(...widths))}` : m(widthOf(road));
+};
 /** Which sides of dot `i` its curve handle shows a knob on: on (1) and back (-1), or the one side an open line's end has. */
 const handleSides = (road: Road, i: number): (1 | -1)[] => (joins(road) ? [1, -1] : i === 0 ? [1] : i === road.through.length - 1 ? [-1] : [1, -1]);
 const hasHandle = (dot: Dot | undefined) => !!dot && !!ownHandle(dot);
@@ -254,7 +266,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
     // Everything on the map, to pick from: the way to a road that lies under another.
     const row = (road: Road) => {
       const fact = facts.find((f) => f.name === road.name);
-      const says = isGrass(road) ? "grass" : `${m(widthOf(road))}${road.kind === "concrete" ? " concrete" : ""}, ${fact?.length ?? "–"} m ${joins(road) ? "round" : "long"}`;
+      const says = isGrass(road) ? "grass" : `${widthSays(road)}${road.kind === "concrete" ? " concrete" : ""}, ${fact?.length ?? "–"} m ${joins(road) ? "round" : "long"}`;
       const inner = `<span class="side-stat-k">${road.name}</span><span class="side-stat-v">${says}</span>`;
       return canSave ? `<button class="side-stat map-row" type="button" data-pick="${road.name}" aria-pressed="${road.name === picked?.road}">${inner}</button>` : `<div class="side-stat">${inner}</div>`;
     };
@@ -291,6 +303,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
         ...sizes,
         stat("Picked dot", picked?.dot === undefined ? "none" : `${picked.dot + 1} of ${road.through.length}`),
         ...(picked?.dot === undefined || !heightOf(road.through[picked.dot]!) ? [] : [stat("Its height", m(heightOf(road.through[picked.dot]!)))]),
+        ...(picked?.dot === undefined || ownWidth(road.through[picked.dot]!) === undefined ? [] : [stat("Its width", m(ownWidth(road.through[picked.dot]!)!))]),
         ...(picked?.dot === undefined ? [] : [stat("Its curve", hasHandle(road.through[picked.dot]) ? `handle ${m(Math.hypot(...handleAt(road.through, picked.dot, joins(road))))}` : "automatic")]),
         `<div class="side-actions">${act("dot", "remove", "Remove the dot", "Del", "ghost", picked?.dot === undefined)}${act("curve", "sync", "Reset the dot's curve", "", "ghost", !hasHandle(road.through[picked?.dot ?? -1]))}${ends}${act("delete", "delete", `Delete the ${what}`, picked?.dot === undefined ? "Del" : "", "ghost danger")}</div>`,
       );
@@ -492,7 +505,12 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
       plan.setPointerCapture(e.pointerId);
     } else if (road && onLine(road, spot)) {
       // A press on the picked thing's line adds a dot there, between the two dots it lies nearest, and drags it.
-      const through = road.through, n = through.length, p = at(e);
+      const through = road.through, n = through.length, spot0 = at(e);
+      // On a road that widens, the new dot is as wide as the road is there, so adding it leaves the road as it was.
+      const widths = isGrass(road) ? undefined : pathOf(road).widths;
+      let nearest = 0;
+      if (widths) pathOf(road).points.forEach((q, k, all) => Math.hypot(q[0] - spot0[0], q[1] - spot0[1]) < Math.hypot(all[nearest]![0] - spot0[0], all[nearest]![1] - spot0[1]) && (nearest = k));
+      const p: Dot = widths ? dotOf(spot0[0], spot0[1], undefined, { w: Math.round(widths[nearest]! * 10) / 10 }) : spot0;
       const gap = (k: number) => distanceTo(p[0], p[1], through[k]!, through[(k + 1) % n]!);
       let best = 0;
       for (let k = 1; k < (joins(road) ? n : n - 1); k++) if (gap(k) < gap(best)) best = k;
