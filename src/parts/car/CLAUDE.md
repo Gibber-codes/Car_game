@@ -9,7 +9,7 @@ The one car: how it drives and how it looks.
   (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver:
   steering, pedals, clutch and the Player's Clutch kick, gears, reverse, Line lock, the Low band's pull-away (the
   clutch slipped at `launchRpm`, the throttle opened to `lowThrottle`, first held under `lowRevCap` in Manual
-  gears, decision 0011's addendum), and its helps: self-aligning steer, the spin guard, the wheelspin limit, on
+  gears, decision 0011's addendum), the free engine revved to a ceiling by the band while the kick or the Handbrake holds the clutch out, and its helps: self-aligning steer, the spin guard, the wheelspin limit, on
   until a Clutch kick, the Handbrake or a Feint lets the rears loose, decision 0012, and road grip, the rears
   held a little better until the Player lets them loose, decision 0014). Its numbers are in `src/tuning.json`.
 - `model.ts`: the low-poly car, built in code from three.js boxes and cylinders (our own, no

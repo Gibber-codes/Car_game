@@ -12,7 +12,7 @@ What is drawn over the game and what the player presses.
   each finger shows only on the Section (or band) it holds, and the clutch's bar is gone.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
   per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default: the right pad is Handbrake, Clutch kick, Throttle)
-  and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The car's `sim/driver.ts`
+  and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The Throttle's bands run across the right pad: on the Clutch kick and the Handbrake beside it, the thumb's band is sent as Throttle and lit alone (`lit-band`). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
   flick (`flickOf`, `FLICK`), how far the Throttle opens by the band the thumb is in (`bandAt`, `gasAt`,

@@ -1,5 +1,25 @@
 # Log
 
+## 2026-12-03 (DSM-39, a hump in a road; branch `dsm-39-hump-in-a-road`, not merged)
+
+Test-first through the four agreed seams. A dot's last item may be an object, `{ "z": 3 }`, so nothing
+guesses by how many numbers a point has; `smoothHigh` eases the height between dots without overshoot;
+`heightAt` answers the ground (the road, then a bank 1.5 out for each metre down); the sim stands the
+car and each wheel on it (`onGround`), with no force from the slope; the view pitches and rolls the car
+to its wheels' ground. 13 new tests, 341 pass, typecheck clean, the phone test 47 of 47. Seen in the
+browser only as a still: the pane was hidden, so driving over it is Gabriel's to try. Another session
+was editing the Driver and the HUD in the same folder, which rode onto this branch uncommitted; this
+commit holds only DSM-39's own changes.
+
+## 2026-12-03 (bands across the right pad; the Handbrake revs)
+
+From Gabriel's sketch: the Throttle's three bands now run across the Clutch kick and the Handbrake too.
+Held on a band, either revs the free engine to that band's ceiling (Low about 4,300, Mid 5,500, High the
+limiter), lit only on that band; let go of the Handbrake onto Throttle and the clutch snaps in like a kick.
+Decision 0011's addendum. A review then kept the band from braking in the Driver's reverse, changing gear
+or starting a Line lock, and read it on each button's own height. 356 tests pass, the phone tests too
+(on port 5232: a DSM-40 worktree held 5212). Not committed.
+
 ## 2026-12-03 (HUD, later in the DSM-36 chat: Steer buttons, light, rulers, arc)
 
 Same chat as the 2026-12-02 HUD entry below, carried on from the phone. All on `main`:

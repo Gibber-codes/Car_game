@@ -1237,6 +1237,43 @@ describe("the Clutch kick", () => {
     expect(held.engine.rpm).toBeGreaterThan(engine.redlineRpm * 0.9);
     expect(Math.max(...run.slice(at(1)).map(rearSlip))).toBeGreaterThan(3);
   });
+
+  it("held on a lower band, it revs less: the right pad's bands run across the kick too", () => {
+    const revs = (throttle: number) => script(() => ({ clutchKick: true, throttle }), 1, 0).at(-1)!.engine.rpm;
+    const low = revs(0.35), mid = revs(0.65), high = revs(1);
+    expect(low).toBeLessThan(mid);
+    expect(mid).toBeLessThan(high);
+    // C alone on the keys, with no band, is the full kick.
+    expect(revs(0)).toBeCloseTo(high, -1);
+  });
+
+  it("its band never brakes in the Driver's reverse, changes gear or holds a Line lock: it only revs", () => {
+    // Backing up, then the kick held on Mid: the same as no kick at all, as before the bands ran across it.
+    const reverse = (kicked: boolean) =>
+      script((t) => (t < 2.5 ? { brake: 1 } : { clutchKick: kicked, throttle: kicked ? 0.65 : 0 }), 3.5, 0);
+    expect(reverse(true)).toEqual(reverse(false));
+    // Stopped, Brake held and the kick on High: no Line lock (the Brake held alone still backs it up, as before).
+    const held = script(() => ({ brake: 1, clutchKick: true, throttle: 1 }), 0.5, 0);
+    expect(held.some((s) => s.driven.lineLock)).toBe(false);
+  });
+});
+
+describe("the Handbrake revs the engine like the Clutch kick (Gabriel, 2026-12-03)", () => {
+  it("held with Throttle at a standstill it revs free, by the band, and the car stays put", () => {
+    const revs = (throttle: number) => script(() => ({ handbrake: 1, throttle }), 1, 0).at(-1)!;
+    const low = revs(0.35), high = revs(1);
+    expect(low.engine.rpm).toBeLessThan(high.engine.rpm);
+    expect(high.engine.clutch).toBe(0);
+    expect(high.speed).toBeLessThan(0.5);
+  });
+
+  it("let go onto Throttle, the clutch snaps back in as after a kick, not gently", () => {
+    const at = (t: number) => Math.round(t * 120);
+    const rearSlip = (s: ReturnType<typeof readSim>) => s.wheels.rearLeft.spin * tuning.car.wheelRadius - s.velocity.forward;
+    const run = script((t) => ({ handbrake: t < 1 ? 1 : 0, throttle: 1 }), 1.3, 0);
+    expect(run[at(1.05)]!.engine.clutch).toBeGreaterThan(0.99);
+    expect(Math.max(...run.slice(at(1)).map(rearSlip))).toBeGreaterThan(3);
+  });
 });
 
 describe("a road car's grip until the Player breaks it loose (decision 0012)", () => {

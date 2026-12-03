@@ -163,3 +163,13 @@ third, or capped Low's speed in every gear (the review of 2026-12-03). All three
   tried the Clutch kick above the Throttle on the HUD page), and **the revs as an arc round the screen's
   bottom corner** beside the Throttle, filled from the bottom toward the edge, red near redline, in
   place of the bar up the Throttle.
+- Then, from a sketch (Gabriel: "the throttle gets revved a little less with each level and id like the
+  hand brake to rev the engine like the clutch"): **the Throttle's bands run across the whole right pad.**
+  On the Clutch kick, and the Handbrake beside it, the band the thumb is in sends that band's Throttle, and
+  the light shows only on that band (`controls.ts`, `lit-band`). With the clutch held out by the kick or the
+  Handbrake, the Driver revs the free engine to a ceiling by the band: Low about 4,300 rpm, Mid about
+  5,500, High the limiter (`driver.ts`, idle plus the range times the square root of the Throttle). Let go
+  of the Handbrake onto Throttle and the clutch snaps in as after a kick. C or Space alone on the keys has
+  no band: the kick is full, the Handbrake revs nothing.
+  That band only revs the engine: it never brakes in the Driver's reverse, changes gear or starts a Line
+  lock (the review of the same day). Each button reads it against its own height.

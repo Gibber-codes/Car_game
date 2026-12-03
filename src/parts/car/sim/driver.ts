@@ -86,7 +86,11 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     sinceShift = 0;
   };
 
-  const lineLock = gear >= 1 && stopped && c.throttle > 0.5 && c.brake > 0.5;
+  // On the phone the Clutch kick and the Handbrake send their band as Throttle (decision 0011's addendum),
+  // which only revs the engine: it never brakes in the Driver's reverse, changes gear or holds a Line lock.
+  // Those read the Throttle pressed for itself.
+  const pressed = c.clutchKick || c.handbrake > 0.5 ? 0 : c.throttle;
+  const lineLock = gear >= 1 && stopped && pressed > 0.5 && c.brake > 0.5;
 
   if (c.manualGears) {
     // The Player's gear: reverse only from first at a standstill, never a downshift the road would over-rev.
@@ -101,11 +105,11 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   }
 
   // Brake held alone at a standstill: after a moment, reverse. Throttle at a standstill: forward again.
-  const brakeAlone = c.brake > 0.5 && c.throttle < 0.5;
+  const brakeAlone = c.brake > 0.5 && pressed < 0.5;
   const stillFor = !c.manualGears && stopped && brakeAlone && gear >= 1 ? was.stillFor + h : 0;
   if (!c.manualGears) {
     if (stillFor >= d.reverseHoldSeconds) shift(-1);
-    if (gear < 0 && stopped && c.throttle > 0.5 && c.brake < 0.5) shift(1);
+    if (gear < 0 && stopped && pressed > 0.5 && c.brake < 0.5) shift(1);
   }
 
   // In the Driver's reverse the Brake button drives backwards and Throttle brakes; in Manual, the pedals stay as they are.
@@ -115,7 +119,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it. In the
   // Driver's reverse it does nothing, since there Throttle is the brake and a snap would dump redline into reverse.
   const kick = c.clutchKick && !swapped;
-  const wantBrake = swapped ? c.throttle : c.brake;
+  const wantBrake = swapped ? pressed : c.brake;
   const drivePedal = swapped ? c.brake : c.throttle;
   // A light Throttle (the Low band). Pulling away from a standstill, until the road turns the engine at
   // launchRpm, the Driver opens the throttle to lowThrottle, so the car gets going briskly instead of
@@ -128,7 +132,16 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const launching = light && gear >= 1 && roadRpm(gear) < d.launchRpm && (stopped || roadRpm(gear) < engine.idleRpm || was.launching);
   const capped = c.manualGears && gear === 1 ? clamp01((d.lowRevCap - rpm) / LOW_EASE) : 1;
   const lowOpen = (launching ? Math.max(drivePedal, d.lowThrottle) : drivePedal) * capped;
-  const wantThrottle = (kick ? 1 : light ? lowOpen : drivePedal) * (1 - guard);
+  // Held on a kick, the engine revs as hard as the band the thumb is in (the right pad's bands run across
+  // all its columns, Gabriel 2026-12-03): less on each band down. C alone on the keys has no band: full.
+  const kickOpen = c.throttle > 0 ? c.throttle : 1;
+  // With the clutch held out by the Player (the kick, or the Handbrake, which dips it), the engine spins
+  // free and any Throttle would reach the limiter, so the Driver revs it to a ceiling set by the band:
+  // it settles at about 4,300 rpm on Low and 5,500 on Mid, and the limiter on High.
+  const freeOpen = kick ? kickOpen : drivePedal;
+  const freeCap = engine.idleRpm + (engine.redlineRpm - engine.idleRpm) * Math.sqrt(clamp01(freeOpen));
+  const free = (kick || c.handbrake > 0.5) && freeOpen < 1 ? clamp01((freeCap - rpm) / LOW_EASE) : freeOpen;
+  const wantThrottle = (kick || c.handbrake > 0.5 ? free : light ? lowOpen : drivePedal) * (1 - guard);
   const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
 
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);
@@ -162,7 +175,11 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     ? clamp01((rpm - d.launchRpm) / LAUNCH_BAND + 0.5)
     : Math.max(clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm)), rolling);
   const dump = clamp01((rpm - d.burnoutRpm + 500) / 1000);
-  const letGo = !kick && was.kickHeld;
+  // The Handbrake dips the clutch as the kick does, so with Throttle (its band, on the phone) the engine
+  // revs free; let go onto Throttle, the clutch snaps back in as it does after a kick (Gabriel, 2026-12-03:
+  // "id like the hand brake to rev the engine like the clutch").
+  const handLetGo = c.handbrake < 0.5 && was.handbrake > 0.5 && gear >= 1;
+  const letGo = (!kick && was.kickHeld) || handLetGo;
   // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in
   // with no jolt; or to idle, where the road turns the engine slower than it idles and they fall no further;
   // or until the pedal that drives is pressed (Brake, once the Driver has put it in reverse).

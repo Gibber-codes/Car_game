@@ -209,6 +209,29 @@ test("the Throttle has three bands, Low, Mid and High, and a thumb slid between 
   await expect.poll(gas).toBe(0);
 });
 
+test("the Throttle's bands run across the Clutch kick and the Handbrake: each sends its band, lit only on that band", async ({ page }) => {
+  await page.goto("/");
+  const touch = await fingers(page);
+  for (const id of ["clutch-kick", "handbrake"]) {
+    const el = page.getByTestId(id);
+    const box = (await el.boundingBox())!;
+    const gas = async () => (await game(page)).controls.throttle;
+    await touch.press(1, id);
+    await expect.poll(gas).toBe(MID);
+    // Lit only between the Mid band's lines, not the whole button.
+    await expect(el).toHaveClass(/(^| )lit-band( |$)/);
+    expect(Number.parseFloat(await el.evaluate((e) => e.style.getPropertyValue("--lt")))).toBeGreaterThan(box.height * 0.2);
+    await touch.nudge(1, 0, box.height / 3);
+    await expect.poll(gas).toBeLessThan(MID);
+    expect(await gas()).toBeGreaterThan(0);
+    await touch.nudge(1, 0, -box.height * 0.66);
+    await expect.poll(gas).toBe(1);
+    await touch.lift(1);
+    await expect.poll(gas).toBe(0);
+    await expect(el).not.toHaveClass(/(^| )lit( |$)/);
+  }
+});
+
 test("a light shows under each finger, only on the section or band it holds, and goes when it lifts", async ({ page }) => {
   await page.goto("/");
   const touch = await fingers(page);
@@ -391,7 +414,8 @@ test("one thumb slides between Brake, Throttle and the Clutch kick", async ({ pa
   await touch.slide(1, "throttle");
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: 0, throttle: MID });
   await touch.slide(1, "clutch-kick");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: 0, clutchKick: true });
+  // The Throttle's bands run across the right pad: on the kick, its middle is Mid (decision 0011's addendum).
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: MID, clutchKick: true });
   await touch.lift(1);
   await expect.poll(async () => (await game(page)).controls).toMatchObject({ brake: 0, throttle: 0, clutchKick: false });
 });
@@ -422,7 +446,7 @@ test("on a fresh phone the Brake is above the steering and the right pad is Hand
   await touch.slide(1, "brake");
   await touch.press(2, "throttle");
   await touch.slide(2, "handbrake");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: 0, handbrake: 1 });
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ throttle: MID, handbrake: 1 });
   expect((await game(page)).controls.brake).toBeGreaterThan(0);
   await touch.lift(1);
   await touch.lift(2);
@@ -635,7 +659,8 @@ test("the Clutch kick button: held, it dips the clutch and revs; slid down onto 
   await page.goto("/");
   const touch = await fingers(page);
   await touch.press(1, "clutch-kick");
-  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: true, throttle: 0 });
+  // Pressed at its middle, the kick sends the Mid band, and the engine revs to its ceiling, about 5,500.
+  await expect.poll(async () => (await game(page)).controls).toMatchObject({ clutchKick: true, throttle: MID });
   await expect.poll(async () => (await game(page)).snapshot.engine.clutch).toBe(0);
   await expect.poll(async () => (await game(page)).snapshot.engine.rpm, { timeout: 5000 }).toBeGreaterThan(5000);
   await touch.slide(1, "throttle");

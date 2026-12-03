@@ -1,6 +1,13 @@
 import type { Controls } from "../car/sim";
 import { bandAt, brakeAt, fillAt, FLICK, flickOf, gasAt, pick, steerAt, THIRDS, type Bands, type Sample } from "./thumb";
 
+/** The band a thumb at height `y` is in on a box cut at `lines`, as its top and bottom on the screen, px. */
+const bandSpan = (r: Pick<DOMRect, "top" | "bottom" | "height">, y: number, lines: Bands) => {
+  const line = (share: number) => r.bottom - (r.height * share) / 100;
+  const band = bandAt(r, y, lines);
+  return band === "low" ? { top: line(lines.low), bottom: r.bottom } : band === "mid" ? { top: line(lines.mid), bottom: line(lines.low) } : { top: r.top, bottom: line(lines.mid) };
+};
+
 /** A banded button's lines, as the HUD placed them on it (`data-low`, `data-mid`), else thirds. */
 const linesOf = (el: HTMLElement): Bands => ({ low: Number(el.dataset.low ?? THIRDS.low), mid: Number(el.dataset.mid ?? THIRDS.mid) });
 
@@ -12,32 +19,47 @@ const linesOf = (el: HTMLElement): Bands => ({ low: Number(el.dataset.low ?? THI
  * lifts, so a second never cancels the first. `onFlick` hears each Gear flick (a swipe up or down
  * ended by lifting the thumb) and the side it was on.
  */
-const thumbs = (sides: () => HTMLElement[][], onFlick: (side: number, way: "up" | "down") => void) => {
+const thumbs = (
+  sides: () => HTMLElement[][],
+  onFlick: (side: number, way: "up" | "down") => void,
+  linesFor: (el: HTMLElement) => Bands | null = () => null,
+) => {
   // Each finger, latest down last: its side, the button it holds, its latest moves for the flick.
   const fingers = new Map<number, { side: number; on: HTMLElement | null; slid: boolean; since: number; path: Sample[] }>();
   const every = sides().flat();
   const holding = () => new Set([...fingers.values()].map((f) => f.on));
   // A light under each finger, only on the section it holds (on the Throttle and the Brake, only its
   // band), so the light's cut edge shows the line it is beside; the pads themselves are invisible.
+  // A button that takes the Throttle's band lines with no bands of its own (the Clutch kick and the
+  // Handbrake, `linesFor`) is lit only between the lines of the band the finger is in, measured on its own
+  // box (`--lt`, `--lb`, hud.css).
   const lit = new Set<HTMLElement>();
   const light = () => {
-    const now = new Map<HTMLElement, Sample>();
+    const now = new Map<HTMLElement, { at: Sample; cut: { top: number; bottom: number } | null }>();
     for (const f of fingers.values()) {
       const at = f.path.at(-1);
       if (!f.on || !at) continue;
-      const band = [...f.on.querySelectorAll<HTMLElement>(".band")].find((b) => {
+      const within = (b: HTMLElement) => {
         const r = b.getBoundingClientRect();
         return at.y >= r.top && at.y < r.bottom;
-      });
-      now.set(band ?? f.on, at);
+      };
+      const band = [...f.on.querySelectorAll<HTMLElement>(".band")].find(within);
+      const lines = band ? null : linesFor(f.on);
+      const cut = lines ? bandSpan(f.on.getBoundingClientRect(), at.y, lines) : null;
+      now.set(band ?? f.on, { at, cut });
     }
-    for (const el of lit) if (!now.has(el)) el.classList.remove("lit");
+    for (const el of lit) if (!now.has(el)) el.classList.remove("lit", "lit-band");
     lit.clear();
-    for (const [el, at] of now) {
+    for (const [el, { at, cut }] of now) {
       const r = el.getBoundingClientRect();
       el.style.setProperty("--fx", `${Math.round(at.x - r.left)}px`);
       el.style.setProperty("--fy", `${Math.round(at.y - r.top)}px`);
+      if (cut) {
+        el.style.setProperty("--lt", `${Math.round(Math.max(cut.top - r.top, 0))}px`);
+        el.style.setProperty("--lb", `${Math.round(Math.max(r.bottom - cut.bottom, 0))}px`);
+      }
       el.classList.add("lit");
+      el.classList.toggle("lit-band", cut !== null);
       lit.add(el);
     }
   };
@@ -198,6 +220,9 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     showSides(b.mirror.checked);
   });
 
+  // The Throttle's bands run across the whole right pad (Gabriel, 2026-12-03): on the Clutch kick, and the
+  // Handbrake beside it, the band the thumb is in sets how hard the engine revs, as on the Throttle.
+  const banded = () => (brakeHands ? [b.throttle, b.clutchKick, b.handbrake] : [b.throttle, b.clutchKick]);
   const HANDS = 0;
   // Each Gear flick is owed to the game as one read with the shift on, then one with it off, so the
   // Driver sees a fresh press for every flick, however long the frames.
@@ -211,6 +236,7 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     (side, way) => {
       if (side === HANDS && manual) owed[way]++;
     },
+    (el) => (banded().includes(el) && el !== b.throttle ? linesOf(b.throttle) : null),
   );
   // Steering is two buttons, on and off like A and D on a keyboard: ◀ full left, ▶ full right. On the
   // Brake above them (Brake with the steering), by which side of their middle line the thumb is.
@@ -233,10 +259,12 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
   // How far the thumb opens the Throttle by the band it is in, shown as the button's fill up to that band.
   const gas = () => {
-    const y = touch.heightOn(b.throttle);
+    const on = touch.latest(banded());
+    const y = on ? touch.heightOn(on) : null;
     const lines = linesOf(b.throttle);
-    const open = y === null ? 0 : gasAt(b.throttle.getBoundingClientRect(), y, lines);
-    const band = y === null ? null : bandAt(b.throttle.getBoundingClientRect(), y, lines);
+    // Each button's own box: the Clutch kick or the Handbrake need not stand as tall as the Throttle.
+    const open = y === null || !on ? 0 : gasAt(on.getBoundingClientRect(), y, lines);
+    const band = y === null || on !== b.throttle ? null : bandAt(b.throttle.getBoundingClientRect(), y, lines);
     b.throttle.style.setProperty("--gas", band === null ? "0%" : fillAt(band, lines));
     return open;
   };
