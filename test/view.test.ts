@@ -4,7 +4,7 @@ import { figureEight, type Place } from "../src/parts/map/place";
 import { createSim, readSim, stepSim } from "../src/parts/car/sim";
 import tuning from "../src/tuning.json";
 import { createScene, MAX_TURN_PER_FRAME } from "../src/view/scene";
-import { makeTrack, tyreStacks } from "../src/parts/map/track";
+import { BARRIER_HIGH, makeTrack, tyreStacks } from "../src/parts/map/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
 const at = (x: number, y: number, yaw: number) => readSim(createSim(tuning, figureEight, { x, y, yaw, speed: 10 }));
@@ -205,6 +205,21 @@ describe("a raised road in the 3D view (DSM-39)", () => {
     expect(noseOverTail(-40)).toBeCloseTo(0, 5);
   });
 
+  it("a raised road has a concrete barrier standing along each edge, and a road on the ground has none (DSM-42)", () => {
+    const walls = makeTrack(plateau).group.getObjectByName("barriers") as Mesh;
+    const at = walls.geometry.getAttribute("position");
+    const tops = Array.from({ length: at.count }, (_, v) => v).filter((v) => at.getY(v) > 3.5);
+    // Its top is `BARRIER_HIGH` over the road, 3 m up, and it stands from the road's 20 m edge outward, on both sides.
+    expect(tops.length).toBeGreaterThan(100);
+    for (const v of tops) {
+      expect(at.getY(v)).toBeCloseTo(3 + BARRIER_HIGH, 3);
+      expect(Math.abs(at.getZ(v))).toBeGreaterThanOrEqual(20 - 1e-6);
+      expect(Math.abs(at.getZ(v))).toBeLessThan(20.5);
+    }
+    expect(tops.some((v) => at.getZ(v) > 0) && tops.some((v) => at.getZ(v) < 0)).toBe(true);
+    expect(makeTrack(figureEight).group.getObjectByName("barriers")).toBeUndefined();
+  });
+
   it("the road's surface is laid at its height, with a bank down to the ground beside it", () => {
     const { group } = makeTrack(plateau);
     const ys: number[] = [];
@@ -240,6 +255,8 @@ describe("a raised road in the 3D view (DSM-39)", () => {
     let deckSide = -1;
     group.traverse((o) => {
       const mesh = o as Mesh;
+      // The barriers stand on the road's edge at 6 m too, and carry on over the lane: they are not bank.
+      if (mesh.name === "barriers") return;
       const at = mesh.geometry?.getAttribute("position");
       for (let v = 0; at && v < at.count; v++) {
         if (Math.abs(at.getY(v) - 6.02) < 0.001) deckSide = (mesh.material as { side: number }).side;

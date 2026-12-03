@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
+import { barriers, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -324,6 +324,14 @@ describe("the Track's test flyover (DSM-40, until the Stadium's 8 replaces the T
     expect(heightAt(theTrack, -50, 0)).toBe(0);
     expect(surfaceAt(theTrack, 0, 0, 0)).toBe("tarmac");
   });
+
+  it("has a barrier along each edge for a car up on it (it is 8 m wide), and none for a car on the 8 beneath (DSM-42)", () => {
+    expect(pastBarrier(theTrack, 0, 4.3, 4.5).depth).toBeCloseTo(0.3, 1);
+    expect(pastBarrier(theTrack, 0, -4.3, 4.5).depth).toBeCloseTo(0.3, 1);
+    expect(pastBarrier(theTrack, 0, 0, 4.5).depth).toBeLessThan(0);
+    expect(pastBarrier(theTrack, 0, 4.3, 0).depth).toBeLessThan(0);
+    expect(barriers(theTrack).length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe("a road over a road (DSM-40)", () => {
@@ -379,5 +387,77 @@ describe("a road over a road (DSM-40)", () => {
     // On the ground, two roads that cross still break each other's lines.
     const flat = withRoads(field, [under, { ...over, through: [[0, -80], [0, 80]] }]);
     expect(edgeLines(flat, flat.paths[1]!).length).toBeGreaterThan(2);
+  });
+
+  describe("barriers at their own height (DSM-42)", () => {
+    /** How far into something solid a car at height z is at (x, y), and the way it is pushed back. */
+    const hit = (x: number, y: number, z: number, at: Place = place) => pastBarrier(at, x, y, z);
+
+    it("a raised road has a barrier along each edge, for a car up on it and not for one on the ground beneath", () => {
+      // The flyover is 12 m wide and 6 m up here: 30 cm past its right edge, and its left.
+      const right = hit(6.3, 10, 6), left = hit(-6.3, 10, 6);
+      expect(right.depth).toBeCloseTo(0.3, 1);
+      expect([right.nx, right.ny]).toEqual([expect.closeTo(-1, 2), expect.closeTo(0, 2)]);
+      expect(left.depth).toBeCloseTo(0.3, 1);
+      expect(left.nx).toBeCloseTo(1, 2);
+      expect(hit(6.3, 10, 0).depth).toBeLessThan(0);
+      // On the road itself, up or under, nothing is in the way.
+      expect(hit(0, 10, 6).depth).toBeLessThan(0);
+      expect(hit(0, 0, 0).depth).toBeLessThan(0);
+      expect(hit(5.5, 0, 6).depth).toBeLessThan(0);
+    });
+
+    it("a car well past the edge is still held, so one thrown at it never comes out the far side", () => {
+      expect(hit(8, 10, 6).depth).toBeCloseTo(2, 1);
+    });
+
+    it("the foot of a bank stops a car on the ground, pushing it back out, and not a car up on the road", () => {
+      // At y = 10 the road is 6 m up, so its bank's foot is 9 m out from its edge: x = 15.
+      const foot = hit(14.6, 10, 0);
+      expect(foot.depth).toBeCloseTo(0.4, 1);
+      expect(foot.nx).toBeCloseTo(1, 2);
+      expect(hit(15.5, 10, 0).depth).toBeLessThan(0);
+      expect(hit(14.6, 10, 6).depth).toBeLessThan(0);
+    });
+
+    it("where the lane cuts through the bank and passes under, it has a wall each side, and none out in the open", () => {
+      // The lane is 8 m wide: 30 cm past its edge, in the bank (x = 9) and under the road (x = 0).
+      for (const x of [9, 0, -9]) {
+        const wall = hit(x, 4.3, 0);
+        expect(wall.depth).toBeCloseTo(0.3, 1);
+        expect(wall.ny).toBeCloseTo(-1, 2);
+        expect(hit(x, -4.3, 0).ny).toBeCloseTo(1, 2);
+      }
+      expect(hit(40, 4.3, 0).depth).toBeLessThan(0);
+      // The bank's foot is open where the lane runs through it.
+      expect(hit(14.6, 0, 0).depth).toBeLessThan(0);
+      expect(hit(14.6, 3, 0).depth).toBeLessThan(0);
+    });
+
+    it("a barrier leaves a gap where a road joins at the same height", () => {
+      const ramp: Road = { name: "asphalt road 2", kind: "asphalt", width: 8, through: [[0, 10, { z: 6 }], [30, 10, { z: 6 }], [70, 10]] };
+      const joined = withRoads(field, [under, over, ramp]);
+      expect(hit(6.3, 10, 6, joined).depth).toBeLessThan(0);
+      expect(hit(6.3, 12, 6, joined).depth).toBeLessThan(0);
+      // Clear of the join it still stands, as does the other side.
+      expect(hit(6.3, -10, 6, joined).depth).toBeCloseTo(0.3, 1);
+      expect(hit(-6.3, 10, 6, joined).depth).toBeCloseTo(0.3, 1);
+      // And the ramp has its own, up where it is raised.
+      expect(hit(20, 14.3, 6, joined).depth).toBeCloseTo(0.3, 1);
+    });
+
+    it("a road under a metre up has none: its low bank is driven over, as the test hump's shoulders are", () => {
+      const low: Road = { name: "asphalt road 3", kind: "asphalt", width: 10, through: [[-40, 0], [0, 0, { z: 0.8 }], [40, 0]] };
+      const at = withRoads(field, [low]);
+      expect(hit(0, 5.3, 0.8, at).depth).toBeLessThan(0);
+      expect(hit(0, 6, 0, at).depth).toBeLessThan(0);
+    });
+
+    it("on flat ground, and with no car's height given, nothing changes: only the tyre wall and the bumpers", () => {
+      const flat = withRoads(field, [under, { ...over, through: [[0, -80], [0, 80]] }]);
+      expect(barriers(flat)).toEqual([]);
+      expect(pastBarrier(flat, 6.3, 10).depth).toBeLessThan(0);
+      expect(barriers(place).length).toBeGreaterThan(0);
+    });
   });
 });

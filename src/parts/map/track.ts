@@ -21,7 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, roadBelow, SAME_LEVEL } from "./place";
+import { barriers, BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, roadBelow, SAME_LEVEL } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -149,6 +149,34 @@ const banks = (place: Place, path: Path) => {
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.computeVertexNormals();
   return geometry;
+};
+
+/** How high a raised road's barrier stands over the road, and how thick it is drawn, metres. */
+export const BARRIER_HIGH = 0.8;
+const BARRIER_THICK = 0.3;
+
+/**
+ * The barriers along the raised roads' edges (the map's `barriers`), each a plain concrete wall standing
+ * on the road's edge, outward from it: its face to the road, its top and its back.
+ */
+const makeBarriers = (place: Place) => {
+  const pos: number[] = [];
+  for (const { line, heights, outward } of barriers(place)) {
+    const corner = (k: number, out: number, up: number) => [line[k]![0] + outward[k]![0] * out, heights[k]! + up, -(line[k]![1] + outward[k]![1] * out)];
+    for (let i = 0; i + 1 < line.length; i++) {
+      const j = i + 1;
+      const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      quad(corner(i, 0, 0), corner(j, 0, 0), corner(j, 0, BARRIER_HIGH), corner(i, 0, BARRIER_HIGH));
+      quad(corner(i, 0, BARRIER_HIGH), corner(j, 0, BARRIER_HIGH), corner(j, BARRIER_THICK, BARRIER_HIGH), corner(i, BARRIER_THICK, BARRIER_HIGH));
+      quad(corner(i, BARRIER_THICK, BARRIER_HIGH), corner(j, BARRIER_THICK, BARRIER_HIGH), corner(j, BARRIER_THICK, 0), corner(i, BARRIER_THICK, 0));
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ color: "#b9b7b0", side: DoubleSide }));
+  mesh.name = "barriers";
+  return mesh;
 };
 
 /** Lays flat layers in order: each one drawn over the ones before it without flicker at a distance. */
@@ -488,6 +516,7 @@ export const makeTrack = (place: Place) => {
   if (bumpers(place).length) group.add(makeBumpers(place));
   const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0)).map((p) => banks(place, p));
   if (raised.length) group.add(new Mesh(merge(raised), concrete()));
+  if (barriers(place).length) group.add(makeBarriers(place));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
   const edges = place.paths
