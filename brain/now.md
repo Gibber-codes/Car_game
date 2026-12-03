@@ -7,7 +7,46 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**Tyre smoke and tyre marks, 2026-12-02 (DSM-35, `main`, committed, not pushed):** any tyre that slides on
+**The HUD page draws the phone as the game has it, 2026-12-02 (DSM-36 fix, `main`, 1bae765, pushed and live on Netlify with the uncommitted `screenLayout.json`):** the
+editor left out the iPhone's safe area (47 px each side and 21 px at the foot on an iPhone 14), so the
+game squeezed the layout where the editor didn't; and a Style guide rule pushed every frame but the first
+32 px below its button. Both fixed; the Gauges keep inside the safe area too; "This phone" appears when
+`/hud.html` is opened on a phone. Next: Gabriel re-places the buttons on `/hud.html` and tries the game.
+
+**Pause menu, 2026-12-02 (DSM-38, `main`, 4b68cbb, pushed, card in review):** one pause
+button (or Esc) freezes the game and opens Resume, Reset car, Record and Settings; the top row's three
+buttons are one `pause` part in the layout. Next: Gabriel tries it on his phone.
+
+**Pads as objects, 2026-12-02 (DSM-37, `main`, 4e515c0, committed with the one-pad-per-thumb work, pushed, card in review):** on `/hud.html` a press on
+any Section moves its whole Pad, the Pad's rim sizes it, and each dotted Divider is dragged to size the
+Sections either side, and the Throttle's and the Brake's band lines drag too, the game pressing by them (decision 0013's addendum). `screenLayout.json` now keeps each Pad's place and its
+Sections as shares of it; Gabriel's places are unchanged. Next: Gabriel tries it on `/hud.html`.
+
+**One pad per thumb, 2026-12-02 (`main`, committed with DSM-37 and pushed, no card):** each side is one pad of dotted sections
+with a dot under the finger; steering is a slider by the dot's place across; the Brake above the steering
+brakes in three levels and steers (Brake with the steering on by default); the Throttle has Low 35%, Mid 65%
+and High full; the Clutch kick is smaller; revs run up the Throttle, the clutch up the left pad; Low pulls
+away now (decision 0011). Reviewed and fixed with DSM-37. Next: Gabriel fixes his layout's overlaps (the
+Brake runs under the pause button) and answers whether the Clutch kick moves left.
+
+**The HUD editor, 2026-12-02 (DSM-36, `main`, card in review):** on the dev server `/hud.html` places and
+sizes every button (the six areas, Reset car, Settings, Record) on a phone-shaped screen, saved to
+`src/parts/hud/screenLayout.json`, which the game reads (decision 0013). Next: Gabriel places them by eye
+and tries the game on his phone; then Button size, the Gauges and the Drift meter.
+
+**Throttle feather, areas and donuts, 2026-12-02 (`main`, 5d2295b, 5d67c38, 5bf4969, 2ddefaf, pushed):**
+the Throttle's gas follows the thumb's height (10% to full), the controls are see-through areas on the
+outer 36% of each side, and donuts in first no longer bog (decisions 0011 and 0012). Next: Gabriel records
+a donut on his phone; the 10% floor and the 36% width are first guesses; the spin guard's 70% trim past 45°
+is untouched.
+
+**Recordings, 2026-12-02 (DSM-6, `main`, b189f48, pushed, card in review):** Record (in the pause
+menu since DSM-38; V on a keyboard) saves a drive to `recordings/` on the computer, only on the dev
+server (:5211, from the PC or the phone); Netlify says "Not saved". Next: Gabriel records a drive on the
+computer and on the phone, and tells Claude what felt wrong; `/code-review` the upload endpoint
+(`recordings.ts`); a reader or Rerun tool is DSM-10.
+
+**Tyre smoke and tyre marks, 2026-12-02 (DSM-35, `main`, 62ecdf0 and 5bb020f, pushed and live on Netlify):** any tyre that slides on
 tarmac or concrete (a Drift, a Burnout, the Handbrake, a locked Brake) puffs soft white smoke and lays a
 black mark; nothing on grass yet. Marks stay through Reset, the oldest wiped past 4,096 pieces (about
 1.5 km); at most 96 puffs. Drawn only (`src/parts/car/effects.ts`, `effectsView.ts`): the sim is untouched.
@@ -15,16 +54,17 @@ Not seen on a real phone, so the frame rate there is unmeasured; the numbers are
 turns no longer smoke the fronts (the rule now needs rubber sliding at 4.5 m/s or more), and the steering
 no longer ploughs them: the lock does not shrink with speed any more, the fronts just turn `steerGripDeg`
 past where they travel (`steerFullLockSpeed` is 1 m/s, a crawl's floor), and the Driver's helps begin at their
-own `helps.fromSpeed` (decision 0012's addenda), committed and not pushed. Open: a full-lock turn below about
-18 km/h still loses its speed, which a probe pins on the locked diff (see the log). Next: Gabriel drives it
-on his phone.
+own `helps.fromSpeed` (decision 0012's addenda). Open: a full-lock turn below about
+18 km/h still lost its speed when this was measured, which a probe pinned on the locked diff (see the log);
+2ddefaf, from another chat, has since eased the wheelspin limit at a crawl, and it is not re-measured.
+Next: Gabriel drives it on his phone.
 
 **How work lands now (2026-12-01):** the base folder stays on `main`, where the game runs on
 :5211. `/proj-control drift-sim` starts a chat per job in a short-lived worktree and merges each into
 `main`; "promote" tags `v1`, `v2`… and moves a `public` branch (none yet). The `dev` branch and the
 `design` worktree are gone (gibber-hub decision 0039). The hub's Workflow item on the rail shows it.
 
-**The map is drawn on the Map page, 2026-12-02 (`main`, committed, not pushed, no card):** on the dev server
+**The map is drawn on the Map page, 2026-12-02 (`main`, committed 0701cdc and pushed, no card):** on the dev server
 `/map.html` is a full-window map editor after GibberForge's Terrain screen (tools floating over the
 map, a side pane, undo and redo, zoom and slide). The whole map is data in
 `src/parts/map/roads.json`, which the game drives as `theTrack`: every road (the 8, the Drift course
@@ -43,23 +83,24 @@ for what is open; noted on DSM-18.
 gabinatorislucky's team. Not automatic: `npx netlify-cli deploy --prod` from this folder on `main`
 puts it up (`netlify.toml` builds `dist/`); the folder's link is `.netlify/state.json`, ignored by git.
 
-**Deployed 2026-12-02:** 0c8eda4 and 9dddc73 are live on Netlify (not pushed to GitHub), and the
+**Deployed 2026-12-02:** 0c8eda4 and 9dddc73 are live on Netlify (pushed to GitHub the same day), and the
 deploy carried the map-editor changes then uncommitted in the folder.
 
-**Car feel, 2026-12-02 (9dddc73, `main`, not pushed, live on Netlify;
+**Car feel, 2026-12-02 (9dddc73, review fixes 9e25bd6 and f13b1ba; pushed and live on Netlify;
 [decision 0012](decisions/0012-road-grip-until-broken-loose.md)):** a road car's grip until a Clutch
 kick, the Handbrake or a Feint (steering swung across at speed on Throttle) breaks it loose; a traction
 help ends the burnout on every pull-away; the lock follows the car round (no more taper, see above); the body rolls, squats and dives. All
-numbers are first guesses (decision 0012 lists them). 198 unit and 36 phone tests pass. Next: feel it
-on the phone and tune, then push.
+numbers are first guesses (decision 0012 lists them). A Feint needs only a moment the other way; a
+slide counts only rolling forward. 212 unit and 37 phone tests pass. Next: feel it on the phone and tune.
 
-**One thumb per side, 2026-12-01 (09d445f, then 0c8eda4 2026-12-02; `main`, not pushed, live on Netlify;
+**One thumb per side, 2026-12-01 (09d445f, then 0c8eda4 2026-12-02; pushed and live on Netlify;
 [decision 0011](decisions/0011-one-thumb-per-side.md)):** left thumb steers (◀ ▶, Handbrake across them),
 right thumb works the pedals (Throttle, Brake, Clutch kick above); a thumb slides between its own side's
 buttons; with Manual gears (now on by default), flick up or down on the steering side and lift to shift
 (▲ ▼ gone). A Settings switch, **Mirror**, puts the steering under the right thumb. 198 unit and 36
 phone tests pass. Not felt on a real iPhone: the flick distance, speed and button forgiveness are first
-guesses. Next: try it on the phone, tune, then deploy and push.
+guesses; a thumb slid up onto the Handbrake holds it after 150 ms, so a flick never pulls it. Next:
+try it on the phone and tune.
 
 **Phone fixes live, 2026-12-01 (9299d88, `main`, pushed, deployed):** no pinch, double-tap or
 long-press zoom on iPhone (`src/noZoom.ts`), and the game installs to the home screen and plays offline

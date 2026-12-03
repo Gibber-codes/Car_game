@@ -1,5 +1,94 @@
 # Log
 
+## 2026-12-02 (the HUD page draws the phone's safe area; DSM-36 fix, pushed and deployed)
+
+Gabriel said the HUD editor didn't look like the game on his phone. Two causes, fixed in 1bae765 (`main`,
+pushed, live on Netlify):
+- The editor drew the full screen; the game keeps buttons out of the iPhone's safe area (47 px each side,
+  21 px at the foot on an iPhone 14). The editor now shades those strips and places buttons inside them.
+- A Style guide rule (`.section + .section`, `pages.css`) pushed every frame but the first 32 px down, so
+  frames sat below their buttons. Fixed in `editor.css`.
+- Also: the Gauges stay inside the safe area; iPhone 15/16 and 16 Pro sizes; a "This phone" choice on the
+  phone's own `/hud.html`. Checked on the PC only, not a real phone. 304 unit and 40 phone tests pass.
+- Deploy: `npx netlify-cli` failed on an npm cache lock (ECOMPROMISED), so netlify-cli was installed in the
+  session's scratchpad. The deploy took the uncommitted `screenLayout.json` too. Note added on DSM-36.
+
+## 2026-12-02 (Pads as objects, draggable bands, a pause menu; a chat started from gibber-hub, DSM-37 and DSM-38)
+
+Committed on `main` (fast-forward to 4b68cbb, branches deleted) and **pushed** (5bb020f..4b68cbb, which
+also carried the five earlier unpushed commits: the Throttle feather, the areas, donuts, Recordings and the
+HUD editor):
+- **DSM-37 (4e515c0):** a Pad is one object: dragging a Section moves its Pad, the rim grips size it, and
+  each dotted Divider is dragged to size the Sections either side (a grab strip on a phone).
+  `screenLayout.json` now keeps each Pad's place and its Sections as shares of the Pad. Throttle and Brake
+  band lines drag too and the game presses and fills by them (`bands` in the file, thirds by default; a band
+  never gets smaller than a thumb). Glossary: Pad, Section, Divider, Band ("barrier" stays the tyre wall).
+  Decision 0013 has an addendum. A `/code-review` found six small issues; all fixed.
+- **DSM-38 (4b68cbb):** one pause button holds Reset car, Record and Settings and freezes the game (Esc
+  opens it too); the three top buttons became one `pause` part in the layout. The new phone tests caught
+  a real bug: `main.ts` still had its own Record listener, so one press started and stopped a recording.
+- 304 unit and 44 phone tests pass. Gabriel's layout overlaps (Brake under the top row) were left as saved.
+
+## 2026-12-02 (one pad per thumb: brake levels, throttle bands, steering slider, gauges; a chat started from gibber-hub, no card)
+
+Gabriel's asks, over one chat; all uncommitted in the folder, on `main`:
+- **Brake above the steering steers** (and, with a thumb's height, brakes harder): then three levels like the
+  Throttle. **Brake with the steering is now on by default.**
+- **Dotted sections, a dot under each finger, Throttle in Low / Mid / High** (35%, 65%, full: normal driving,
+  drifting, burnouts); the Clutch kick about half its old height. Each side is one pad of touching sections.
+- **Steering is a slider:** how far across ◀ ▶ (or the Brake above) the dot is sets the lock; the middle is
+  straight, so a press in the middle of ◀ is now about half lock.
+- **Gauges:** the revs are a bar up the Throttle's outer edge, a blue clutch bar up the left pad's.
+- **Low throttle wouldn't pull away** (the clutch slipped at about 6%): on a light Throttle (under half, no
+  brake) the Driver now lets the clutch out fully once rolling. 2.4 m/s after 2 s, was 1.1; new sim test.
+- **HUD editor:** a picked button's whole edge is a grip; a line shared by two buttons resizes both, the
+  pad's outer edge the whole pad, Alt one alone.
+- The Drift meter phone test was flaky (reads the angle after the peak); made it wait for the peak.
+279 unit and 43 phone tests pass. Noted in decision 0011, the HUD note and the glossary. His saved layout
+has three overlaps (Brake under Reset car and Record; Throttle over the Clutch kick); left as he saved it.
+Open: should the Clutch kick move to the left pad, or only its gauge? First guesses: the 35% and 65%, the
+15% to 85% brake range, the straight band. `/code-review` first; nothing committed.
+
+## 2026-12-02 (Throttle feather, control areas, donuts in first; a chat started from gibber-hub, no card but DSM-6)
+
+Same chat as the recorder below. Gabriel asked for three things, all committed on `main`, not pushed:
+- **Throttle feathers (5d2295b):** the finger's height on the Throttle sets the gas: top half full, down to
+  10% at the bottom edge; the button fills green from the bottom. `gasAt` in `thumb.ts`. Floor and
+  halfway point are first guesses.
+- **Buttons became areas (5d67c38, 5bf4969):** each side's controls fill the outer 36% of the screen's
+  width (`--side` in `hud.css`), see-through with a faint edge and a label, nothing over the car. Decision
+  0011 notes it. (The HUD editor, DSM-36, later moved the places into `screenLayout.json`.)
+- **Donuts in first (2ddefaf):** from his own recording, the Driver's traction help cut the gas once the car
+  swung past sideways, and at full lock and a crawl it read the locked diff's inside wheel as wheelspin and
+  held the gas at 55%. Now the rears stay lit while Throttle is over half, and the diff correction applies
+  at crawling speeds only. Two new donut tests; his drive replayed keeps about 6,800 rpm. 249 unit and 39
+  phone tests pass. Noted in decision 0012. Left: the spin guard still trims gas to 70% past 45° at speed.
+
+## 2026-12-02 (the HUD editor, DSM-36)
+
+Gabriel asked to make the HUD page an editor like the Map page, first for placing and sizing the buttons.
+He picked, in one round of taps: saved to a file in the game, and every button editable. `/hud.html` is now
+a full-window editor (`src/parts/hud/editor.ts`): an 844 × 390 phone scaled to fit, tools Move and size (1)
+and Press (2), frames with grips, edges that stick to each other, undo and redo, a side pane with each
+button's place as numbers, overlaps named, Mirror and Brake with the steering to preview, and the old bench
+under Try it. The places moved out of `hud.css` into `screenLayout.json` (decision 0013), measured from the
+36% areas committed earlier the same day by another chat. `mapRoads.ts`'s save became the shared
+`savedJson.ts`, which `hudLayout.ts` also uses. 11 new unit tests (`test/screenLayout.test.ts`); 260 unit
+and 39 phone tests pass. Dragged, resized, mirrored and undone in the browser; the file was put back.
+
+## 2026-12-02 (Recordings, DSM-6, a chat started from gibber-hub)
+
+Gabriel asked for the recorder so he can press Record, drive the mechanic he wants improved, then tell
+Claude what felt wrong. Built on `main` (b189f48, not pushed): `src/recording.ts` (the recorder: each
+frame's buttons, speed, angles, slip per tyre, the Driver's output, the Tuning, Reset marks; stops by
+itself at 120 s; refuses a file past 64 MB), `recordings.ts` (a Vite plugin, dev server only: `POST
+/api/recordings`, same-origin and JSON only, any address so the phone works, writes
+`recordings/YYYY-MM-DD_HH-MM-SS.json`), a Record button in the HUD after Settings and V on a keyboard.
+About 1.4 KB a frame. 10 new tests (`test/recording.test.ts`); 243 unit and 38 phone tests pass. A 3 s
+drive saved from the browser and a bad upload was refused; the test file was deleted. Not tried on a
+phone. The upload endpoint is open to the Wi-Fi, so `/code-review` it. No reader yet: Claude reads the
+JSON with a one-off script (DSM-10 is the Rerun tool). Card DSM-6 is in review.
+
 ## 2026-12-02 (tyre smoke and tyre marks, DSM-35, a chat started from gibber-hub)
 
 Gabriel asked for tyre smoke and tyre marks. He picked, in one round of taps: soft round puffs (not
@@ -45,7 +134,10 @@ Held full over, the fronts stay under 19° of slip from 11 km/h up (were 30°). 
 small: from 14 km/h on 30% Throttle the car ends at 0.9 m/s, 117° round (was 0.4 and 93°); from 18 km/h, 3.4
 m/s and 179° (was 2.9 and 165°). A probe with the diff open kept 2.1 m/s and 150° from 14 km/h, so what still
 bogs a slow tight turn is the locked diff (decision 0002), not the steering; left for Gabriel. Three new tests
-in `test/sim.test.ts`; 245 unit tests pass. Decision 0012 has a second addendum. All of it committed on `main`, not pushed.
+in `test/sim.test.ts`; 245 unit tests pass. Decision 0012 has a second addendum. All of it committed on `main` (5bb020f), pushed, and deployed to
+https://drift-sim.netlify.app from a clean export of that commit (no uncommitted map edits), 62ecdf0 and
+b189f48 going up with it; the live files match the build. `npx netlify-cli` hit ECOMPROMISED again, so the
+scratch copy of the CLI did it.
 
 ## 2026-12-02 (roads drawn on the Map page, gibber-hub chat)
 
@@ -99,7 +191,10 @@ And "make the small windy road out lined in yellow line paint instead of bumpers
 course's red and white curbs. A road can now be `lines: "yellow"` (its two edge lines yellow, in the
 plan and the game), chosen with a curb or white lines under Edges in the side pane; the Drift course
 has it and no curb, so its tarmac is 10 m wide, not 12 m with the curbs. Gabriel has started drawing:
-the Drift course is joined into a loop and the right side road is gone. Not committed.
+the Drift course is joined into a loop and the right side road is gone. Committed as 0701cdc (unit and
+phone tests passed first) and pushed 2026-12-02. The glossary's Track entry is updated; the other two
+small review findings (a bad `roads.json` stops the game loading; a drag redraws the whole plan each
+frame) are still open. No card.
 
 ## 2026-12-02 (phone, controls and car feel, gibber-hub chat; earlier part on 2026-12-01 UTC)
 
@@ -123,6 +218,15 @@ first guess, none felt on a real phone. 0c8eda4 and 9dddc73 are on `main`, not p
 said deploy now, so they went up to https://drift-sim.netlify.app (live files checked for `mirror` and
 `tractionHoldSeconds`), **with the other chat's uncommitted map-editor changes included**, as he chose.
 An installed home-screen copy needs closing fully and opening again. No card.
+
+Pushed 09d445f..9dddc73. A `/code-review` of the three commits found six things, all fixed (9e25bd6):
+any steering swap had counted as a Feint (now only after at most `feintSeconds` the other way); body slip
+lifted the traction help reversing or at a crawl (now only forward above `clampSpeed`); a Gear flick could
+be lost on a long frame (now handed to the game once per read; the test hook `peek`s); a flick up crossed
+the Handbrake (a thumb slid onto the button above the steering now holds it only after 150 ms there); a
+stale `steerSlipDeg` comment; the `test/` rule now allows `thumb.ts`. That commit swept in the effects
+chat's `effects:` hook in `main.ts`; f13b1ba took it back out, their copy untouched. 212 unit and 37
+phone tests pass. Deployed from a clean export of `f13b1ba` (no uncommitted effects work) and pushed.
 
 ## 2026-12-01 (port to a friend's Roblox game, gibber-hub chat)
 
