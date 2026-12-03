@@ -7,6 +7,11 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Bands across the right pad, 2026-12-03 (`main`, c1dab8b, not pushed, no card):** from Gabriel's sketch, the
+Clutch kick and the Handbrake take the Throttle's bands: each revs the free engine to its band's ceiling
+(Low about 4,300, Mid 5,500, High the limiter), and the Handbrake let go onto Throttle snaps the clutch in
+like a kick (decision 0011's addendum). Next: Gabriel tries kicks and Handbrake turns on each band on his phone.
+
 **HUD, later 2026-12-03 (DSM-36, `main`, to `1b9bd5b`; pushed to 3492827, the last five commits not pushed or deployed):**
 Steer buttons are plain on/off again with their line locked in the middle; pads invisible with a light under
 the finger; Drift meter top left; rulers at the screen's edges mark every line between buttons, band lines
