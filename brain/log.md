@@ -1,5 +1,73 @@
 # Log
 
+## 2026-12-03 (the Stadium, a grill; nothing built)
+
+Gabriel asked for a drift stadium: the 8 on 3D terrain, a smaller track under it, roads at real-life
+scale. 22 questions settled it ([decision 0015](decisions/0015-the-stadium.md)); Stadium, Bank, Tunnel
+and Ramp are in the glossary. Found on the way: the car's model is already true to scale, everything
+from the sim to the Chase cam assumes flat ground, and only one Chase cam view exists though the
+glossary names three. `/to-spec` then wrote it as plan DSM-P3 on the board (a draft, 39 stories, no
+cards), with one change from the grill: no road stores a level, the car's height picks the ground under
+it. `roads.json` committed alone as `37bb549` so his drawing is kept; not pushed. The
+brain's notes are not committed.
+
+## 2026-12-03 (the clutch after a kick, from Gabriel's recording)
+
+All of it is committed as `05dd392` on `main` (driver, car, tuning, tests, decisions 0009, 0011, 0014, the
+car part's CLAUDE.md); not pushed. No card was named for this work.
+
+- `recordings/2026-12-03_08-29-30.json`: four kicks, each let go onto the Low band (0.35). The Driver
+  snapped only above 0.5 and otherwise waited for the revs to fall, which Low held at 6,800, so the clutch
+  stayed out from 5 s to the end. `driver.ts`: any Throttle ends the wait; the rate runs from
+  `clutchInPerSecond` to `kickInPerSecond` on a curve with the Throttle. Two tests in `sim.test.ts`; the
+  recording replayed through the sim now drives off after each kick.
+- `recordings/2026-12-03_08-34-24.json`: a Low pull-away. The Driver let the clutch right out once the road
+  reached idle, so the engine lugged at 900 rpm: 3.3 m/s after 3.5 s, 9 m/s after 10. Gabriel: "low on the gas
+  shouldn't be so slow but also shouldn't rev the engine too high". Now on Low the clutch slips to hold
+  `launchRpm` (2,600), the throttle opens to `lowThrottle` (0.7) while pulling away from a standstill, and in
+  Manual gears it eases shut toward `lowRevCap` (5,000). Replayed: 9 m/s by 3.5 s, first settles at 4,700 rpm.
+  A boost whenever the clutch slipped, or a cap in automatic gears too, broke the slow-turn and corner tests,
+  so both are narrower.
+- `recordings/2026-12-03_08-44-00.json`: "turning isn't sharp enough ... feel like a normal car". Held
+  full over, 0.75 g: the fronts were steered to 13° of slip, past their 8° peak. 8 alone made the car
+  spin under Throttle; more rear grip everywhere killed the Burnout and the kick; road grip dropped on
+  any slide snapped it into spins. Kept: fronts at 8 and road grip only the Player's moves take off
+  (decision 0014). 0.84 to 0.90 g on tarmac; one new test; the self-align test runs with road grip off.
+- `/code-review` of the day's Driver changes: Low's launch hold was on in every gear (third at 11 m/s
+  slipped the clutch at 16% for good), now only pulling away; the boost forwards only; the rev ceiling first
+  gear only; lit rears free road grip; three tests for road grip; the car part's CLAUDE.md. A throttle-only
+  donut is the same with road grip (389° in 5 s).
+
+## 2026-12-02 (HUD: no gaps, three columns, faint buttons, pedals at the foot; DSM-36, five commits, not pushed)
+
+A chat that began with Gabriel's phone HUD complaint. After 1bae765 and baf18cf (pushed, deployed):
+- **5987f05:** a `/code-review` of 1bae765 found "This phone" wrong when opened upright and never
+  re-measured; fixed, plus an e2e test that frames sit on their buttons (it fails without the 32 px fix).
+  Left alone: the Pixel 7 preset has no cutout margin (needs a real Pixel) and the Style guide's
+  `.section + .section` rule still shifts the other design pages.
+- **c87ef98:** each Section grows out to the next or the Pad's edge, so no gaps (`filled` in
+  `screenLayout.ts`, applied on load and after each edit on the HUD page); the revs and clutch bars sit
+  on the pads' inner edges; speed, gear and the Drift meter sit under the pause button.
+- **b241b2b:** the two band phone tests read the saved band lines, not thirds.
+- **5a07afb, d8693e9:** the right pad is three columns, Clutch kick | Throttle | Handbrake; the Brake is
+  back above the steering (Brake with the steering on by default again). Buttons are faint outlines in
+  the game (names, dotted lines, press fill and the clutch bar gone; the revs bar stays); the HUD page
+  keeps its frames. `pedals.ts` draws Clutch, Brake and Gas pedals and a Handbrake lever bottom middle,
+  filled from what the car does (`driven`), so the clutch pedal is down whenever the clutch is out. Decision
+  0011 has the section. 312 unit and 47 phone tests pass; seen on the PC only. Notes on DSM-36.
+- Gabriel's left-pad move in `screenLayout.json` was left uncommitted, as his.
+
+## 2026-12-02 (the Roblox place gets the new car mechanics)
+
+The Roblox place **Beam Drift Sim Test** (placeId 130348167549995) runs a Luau port of this sim in
+`ReplicatedStorage.DriftSim` (and its `Tuning`). That port dated from before 9dddc73. It now has the three sim
+changes since then: road grip until a Clutch kick, the Handbrake, a Feint or a slide breaks it loose; full lock
+limited to `steerGripDeg` past the front axle's travel; donuts in first; and the Low-throttle bite. It has
+the matching Tuning too (`rearGrip` 1.0, `steerFullLockSpeed` 1, `helps.fromSpeed`, `wheelspinLimit` 0.08,
+traction and Feint numbers). Six drives (launch, grip corner, kick, Feint, donut, low throttle) were checked
+against the TS sim and give the same numbers. The place was saved as version 40, not published. Its touch
+controls (`TouchDrive`) are still the old buttons: the one-pad-per-thumb HUD was left out on purpose.
+
 ## 2026-12-02 (the HUD page draws the phone's safe area; DSM-36 fix, pushed and deployed)
 
 Gabriel said the HUD editor didn't look like the game on his phone. Two causes, fixed in 1bae765 (`main`,

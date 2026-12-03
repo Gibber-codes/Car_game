@@ -67,9 +67,11 @@ shrinks the other.
 _Avoid_: barrier (that is the tyre wall and the **Bumpers**), separator, border
 
 **Steer buttons**:
-The ◀ and ▶ buttons under the left thumb, with the Handbrake across both just above them. Holding one winds the wheel toward full lock; letting go
-springs it back to centre, or hands it to **Drift hold** during a **Drift**. The only way to steer
-for now; a **Steering choice** comes later.
+The ◀ and ▶ buttons under the left thumb, with the Brake across both just above them. On and off,
+like A and D on a keyboard, split at a line locked in their middle (2026-12-03): holding one winds the
+wheel toward full lock; letting go springs it back to centre, or hands it to **Drift hold** during a
+**Drift**. On the Brake above, the thumb's side of that line steers the same way, a narrow strip on it
+straight. The only way to steer for now; a **Steering choice** comes later.
 _Avoid_: steering pad, slider, wheel
 
 **Steering choice**:
@@ -82,6 +84,9 @@ The Throttle and Brake buttons under the right thumb, with the **Clutch kick but
 Throttle and Brake ease in rather than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
 
+In the game the buttons are faint outlines, and the **Pedals** are also drawn at the foot of the
+screen (Clutch, Brake, Gas, and a Handbrake lever) as a guide, each filling as the car is driven.
+
 **Band**:
 One of the three heights of the Throttle (Low, Mid, High) or the Brake (Light, Firm, Hard): the higher
 the thumb, the harder it opens or presses. The lines between them are placed on the HUD page.
@@ -92,7 +97,8 @@ The button just above Throttle where a **Clutch kick** starts.
 
 **Brake with the steering**:
 A setting: the Brake and the Handbrake trade **Thumb sides** and places, the Brake going above the
-**Steer buttons** and the Handbrake beside Throttle. On by default, and kept on the phone.
+**Steer buttons** and the Handbrake into the right pad. Off by default since 2026-12-03 (the right pad
+Brake, Clutch kick, Throttle; the Handbrake above the steering), and kept on the phone.
 
 **Gear flick**:
 With **Manual gears** on, a quick swipe up on the hands' side, ended by lifting the thumb, shifts up,
@@ -136,6 +142,12 @@ Swinging the steering across after only a moment the other way, at speed with Th
 start a **Drift**, as a rally driver's Scandinavian flick does. One of the three ways the **Player**
 breaks the car loose, with the **Clutch kick** and the Handbrake ([decision 0012](decisions/0012-road-grip-until-broken-loose.md)).
 _Avoid_: flick (that is the **Gear flick**), swing, pendulum
+
+**Road grip**:
+One of the **Driver**'s helps: driving on grip, the rear tyres hold a little better than their own, as a road
+car's stability control keeps its tail in line. Only the **Player** takes it off, with a **Clutch kick**, the
+Handbrake, a **Feint** or the Line lock; a slide on its own leaves it on ([decision 0014](decisions/0014-road-car-cornering.md)).
+_Avoid_: stability control, ESC, traction control (that is the wheelspin limit)
 
 **Burnout**:
 The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
@@ -196,7 +208,29 @@ in `place.ts` stays only for the sim's and view's tests. The old **Drift pad** i
 physics tests keep a square pad of their own.
 _Avoid_: map, level
 
+**Stadium**:
+The **Track** to come ([decision 0015](decisions/0015-the-stadium.md), not built yet): the 8 raised on
+**Banks** with a bridge at its crossing, a new **Drift course** on the floor beneath it, two **Ramps**
+between them, grandstands and a concrete wall round it all. No grass. Roads at real-life scale: the 8
+12 m wide, the **Drift course** 8 to 11 m.
+_Avoid_: arena, map, level
+
+**Bank**:
+In the **Stadium**, the sloped concrete that holds a loop of the 8 up, about 6 m high. Scenery: a
+barrier keeps the car on the road above it.
+_Avoid_: hill, embankment, terrain (banking, a road tilted in a bend, is something else)
+
+**Tunnel**:
+Where the **Stadium**'s **Drift course** runs through a **Bank** or under the bridge.
+_Avoid_: underpass
+
+**Ramp**:
+One of the two 8 m roads between the 8 and the **Stadium**'s floor, about 60 m at 1 in 10.
+_Avoid_: slip road, link
+
 **Drift course**:
+In the **Stadium** this name passes to the floor-level track: about 450 m round, a twisty part, an
+open sweeper and an entry straight (decision 0015). Until that is built it is the old one:
 A 10 m road with curbs, one long irregular route from the 8 back to the 8, after Gabriel's sketch: off
 the top of the left loop, along the top wall into a hook, down across the 8 into the right loop, where
 it loops over itself (swinging out right and back across its own way in), across the 8 and wiggling

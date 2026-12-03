@@ -1,11 +1,40 @@
 # Now
 
-_Updated 2026-12-02._
+_Updated 2026-12-03._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
+
+**The Stadium, 2026-12-03 (plan DSM-P3, a draft; not built, no cards yet):** a grill settled a new Track: the
+8 raised on Banks with a bridge, a Drift course beneath through Tunnels, two Ramps, real-life road widths,
+no grass ([decision 0015](decisions/0015-the-stadium.md)). Gabriel's drawn map is kept at `37bb549`.
+No road stores a level: the car's height picks the ground under it. Next: Gabriel runs `/to-tickets` to
+cut DSM-P3 into cards.
+
+**Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
+the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip
+(`roadRearGrip` 1.15), holds the rears until a Clutch kick, the Handbrake, a Feint or the Line lock lets
+them loose (decision 0014). Held full over on Low: 0.84 to 0.90 g, was 0.73 to 0.80. Next: Gabriel tries
+turning and a kick or Handbrake drift on his phone.
+
+**The clutch after a kick, and Low's pull-away, 2026-12-03 (`main`, 05dd392, not pushed, no card):**
+Gabriel's recording showed kicks let go onto the Low band leaving the clutch out for good, the revs held
+at the limiter by the Throttle the Driver was waiting on to fall. Now any Throttle ends the wait and the
+clutch comes in at a rate set by the band: Low about 12 a second, Mid 21, High the 40 snap (decision 0009's
+addendum). Then, from his second recording, Low pulls away briskly instead of crawling: from a standstill
+the Driver opens the throttle to 70% and slips the clutch to hold about 2,600 rpm until the road catches up,
+and in first in Manual gears it eases off toward 5,000 rpm so it never screams (`launchRpm`, `lowThrottle`,
+`lowRevCap` in the Tuning; decision 0011's addendum). Next: Gabriel tries kicks onto Low and Mid, and a
+Low pull-away, on his phone.
+
+**HUD: faint buttons and pedals, 2026-12-02 (DSM-36, `main`, 5987f05 to d8693e9, five commits not pushed or deployed):**
+the right pad is Clutch kick | Throttle | Handbrake and the Brake is above the steering; no gaps in a Pad;
+the bars sit on the inner edges; speed, gear and the Drift meter are under the pause button; the game
+shows only faint pad outlines, with Clutch, Brake and Gas pedals and a Handbrake lever at the foot
+(decision 0011). Seen on the PC only. Next: commit or discard Gabriel's left-pad move in `screenLayout.json`,
+push and deploy, Gabriel tries it on his phone; the Pixel 7 cutout margin needs a real Pixel.
 
 **The HUD page draws the phone as the game has it, 2026-12-02 (DSM-36 fix, `main`, 1bae765, pushed and live on Netlify with the uncommitted `screenLayout.json`):** the
 editor left out the iPhone's safe area (47 px each side and 21 px at the foot on an iPhone 14), so the
@@ -74,10 +103,11 @@ tyre wall. The Drift course is outlined in yellow, with no curb. New roads are a
 along its edges); widths are first picks. Not driven yet; the wall and the spawn are fixed. Gabriel has drawn a map he
 likes: the 8 and a joined, yellow-lined Drift course through it.
 
-**Roblox port, 2026-12-01 (outside this repo, unsaved in Studio):** the sim is ported to Luau in a
-friend's Roblox place as a "DRIFT SIM" car, with this game's touch buttons. Not saved or published; not
-tried on a real phone. It is 2026-12-01's sim: decision 0012's car feel is not in it yet. See the log
-for what is open; noted on DSM-18.
+**Roblox port, 2026-12-02 (outside this repo; place Beam Drift Sim Test, saved as version 40, not published):** the sim is ported to Luau in a
+friend's Roblox place as a "DRIFT SIM" car. It now has decision 0012's car feel (road grip until broken
+loose, steering limited to grip, donuts in first, Low-throttle bite) and its Tuning, checked against the TS
+sim on six drives. Its touch controls (`TouchDrive`) are still the old buttons, not the one-pad-per-thumb HUD
+or the pause menu. Not driven by hand or tried on a real phone. See the log; noted on DSM-18.
 
 **Shared on Netlify, 2026-12-01:** https://drift-sim.netlify.app, the site `drift-sim` on
 gabinatorislucky's team. Not automatic: `npx netlify-cli deploy --prod` from this folder on `main`
