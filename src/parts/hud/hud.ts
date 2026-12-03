@@ -26,6 +26,12 @@ const MARKUP = `
   </div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
+  <div class="pedals" data-testid="pedals" aria-hidden="true">
+    <div class="pedal" data-pedal="clutch"><div></div><small>Clutch</small></div>
+    <div class="pedal" data-pedal="brake"><div></div><small>Brake</small></div>
+    <div class="pedal" data-pedal="gas"><div></div><small>Gas</small></div>
+    <div class="lever" data-pedal="handbrake"><div></div><small>Hand</small></div>
+  </div>
   <div class="gauges">
     <div class="speed" data-testid="speed">0 km/h</div>
     <div class="gear" data-testid="gear">1</div>
@@ -110,6 +116,8 @@ export const mountHud = (root: HTMLElement) => {
   };
   return {
     place,
+    /** The pedals and the Handbrake lever at the bottom (pedals.ts). */
+    pedals: el("pedals"),
     buttons,
     gauges,
     pause,

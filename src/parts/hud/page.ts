@@ -5,6 +5,7 @@ import { createControls } from "./controls";
 import { createPause } from "./pause";
 import { hudEditor } from "./editor";
 import { createGauges } from "./gauges";
+import { createPedals, pedalsOf } from "./pedals";
 import { mountHud, savedLayout } from "./hud";
 import { showHudLayout } from "./layoutPage";
 
@@ -77,8 +78,11 @@ export const showHud = (root: HTMLElement) => {
 
   // What the buttons send, as the car's Driver would get it.
   const sends = $<HTMLElement>("sends");
+  const pedals = createPedals(hud.pedals);
   const tick = () => {
     const c = controls.read();
+    // Here the pedals follow the buttons straight, with no Driver to ease them: a Clutch kick is the clutch out.
+    pedals.show(pedalsOf({ throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, clutch: c.clutchKick ? 0 : 1 }));
     const on = Object.entries(c).filter(([k, v]) => k !== "manualGears" && v !== 0 && v !== false);
     sends.textContent = on.length ? on.map(([k, v]) => `${k} ${v === true ? "on" : v}`).join("\n") : "nothing pressed";
     requestAnimationFrame(tick);

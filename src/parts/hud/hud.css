@@ -52,6 +52,8 @@
 .meter-bar > div { position: absolute; left: 0; right: 0; bottom: 0; height: 0; }
 .meter-bar small { position: absolute; left: 0; right: 0; bottom: 4px; writing-mode: vertical-rl; transform: rotate(180deg);
   font-size: 8px; line-height: 9px; color: rgba(255, 255, 255, .8); text-shadow: 0 0 3px #000; }
+/* The clutch shows on its pedal now (pedals.ts), so its bar is gone. */
+.meter-bar.clutch { display: none; }
 .revs > div { height: 100%; clip-path: inset(100% 0 0 0); background: linear-gradient(to top, #5fd38a 0 70%, #e8b04b 70% 88%, #e06c6c 88%); }
 .clutch > div { background: #6fb3ff; }
 .gear { font: 800 30px system-ui, sans-serif; min-width: 1.2em; text-align: center; }
@@ -71,3 +73,30 @@
 .install[hidden], .install [hidden] { display: none; }
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
+/*
+ * Faint buttons (decision 0011, 2026-12-02): only each Pad's edge shows, faintly, so the road shows
+ * through; no names, dotted lines or fill. The dot under the thumb shows where it presses, and the
+ * pedals at the bottom how far. Last in the sheet, and a step more particular than the Screen layout's
+ * dotted lines, so they win.
+ */
+.pad { border-color: rgba(255, 255, 255, .14); background: none; }
+.btn.area { border-color: transparent; color: transparent; text-shadow: none; background: none; }
+.btn.area.down { box-shadow: none; }
+.band + .band { border-top-color: transparent; }
+/*
+ * The pedals at the bottom middle, between the Pads, and the Handbrake lever beside them: a guide to how
+ * far each is down (pedals.ts sets --down, 0 to 1). Each fills from the bottom and sinks a little.
+ */
+.pedals { position: fixed; left: 50%; bottom: calc(var(--safe-b) + 8px); transform: translateX(-50%); display: flex;
+  align-items: flex-end; gap: 8px; pointer-events: none; }
+.pedal, .lever { position: relative; box-sizing: border-box; overflow: hidden; background: rgba(15, 17, 22, .45);
+  border: 1px solid rgba(255, 255, 255, .3); text-shadow: 0 1px 3px #000; }
+.pedal { width: 30px; height: 44px; border-radius: 6px 6px 9px 9px; transform: translateY(calc(var(--down, 0) * 5px)) perspective(80px) rotateX(calc(var(--down, 0) * 25deg)); }
+.lever { width: 14px; height: 52px; margin-left: 6px; border-radius: 7px; }
+.pedal > div, .lever > div { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--down, 0) * 100%); }
+.pedal small, .lever small { position: absolute; left: 0; right: 0; bottom: 3px; font: 700 8px system-ui, sans-serif; text-align: center; color: rgba(255, 255, 255, .85); }
+.lever small { writing-mode: vertical-rl; transform: rotate(180deg); bottom: 4px; }
+[data-pedal="clutch"] > div { background: rgba(111, 179, 255, .8); }
+[data-pedal="brake"] > div { background: rgba(240, 80, 70, .8); }
+[data-pedal="gas"] > div { background: rgba(95, 211, 138, .8); }
+[data-pedal="handbrake"] > div { background: rgba(232, 176, 75, .85); }

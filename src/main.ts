@@ -2,6 +2,7 @@ import { WebGLRenderer } from "three";
 import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
 import { mountHud } from "./parts/hud/hud";
+import { createPedals, pedalsOf } from "./parts/hud/pedals";
 import { createPause } from "./parts/hud/pause";
 import { lockLandscapeOnFirstTouch } from "./landscape";
 import { stopZoom } from "./noZoom";
@@ -75,6 +76,7 @@ const toggleRecord = () => {
 addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
 const gauges = createGauges(hud.gauges, (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
+const pedals = createPedals(hud.pedals);
 
 // Sound: off until the Player turns it on in Settings, and kept on this phone. A phone blocking saved settings gets none kept.
 const store: Store = (() => {
@@ -121,6 +123,7 @@ const frame = (now: number) => {
   view.update(snap, first ? 0 : dt);
   first = false;
   gauges.show(snap);
+  pedals.show(pedalsOf(snap.driven));
   sound.update(snap);
   renderer.render(view.scene, view.camera);
   requestAnimationFrame(frame);

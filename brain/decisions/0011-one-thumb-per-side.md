@@ -99,14 +99,21 @@ can change the size of the buttons in the pad"._
   car crept (the clutch bar showed it). On a light Throttle the Driver now lets the clutch out as the
   road's speed nears idle, as a driver does once rolling (`driver.ts`).
 
-## Addendum, 2026-12-02: the right pad in three columns, the bars inward, no gaps
+## Addendum, 2026-12-02: the right pad in three columns, faint buttons, pedals, no gaps
 
 _Gabriel, from a screenshot of the HUD page: "weird gaps in the controls", "move the bars to the
 center of the controls", then "the right control pad to be 3 columns clutch throttle and brake"._
 
-- **The right pad is three columns, left to right: Clutch kick, Throttle, Brake**, each the pad's full
-  height; Mirror flips them. So **Brake with the steering is off by default** again: the Handbrake is
-  back above the steering. A phone that already chose keeps its choice.
+- **The right pad is three columns, left to right: Clutch kick, Throttle, Handbrake**, each the pad's
+  full height; Mirror flips them. Gabriel first asked for the Brake there, then the same day for the
+  Handbrake on the right side, swapped with the Brake: **Brake with the steering stays on by default**,
+  the Brake above the steering. (The third column is the `feet` place, which Brake with the steering
+  gives the Handbrake; turned off, the Brake takes it.)
+- **The buttons are faint**: only the Pads' edges show, faintly; no names, dotted lines, fill or clutch
+  bar. The dot under the thumb shows where it presses.
+- **Pedals along the bottom middle, and a Handbrake lever**, a visual guide: Clutch, Brake and Gas fill as
+  the car's Driver works them (the clutch pedal is down when the clutch is out), the lever as the
+  Handbrake is pulled.
 - **The revs and clutch bars run up the edge toward the screen's middle**: the revs up the Throttle's
   left edge (beside the Clutch kick), the clutch up the left pad's right edge.
 - **Speed and gear sit centred under the pause button, the Drift meter under them.** Beside the button

@@ -85,7 +85,7 @@ Shared by every part, in `src/`:
   live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at
   `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never
   copied; without it the page is plain.
-- `test/`: Vitest, through `sim`, `view`, `sound` and the HUD's pure `thumb.ts` only. `e2e/`: Playwright on a phone-sized
+- `test/`: Vitest, through `sim`, `view`, `sound` and the HUD's pure parts (`thumb.ts`, `screenLayout.ts`, `pedals.ts`) only. `e2e/`: Playwright on a phone-sized
   screen.
 
 ## Rules

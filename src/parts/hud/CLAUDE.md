@@ -5,8 +5,13 @@ What is drawn over the game and what the player presses.
 - `gauges.ts`: the Gauges (speed and gear under the pause button and the Drift meter under them, placed by `layoutCss`; the revs as a bar up the Throttle's inner edge,
   the clutch as a bar up the left pad's inner edge, both toward the screen's middle) and the Drift meter on screen, read from the sim's
   snapshot.
+- `pedals.ts`: the pedals at the bottom middle (Clutch, Brake, Gas) and the Handbrake lever, a guide to
+  how far each is down: `pedalsOf` (pure, `test/pedals.test.ts`) reads them from the snapshot's `driven`
+  (the clutch pedal is down when the clutch is out); `createPedals` fills them. The HUD page feeds them
+  the buttons straight. The buttons themselves are faint (decision 0011, 2026-12-02): only the Pads'
+  edges show, and the clutch's bar is gone.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
-  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default) and Brake with the steering (off by default)
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default)
   and Mirror, kept on the phone; keys (C is the Clutch kick, R Reset car). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
