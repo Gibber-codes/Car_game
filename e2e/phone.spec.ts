@@ -192,7 +192,8 @@ test("the Throttle has three bands, Low, Mid and High, and a thumb slid between 
   await touch.nudge(1, 0, box.height / 3);
   await expect.poll(gas).toBeLessThan(MID);
   expect(await gas()).toBeGreaterThan(0);
-  expect(await fill()).toBe("33.33%");
+  // Low fills to its line, where it was placed on the HUD page (thirds by default).
+  expect(await fill()).toBe(`${await page.getByTestId("throttle").evaluate((el) => el.dataset.low)}%`);
   await touch.nudge(1, 0, -box.height * 0.66);
   await expect.poll(gas).toBe(1);
   expect(await fill()).toBe("100%");
@@ -449,7 +450,9 @@ test("with Brake with the steering, the Brake has three levels, harder the highe
   await expect.poll(async () => (await game(page)).controls.brake).toBe(BRAKE_MID);
   await touch.nudge(1, 0, box.height / 2 - 4);
   await expect.poll(async () => (await game(page)).controls.brake).toBe(BRAKE_LOW);
-  expect(await page.getByTestId("brake").evaluate((el) => el.style.getPropertyValue("--press"))).toBe("33.33%");
+  // Light fills to its line, where it was placed on the HUD page (thirds by default).
+  const light = await page.getByTestId("brake").evaluate((el) => el.dataset.low);
+  expect(await page.getByTestId("brake").evaluate((el) => el.style.getPropertyValue("--press"))).toBe(`${light}%`);
   await touch.nudge(1, 0, -(box.height - 8));
   await expect.poll(async () => (await game(page)).controls.brake).toBe(1);
   expect(await page.getByTestId("brake").evaluate((el) => el.style.getPropertyValue("--press"))).toBe("100%");
