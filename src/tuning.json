@@ -14,7 +14,7 @@
     "steerSpeedDeg": 260,
     "steerFullLockSpeed": 1,
     "steerSlipDeg": 3,
-    "steerGripDeg": 13,
+    "steerGripDeg": 8,
     "brakeNm": 3400,
     "brakeBias": 0.7,
     "handbrakeNm": 1500,
@@ -54,6 +54,9 @@
     "settleSeconds": 0.5,
     "clutchInPerSecond": 6,
     "kickInPerSecond": 40,
+    "launchRpm": 2600,
+    "lowThrottle": 0.7,
+    "lowRevCap": 5000,
     "burnoutRpm": 4000,
     "blipRpm": 500,
     "helps": {
@@ -64,6 +67,7 @@
       "wheelspinLimit": 0.08,
       "tractionOffDeg": 10,
       "tractionHoldSeconds": 1,
+      "roadRearGrip": 1.15,
       "feintSeconds": 0.3,
       "feintSpeed": 8
     }

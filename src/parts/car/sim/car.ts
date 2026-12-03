@@ -167,7 +167,8 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const along = vx * dc + vy * ds;
     const across = -vx * ds + vy * dc;
     const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos);
-    const grip = surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip;
+    // The rears also take the Driver's road grip (decision 0014), until the Player lets them loose.
+    const grip = (surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip) * (isFront ? 1 : c.rearGrip);
     // With the Line lock all the braking is on the fronts, so the rears are free to spin.
     const service = c.lineLock
       ? isFront ? (c.brake * car.brakeNm) / 2 : 0

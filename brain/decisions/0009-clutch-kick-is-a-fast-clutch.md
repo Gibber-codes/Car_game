@@ -28,3 +28,10 @@ abort waits, which costs up to a second coasting.
 - 40 and the abort's wait are guesses until felt on a phone.
 - C stays the Clutch kick (Gabriel, 2026-12-01, DSM-34): the Chase cam views (DSM-5) take
   another key.
+
+## Addendum, 2026-12-03: the Driver lets it in on any Throttle
+
+Gabriel's recording: let go onto the Low band, the clutch never came back in, since Low held the revs at
+the limiter the abort waited on. Now a let-go onto any Throttle counts: the clutch comes in at once, at
+`clutchInPerSecond * (kickInPerSecond / clutchInPerSecond) ^ throttle`, so Low is gentler and High is
+the 40 snap as before. Only a let-go with no Throttle at all waits for the revs.

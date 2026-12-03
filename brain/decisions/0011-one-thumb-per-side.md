@@ -136,3 +136,13 @@ light on "only a part where your finger is. It kind of just shows the dividing l
 - **The Pads are invisible**: no edge at all now. **A light shows under each finger**, only on the Section
   it holds (on the Throttle and the Brake, only on its band), so its cut edge shows the line beside it. It
   takes the dot's place.
+
+## Addendum, 2026-12-03: the Driver drives Low as part throttle
+
+From Gabriel's recording, Low (35%) crawled away: the clutch out at idle left the engine lugging. Now on Low
+the Driver slips the clutch to hold `launchRpm` until the road catches up; pulling away from a standstill it
+opens the throttle to `lowThrottle`; and in first in Manual gears it eases off toward `lowRevCap`, so held there
+the car settles at a steady speed. The boost is only pulling away forwards, the hold only until the road turns
+the engine at `launchRpm` (after that the clutch is right out in any gear), and the cap only in first in Manual
+gears, because anywhere wider they changed how Low takes slow turns and corners, slipped the clutch for good in
+third, or capped Low's speed in every gear (the review of 2026-12-03). All three numbers are first guesses.

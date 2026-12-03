@@ -8,6 +8,10 @@ const DEG = Math.PI / 180;
 const GUARD_RAMP = 10 * DEG;
 // The wheelspin limit has the throttle all gone by this much slip past the limit.
 const WHEELSPIN_BAND = 0.1;
+// On a light Throttle the clutch goes from out to right out over this many rpm, centred on launchRpm.
+const LAUNCH_BAND = 500;
+// On a light Throttle the Driver eases the throttle shut over this many rpm below lowRevCap.
+const LOW_EASE = 600;
 
 /**
  * What the Driver can see of the car: its speed along where it points (m/s, forward +), its whole
@@ -111,9 +115,21 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it. In the
   // Driver's reverse it does nothing, since there Throttle is the brake and a snap would dump redline into reverse.
   const kick = c.clutchKick && !swapped;
-  const wantThrottle = (kick ? 1 : swapped ? c.brake : c.throttle) * (1 - guard);
-  const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
   const wantBrake = swapped ? c.throttle : c.brake;
+  const drivePedal = swapped ? c.brake : c.throttle;
+  // A light Throttle (the Low band). Pulling away from a standstill, until the road turns the engine at
+  // launchRpm, the Driver opens the throttle to lowThrottle, so the car gets going briskly instead of
+  // crawling; after that it is the Player's own. In first in Manual gears, where the Driver never changes up,
+  // it also eases shut toward lowRevCap, so held there the revs never scream and the car settles at a
+  // steady speed (Gabriel, 2026-12-03: "low on the gas shouldn't be so slow but also shouldn't rev the
+  // engine too high").
+  const light = drivePedal > 0 && drivePedal < 0.5 && wantBrake < 0.5;
+  // Only forwards: in reverse a light press backs up gently, as the Player asks.
+  const launching = light && gear >= 1 && roadRpm(gear) < d.launchRpm && (stopped || roadRpm(gear) < engine.idleRpm || was.launching);
+  const capped = c.manualGears && gear === 1 ? clamp01((d.lowRevCap - rpm) / LOW_EASE) : 1;
+  const lowOpen = (launching ? Math.max(drivePedal, d.lowThrottle) : drivePedal) * capped;
+  const wantThrottle = (kick ? 1 : light ? lowOpen : drivePedal) * (1 - guard);
+  const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
 
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);
   // Let go, the wheel goes where self-aligning steer puts it. Back toward centre, or toward the side
@@ -127,24 +143,35 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully. For a Burnout
   // it lets the revs build first, then bites hard: from idle it would only bog the engine. Out at
-  // once, back in gently. The Clutch kick is the Player's: held, the clutch is out; let go onto
-  // Throttle it snaps in at kickInPerSecond, dumping the flywheel's spin into the rears; let go
-  // without Throttle it waits for the revs to fall and comes back in gently, as after a shift.
-  // On a light Throttle (the Low band) the revs never climb to bite, and the car would only creep: so
-  // there it bites too as the road's speed catches up with idle, as a driver lets the clutch out once rolling.
-  const drivePedal = swapped ? c.brake : c.throttle;
-  const light = drivePedal > 0 && drivePedal < 0.5 && wantBrake < 0.5;
+  // once, back in gently. The Clutch kick is the Player's: held, the clutch is out. Let go onto
+  // Throttle the Driver lets it in at once, as fast as the Throttle asks: on High it snaps in at
+  // kickInPerSecond, dumping the flywheel's spin into the rears; on Low it comes in at a rate
+  // between that and clutchInPerSecond, so it bites with less of a jolt (Gabriel's recording,
+  // 2026-12-03: on Low it used to wait for revs the Throttle held at the limiter, and never came in).
+  // Let go without Throttle it waits for the revs to fall and comes back in gently, as after a shift.
+  // On a light Throttle (the Low band) the engine makes little low down, so the Driver slips the clutch
+  // to hold the revs about launchRpm, in the power band, until the road catches up: the clutch eases
+  // off as the revs fall below it and bites as they rise, and once the road turns the engine that fast
+  // it is right out. Letting it out at idle instead lugged the engine at 900 rpm, and the car crept
+  // (Gabriel's recording, 2026-12-03).
+  // Rolling on Low, once the road turns the engine past idle, the clutch is right out in any gear, as a
+  // driver lets it out once moving: the hold is only for pulling away (the review of 2026-12-03 found it
+  // slipping at 16% for good in third).
   const rolling = light ? clamp01(roadRpm(gear) / engine.idleRpm) : 0;
-  const bite = Math.max(clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm)), rolling);
+  const bite = launching
+    ? clamp01((rpm - d.launchRpm) / LAUNCH_BAND + 0.5)
+    : Math.max(clamp01((rpm - d.clutchOffRpm) / (d.biteRpm - d.clutchOffRpm)), rolling);
   const dump = clamp01((rpm - d.burnoutRpm + 500) / 1000);
   const letGo = !kick && was.kickHeld;
   // Let go without Throttle, the clutch stays out until the revs fall to the road's, so it comes back in
   // with no jolt; or to idle, where the road turns the engine slower than it idles and they fall no further;
   // or until the pedal that drives is pressed (Brake, once the Driver has put it in reverse).
-  const settling = !kick && drivePedal < 0.5 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
+  const settling = !kick && drivePedal === 0 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
   const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
-  const snapping = !kick && ((letGo && c.throttle > 0.5) || (was.snapping && was.clutch < target));
-  const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? d.kickInPerSecond : d.clutchInPerSecond) * h);
+  const snapping = !kick && ((letGo && c.throttle > 0) || (was.snapping && was.clutch < target));
+  // The snap's rate follows the Throttle on a curve: Low about 12 a second, Mid about 21, High kickInPerSecond.
+  const snapRate = d.clutchInPerSecond * (d.kickInPerSecond / d.clutchInPerSecond) ** clamp01(c.throttle);
+  const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? snapRate : d.clutchInPerSecond) * h);
   // Driving on grip the wheelspin limit keeps Throttle from lighting up the rears, as a road car's
   // traction control does; a Clutch kick, the Handbrake, a Feint or a slide lets them loose (decision 0012).
   // A Feint is the wheel swung across after only a moment on the other side; a correction out of a
@@ -158,6 +185,12 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const lit = was.loose > 0 && gear >= 1 && c.throttle > 0.5 && seen.rearSpin > d.helps.wheelspinLimit;
   const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || sliding || lit;
   const loose = breaking ? d.helps.tractionHoldSeconds : Math.max(0, was.loose - h);
+  // Road grip comes off only for what the Player does: a Clutch kick, the Handbrake, a Feint, the Line
+  // lock, or Throttle lighting up the rears (a donut on Throttle alone, Gabriel's recording of 2026-12-02).
+  // A slide alone keeps it, so a car pushed a little too far is caught, not snapped into a spin; a slide
+  // the Player started keeps it off for as long as it lasts.
+  const freeing = kick || snapping || feint || c.handbrake > 0.5 || lineLock || lit || (sliding && was.freed > 0);
+  const freed = freeing ? d.helps.tractionHoldSeconds : Math.max(0, was.freed - h);
 
   return {
     steer: toward(was.steer, steerTo, steerRate * h),
@@ -169,6 +202,8 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     gear,
     clutch,
     lineLock,
+    // Road grip, the rears held in line until the Player lets them loose; it comes back as `freed` runs out, never at a jump.
+    rearGrip: d.helps.wheelspinLimit >= 1 ? 1 : 1 + (d.helps.roadRearGrip - 1) * clamp01(1 - freed / d.helps.tractionHoldSeconds),
     shiftLeft,
     sinceShift,
     stillFor,
@@ -176,8 +211,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     downHeld: c.shiftDown,
     kickHeld: kick,
     snapping,
+    launching,
     settling,
     loose,
+    freed,
     steerSide: side || was.steerSide,
     sideAge: side !== 0 && side !== was.steerSide ? 0 : was.sideAge + h,
   };

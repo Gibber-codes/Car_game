@@ -99,6 +99,12 @@ export interface Tuning {
     clutchInPerSecond: number;
     /** How fast the clutch snaps back in when a Clutch kick is let go onto Throttle, fully in per second. */
     kickInPerSecond: number;
+    /** On a light Throttle (the Low band) the Driver slips the clutch to hold the revs about here, in the engine's power band, until the road catches up. */
+    launchRpm: number;
+    /** On the Low band the Driver opens the throttle this far (0..1) while the revs are low... */
+    lowThrottle: number;
+    /** ...and eases it off to keep the revs under this, rpm, so Low pulls briskly but never screams. */
+    lowRevCap: number;
     /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
     burnoutRpm: number;
     /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
@@ -117,6 +123,8 @@ export interface Tuning {
       /** The wheelspin limit stands aside past this much body slip, degrees, and for tractionHoldSeconds after a Clutch kick or the Handbrake, so a Drift once started is the Player's. */
       tractionOffDeg: number;
       tractionHoldSeconds: number;
+      /** Driving on grip, the rears hold this much better than their own grip, as a road car's stability control keeps its tail in line; back to their own as they are let loose, and again over tractionHoldSeconds once they grip. Off with the wheelspin limit. 1 is off. */
+      roadRearGrip: number;
       /** A Feint: the wheel swung across after no more than feintSeconds on the other side, faster than feintSpeed m/s, also lets the rears loose. */
       feintSeconds: number;
       feintSpeed: number;
@@ -174,6 +182,10 @@ export interface Driven {
   /** 0 out, 1 fully engaged. */
   clutch: number;
   lineLock: boolean;
+  /** How much better than their own the rears grip: the Driver's road grip (helps.roadRearGrip), 1 once let loose. */
+  rearGrip: number;
+  /** Seconds left that the road grip stays off after the Player lets the rears loose (a Clutch kick, the Handbrake, a Feint, the Line lock). */
+  freed: number;
   /** The Driver's own memory: time left in a shift, time braked at a standstill, the shift buttons last substep. */
   shiftLeft: number;
   sinceShift: number;
@@ -183,6 +195,8 @@ export interface Driven {
   /** The Clutch kick held last substep; the clutch snapping in after one let go onto Throttle, or waiting for the revs to fall after one let go without. */
   kickHeld: boolean;
   snapping: boolean;
+  /** Pulling away from a standstill on the Low band, until the road turns the engine at launchRpm: the Driver opens the throttle to lowThrottle. */
+  launching: boolean;
   settling: boolean;
   /** Seconds left that the wheelspin limit stands aside after a Clutch kick, the Handbrake or a slide. */
   loose: number;
@@ -264,8 +278,8 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const gear = startingGear(tuning.car, tuning.driver, speed);
   const body = spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw);
   const driven: Driven = {
-    steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false,
-    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
+    steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, freed: 0,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };

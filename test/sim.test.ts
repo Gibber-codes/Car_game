@@ -394,6 +394,16 @@ describe("grip at normal speeds", () => {
     }
   });
 
+  it("held full over on Low at town speed, the car corners like a road car, near 0.85 g, its rears barely sliding", () => {
+    // Gabriel's recording of 2026-12-03, "my turning isn't sharp enough": the fronts were turned to 13°, past
+    // their 8° peak, and the car cornered at 0.78 g here. Now they sit at their peak and the road grip holds the rears.
+    const run = record({ steer: 1, throttle: 0.35 }, 3, 9);
+    const held = run.slice(240);
+    const g = held.reduce((sum, s) => sum + s.speed * Math.abs(s.yawRate), 0) / held.length / 9.81;
+    expect(g).toBeGreaterThan(0.85);
+    expect(Math.max(...run.map((s) => Math.abs(Math.atan2(s.velocity.left, s.velocity.forward))))).toBeLessThan(6 * deg);
+  });
+
   it("a tight turn at 22 km/h on a light Throttle keeps its speed and comes well round: the fronts roll, they don't scrub", () => {
     // With the whole lock still there at this speed the fronts ran at 40° of slip: half the speed gone and 139° round in the same 3 s.
     const turn = record({ steer: 1, throttle: 0.3 }, 3, 6).at(-1)!;
@@ -1018,12 +1028,42 @@ describe("the Driver's helps", () => {
   const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
   it("self-aligning steer: let go in a slide, at 1 the front wheels line up with where they travel; at 0 they go to centre", () => {
-    const aligned = slide(withHelps({ selfAlign: 1 }), 30, () => ({}), 0.6).slice(24);
-    const off = slide(withHelps({ selfAlign: 0 }), 30, () => ({}), 0.6).slice(24);
+    // Road grip off: this slide starts with no Clutch kick or Handbrake, so it would hold the rears and blur the fronts' line-up.
+    const aligned = slide(withHelps({ selfAlign: 1, roadRearGrip: 1 }), 30, () => ({}), 0.6).slice(24);
+    const off = slide(withHelps({ selfAlign: 0, roadRearGrip: 1 }), 30, () => ({}), 0.6).slice(24);
     expect(mean(aligned.map(frontSlip)) / deg).toBeLessThan(3);
     expect(mean(off.map(frontSlip)) / deg).toBeGreaterThan(10);
     // Lined up with a slide to the right is counter-steer: the wheels point right.
     expect(aligned[0]!.steerAngle).toBeLessThan(-10 * deg);
+  });
+
+  describe("road grip (decision 0014)", () => {
+    const road = tuning.driver.helps.roadRearGrip;
+    const rearGrip = (s: ReturnType<typeof readSim>) => s.driven.rearGrip;
+
+    it("driving on grip the rears hold roadRearGrip; a slide on its own leaves it on, so the car is caught", () => {
+      expect(rearGrip(script(() => ({ steer: 1, throttle: 0.35 }), 1, 10).at(-1)!)).toBe(road);
+      // Spawned sliding at 30° with no Clutch kick, Handbrake or Feint: nothing the Player did.
+      for (const s of slide(tuning, 30, () => ({}), 0.6)) expect(rearGrip(s)).toBe(road);
+    });
+
+    it("a Clutch kick, the Handbrake or a Feint takes it off, and it comes back over tractionHoldSeconds, never at a jump", () => {
+      const hold = tuning.driver.helps.tractionHoldSeconds;
+      for (const [name, run] of [
+        ["kick", script((t) => ({ clutchKick: t < 0.3, throttle: t < 0.3 ? 0 : 1 }), 3, 20)],
+        ["handbrake", script((t) => ({ handbrake: t < 0.3 ? 1 : 0 }), 3, 20)],
+        ["feint", script((t) => ({ steer: t < tuning.driver.helps.feintSeconds * 0.8 ? -1 : t < 0.6 ? 1 : 0, throttle: 0.35 }), 3, 20)],
+      ] as const) {
+        expect(Math.min(...run.map(rearGrip)), name).toBe(1);
+        expect(run.at(-1)!.driven.rearGrip, name).toBeGreaterThan(1);
+        for (let i = 1; i < run.length; i++)
+          expect(rearGrip(run[i]!) - rearGrip(run[i - 1]!), name).toBeLessThanOrEqual((road - 1) / hold / 120 + 1e-9);
+      }
+    });
+
+    it("with the helps off (the wheelspin limit at 1 or more) it is off too", () => {
+      for (const s of script(() => ({ steer: 1, throttle: 0.35 }), 1, 10, withHelps({ wheelspinLimit: 5 }))) expect(rearGrip(s)).toBe(1);
+    });
   });
 
   it("the self-align knob is how strongly they line up: at 0.6 they get there too, just later than at 1", () => {
@@ -1128,6 +1168,29 @@ describe("the Clutch kick", () => {
     expect(inAt).toBeLessThan(at(1 / tuning.driver.clutchInPerSecond) / 2);
   });
 
+  // Gabriel's recording of 2026-12-03: kicks let go onto the Low band, and the clutch stayed out for
+  // twelve seconds, the revs held at the limiter by the Throttle the wait was waiting on.
+  it("let out onto the Low or Mid band, the Driver still lets the clutch in at once, gentler the lighter the Throttle", () => {
+    const inAt = (throttle: number) => from(kick({ throttle }), 1).findIndex((s) => s.engine.clutch >= 0.99);
+    const low = inAt(0.35), mid = inAt(0.65), high = inAt(1);
+    expect(low).toBeGreaterThan(0);
+    expect(low).toBeLessThan(at(0.2));
+    expect(mid).toBeLessThan(low);
+    expect(high).toBeLessThan(mid);
+    // Never in jumps: each substep it comes in by no more than the snap's rate.
+    const run = from(kick({ throttle: 0.35 }), 1);
+    for (let i = 1; i < run.length; i++)
+      expect(run[i]!.engine.clutch - run[i - 1]!.engine.clutch).toBeLessThanOrEqual(tuning.driver.kickInPerSecond / 120 + 1e-9);
+  });
+
+  it("from a standstill, let out onto the Low band, it pulls away in first, the revs off the limiter", () => {
+    const run = script((t) => (t < 1 ? { clutchKick: true, manualGears: true } : { throttle: 0.35, manualGears: true }), 3, 0);
+    const last = run.at(-1)!;
+    expect(last.engine.clutch).toBeGreaterThan(0.99);
+    expect(last.speed).toBeGreaterThan(3);
+    expect(last.engine.rpm).toBeLessThan(engine.redlineRpm * 0.9);
+  });
+
   it("the snap jolts the rears loose, where the same coast then Throttle without the kick barely spins them", () => {
     expect(Math.max(...from(kick({ throttle: 1 })).map(rearSlip))).toBeGreaterThan(4);
     expect(Math.max(...from(kick({ throttle: 1 }, 0, false)).map(rearSlip))).toBeLessThan(2);
@@ -1184,6 +1247,7 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
   // Manual gears, a tap up into second first, where a driver takes these corners.
   // A dab the other way, well inside feintSeconds.
   const FEINT_HOLD = tuning.driver.helps.feintSeconds * 0.8;
+  const at = (s: number) => Math.round(s * 120);
   const second = (at: (t: number) => Partial<Controls>, seconds: number, speed: number) => {
     const run = script((t) => ({ manualGears: true, shiftUp: t < 0.02, ...at(t) }), seconds, speed);
     expect(run.at(-1)!.engine.gear).toBe(2);
@@ -1193,12 +1257,31 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
   const corner = (more: (t: number) => Partial<Controls> = () => ({})) =>
     second((t) => ({ steer: t > 0.3 ? 1 : 0, throttle: t > 0.3 ? 1 : 0.3, ...more(t) }), 2.5, 12);
 
-  it("a light Throttle (the Low band) from a standstill lets the clutch right out once rolling, and pulls away", () => {
+  it("a light Throttle (the Low band) from a standstill slips the clutch to hold the revs in the power band, then lets it right out", () => {
     // Before, the revs never climbed to bite on 35%, so the clutch slipped at 6% and the car only crept.
-    const pull = script(() => ({ manualGears: true, throttle: 0.35 }), 2, 0);
-    expect(pull.at(-1)!.engine.clutch).toBeGreaterThan(0.95);
-    expect(pull.at(-1)!.speed).toBeGreaterThan(2);
-    expect(Math.min(...pull.slice(60).map((s) => s.engine.rpm))).toBeGreaterThan(800);
+    // Then it let the clutch right out once the road reached idle, and the engine lugged at 900 rpm:
+    // 3.3 m/s after 3.5 s (Gabriel's recording, 2026-12-03).
+    const pull = script(() => ({ manualGears: true, throttle: 0.35 }), 8, 0);
+    const launch = pull.slice(at(0.8), at(1.8));
+    expect(Math.min(...launch.map((s) => s.engine.rpm))).toBeGreaterThan(tuning.driver.launchRpm - 500);
+    expect(pull[at(3)]!.speed).toBeGreaterThan(8);
+    // The road catches up with the revs, and the clutch is right out.
+    expect(pull.at(-1)!.engine.clutch).toBeGreaterThan(0.99);
+    expect(pull.at(-1)!.engine.rpm).toBeGreaterThan(tuning.driver.launchRpm);
+  });
+
+  it("on Low in a tall gear the clutch stays right out and the engine pulls: the launch hold is only for pulling away", () => {
+    // The review of 2026-12-03 found the hold on everywhere: in third at 11 m/s the clutch slipped at 16% for good.
+    const run = script((t) => ({ manualGears: true, shiftUp: (t > 0.1 && t < 0.12) || (t > 0.6 && t < 0.62), throttle: 0.35 }), 3, 8);
+    expect(run.at(-1)!.engine.gear).toBe(3);
+    for (const s of run.slice(at(1.6))) expect(s.engine.clutch).toBeGreaterThan(0.99);
+  });
+
+  it("held on Low in first, the revs never pass lowRevCap: the car settles at a steady speed instead of screaming", () => {
+    // Before, Low in first climbed on to 6,500 rpm (Gabriel, 2026-12-03: "shouldn't rev the engine too high").
+    const run = script(() => ({ manualGears: true, throttle: 0.35 }), 10, 0);
+    expect(Math.max(...run.map((s) => s.engine.rpm))).toBeLessThanOrEqual(tuning.driver.lowRevCap);
+    expect(Math.abs(run.at(-1)!.speed - run[at(6)]!.speed)).toBeLessThan(0.3);
   });
 
   it("full Throttle from a standstill pulls away without a burnout: the rears spin only a little faster than the road", () => {
