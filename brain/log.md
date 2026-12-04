@@ -1,5 +1,10 @@
 # Log
 
+## 2026-12-03 (no card: Shift is the Clutch kick on the keys)
+
+Gabriel asked for W A S D, Q and E for the gears, Shift for the clutch and Space for the Handbrake. All but
+Shift were there already; Shift now kicks as C does. `e2e/keys.spec.ts` is the keys' first test.
+
 ## 2026-12-03 (no card: slopes pull on the car)
 
 Gabriel said yes to physics for the slope. Test first (the old "a slope does not pull on the car yet" test

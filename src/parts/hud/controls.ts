@@ -168,8 +168,9 @@ const kept = (key: string, fresh = false) => ({
  * opens by the band the thumb is in (`gasAt`), the Brake, the same (`brakeAt`), and the steering, on
  * and off by the button, or the Brake's side of the middle line (`steerAt`): the Driver, inside the
  * simulation, winds the wheel and eases the pedals. Steering is +1 left. With Manual gears on, a Gear
- * flick on the hands' side (or E and Q) shifts. C is the Clutch kick: held, it kicks; let go with W
- * held, that is the slide onto Throttle, the snap.
+ * flick on the hands' side (or E and Q) shifts. On the keys: W A S D or the arrows, Space the Handbrake,
+ * and Shift (or C) the Clutch kick: held, it kicks; let go with W held, that is the slide onto Throttle,
+ * the snap.
  */
 export const createControls = (b: Buttons, onReset: () => void) => {
   const keys = new Set<string>();
@@ -282,7 +283,7 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     throttle: Math.max(gas(), key("w", "arrowup")),
     brake: Math.max(braking(), key("s", "arrowdown")),
     handbrake: Math.max(touch.holds(b.handbrake, settle(b.handbrake)), key(" ")),
-    clutchKick: touch.holds(b.clutchKick) === 1 || key("c") === 1,
+    clutchKick: touch.holds(b.clutchKick) === 1 || key("shift", "c") === 1,
     manualGears: manual,
     shiftUp: manual && (flicked("up", take) || key("e") === 1),
     shiftDown: manual && (flicked("down", take) || key("q") === 1),
