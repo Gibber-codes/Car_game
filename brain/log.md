@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-03 (main pushed)
+
+`main` pushed to GitHub twice, at 9c94815 and then 3d30499; it matches `origin/main`, so the "not pushed"
+lines in `now.md` for the recent work are now "pushed". DSM-41, DSM-42 and DSM-47 are in `main`, still in
+review on the board. Only Gabriel's `roads.json` hump edit is uncommitted. Card DSM-42 (and 41, 47) notes
+added by the wrap-up.
+
 ## 2026-12-03 (a second review: the barrier fix itself, fixed)
 
 `/code-review` again, on the fix just pushed. One: it told a car from outside by its height, but on a

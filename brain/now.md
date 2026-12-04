@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**A width on each dot, 2026-12-03 (DSM-41, from a cloud session, after the Voice; merged into `main` as bbd47bf, not pushed; card in review):**
+**A width on each dot, 2026-12-03 (DSM-41, from a cloud session, after the Voice; merged into `main` as bbd47bf, pushed 2026-12-03; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
 its dots, a dot that says nothing being as wide as the road. The surface, banks, edge lines, Curbs,
 junction dashes, bumpers, the game's look and the plan from above all go by the width where they are
@@ -20,9 +20,9 @@ gap at a closed road's first point. A second review found that fix could push a 
 through its barrier (now told by the car's middle, not its height) and lost the bank where a road passes
 over itself (kept). 400 tests pass; the phone test not run, none of it driven. Gabriel's uncommitted
 edit to the test hump makes it 37% steep (was 20%) and may fold its inner edge: his to look at. Next:
-Gabriel drives the hump and the flyover, and pushes `main`; then DSM-43.
+Gabriel drives the hump and the flyover (`main` is pushed, 3d30499); then DSM-43.
 
-**Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, not pushed; card in review):**
+**Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, pushed; card in review):**
 on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`
 beside its Recording under the same name (`.webm`, an iPhone's `.m4a`). It stops with the pause menu, so
 it keeps time with the frames from the Recording's `voice.fromFrame`. The Record button says "mic on" or
@@ -32,12 +32,12 @@ A phone is given the microphone only over https: `tailscale serve 5211` and the 
 a sound file: turning a Voice into words with times is not built. Next: Gabriel merges the branch and
 records a drive with his voice on the PC, then on the phone over https.
 
-**Bands across the right pad, 2026-12-03 (`main`, c1dab8b, not pushed, no card):** from Gabriel's sketch, the
+**Bands across the right pad, 2026-12-03 (`main`, c1dab8b, pushed, no card):** from Gabriel's sketch, the
 Clutch kick and the Handbrake take the Throttle's bands: each revs the free engine to its band's ceiling
 (Low about 4,300, Mid 5,500, High the limiter), and the Handbrake let go onto Throttle snaps the clutch in
 like a kick (decision 0011's addendum). Next: Gabriel tries kicks and Handbrake turns on each band on his phone.
 
-**HUD, later 2026-12-03 (DSM-36, `main`, to `1b9bd5b`; pushed to 3492827, the last five commits not pushed or deployed):**
+**HUD, later 2026-12-03 (DSM-36, `main`, to `1b9bd5b`; pushed with `main` to 3d30499, not deployed):**
 Steer buttons are plain on/off again with their line locked in the middle; pads invisible with a light under
 the finger; Drift meter top left; rulers at the screen's edges mark every line between buttons, band lines
 included; faint names at the edges; the revs are an arc round the bottom corner by the Throttle; the right
@@ -51,7 +51,7 @@ No road stores a level: the car's height picks the ground under it. Gabriel appr
 ending in something to drive or see: DSM-39 a hump in a road, DSM-40 a road over a road, DSM-42 barriers at
 their own height, DSM-41 a width on each dot, DSM-43 the Stadium's 8 (the old Track goes here), DSM-44 the
 Drift course beneath, DSM-46 Banks, bridge and Tunnels to look at, DSM-45 the stands. The first three use
-throwaway test roads on today's Track. **DSM-39, DSM-40 and DSM-42 are built, merged into `main` (9b07a67, e49ecaf, f719ae9, not pushed) and in
+throwaway test roads on today's Track. **DSM-39, DSM-40 and DSM-42 are built, merged into `main` (9b07a67, e49ecaf, f719ae9, pushed) and in
 review on the board; none has been driven on screen yet.** DSM-39: a dot may carry `{ "z": metres }`, the map answers `heightAt`, the sim's snapshot carries
 `height`, `drawn.z` and each wheel's `z`, and the road, its banks, the car, the Chase cam, Tyre marks and
 Tyre smoke are drawn there. DSM-40: given the height a car was at, the ground is whatever is nearest it and
