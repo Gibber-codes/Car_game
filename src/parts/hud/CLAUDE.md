@@ -23,7 +23,7 @@ What is drawn over the game and what the player presses.
   `STEER`: a narrow straight strip on the line; ◀ and ▶ themselves are plain on and off);
   `test/thumb.test.ts` holds it.
 - `pause.ts`: the pause menu (DSM-38): the pause button, or Esc, opens it and the game freezes
-  (`main.ts` stops stepping, recording and sound while `paused()`); Resume, Reset car and Record go back
+  (`main.ts` stops stepping, recording, the Voice and sound while `paused()`); Resume, Reset car and Record go back
   to the game, Settings opens the Settings sheet, whose Close goes back to the menu. The HUD page opens it
   too, without Esc, which is the editor's. Tried by `e2e/phone.spec.ts`.
 - `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off

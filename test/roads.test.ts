@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { Mesh } from "three";
+import { Mesh, type BufferGeometry } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { barriers, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, type Place } from "../src/parts/map/place";
+import { barriers, BUMPER_DEPTH, bumpers, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -453,11 +453,217 @@ describe("a road over a road (DSM-40)", () => {
       expect(hit(0, 6, 0, at).depth).toBeLessThan(0);
     });
 
+    it("on a raised road that widens, the barrier stands at the edge where the edge is (DSM-41)", () => {
+      // 8 m wide opening to 11 m, 6 m up all the way.
+      const funnel: Road = { name: "asphalt road 1", kind: "asphalt", width: 8, through: [[-40, 0, { z: 6 }], [-20, 0, { z: 6 }], [20, 0, { z: 6, w: 11 }], [40, 0, { z: 6, w: 11 }]] };
+      const at = withRoads(field, [funnel]);
+      const yAt = (line: readonly (readonly [number, number])[], x: number) => Math.abs(line.find((p) => Math.abs(p[0] - x) < 0.51)![1]);
+      const drawn = barriers(at);
+      expect(drawn).toHaveLength(2);
+      for (const { line } of drawn) {
+        expect(yAt(line, -38)).toBeCloseTo(4, 1);
+        expect(yAt(line, 38)).toBeCloseTo(5.5, 1);
+      }
+      // And it holds the car there: on the road 5 m out at the wide end, 30 cm into the barrier at 5.8 m.
+      expect(hit(38, 5, 6, at).depth).toBeLessThan(0);
+      expect(hit(38, 5.8, 6, at).depth).toBeCloseTo(0.3, 1);
+      expect(hit(-38, 4.3, 6, at).depth).toBeCloseTo(0.3, 1);
+    });
+
     it("on flat ground, and with no car's height given, nothing changes: only the tyre wall and the bumpers", () => {
       const flat = withRoads(field, [under, { ...over, through: [[0, -80], [0, 80]] }]);
       expect(barriers(flat)).toEqual([]);
       expect(pastBarrier(flat, 6.3, 10).depth).toBeLessThan(0);
       expect(barriers(place).length).toBeGreaterThan(0);
+    });
+  });
+});
+
+describe("a road with widths (DSM-41)", () => {
+  // 8 m wide to its second dot, opening to 11 m by its third.
+  const funnel: Road = { name: "asphalt road 1", kind: "asphalt", width: 8, through: [[-40, 0], [-20, 0], [20, 0, { w: 11 }], [40, 0, { w: 11 }]] };
+  const curbed: Road = { ...funnel, curb: 1 };
+  /** The most the line turns from one piece to the next, degrees. */
+  const sharpest = (line: Point[]) => {
+    let most = 0;
+    for (let i = 2; i < line.length; i++) {
+      const a = Math.atan2(line[i - 1]![1] - line[i - 2]![1], line[i - 1]![0] - line[i - 2]![0]), b = Math.atan2(line[i]![1] - line[i - 1]![1], line[i]![0] - line[i - 1]![0]);
+      most = Math.max(most, (Math.abs(b - a) * 180) / Math.PI);
+    }
+    return most;
+  };
+
+  it("keeps a dot's width through the file, beside its height", () => {
+    const [road] = parseRoads([{ ...funnel, through: [[-40, 0], [0, 0, { w: 11.04 }], [20, 5, 4, 1, { z: 1.5, w: 9 }], [40, 0]] }]);
+    expect(road!.through).toEqual([[-40, 0], [0, 0, { w: 11 }], [20, 5, 4, 1, { z: 1.5, w: 9 }], [40, 0]]);
+    expect(parseRoads(JSON.parse(roadsText([road!])))).toEqual([road]);
+  });
+
+  it("refuses a width that is not a number from 2 to 40 m, and any width on grass", () => {
+    const withDot = (dot: unknown) => [{ ...funnel, through: [[-40, 0], dot, [40, 0]] }];
+    expect(() => parseRoads(withDot([0, 0, { w: "11" }]))).toThrow(/"asphalt road 1" has a point that needs a width of 2 to 40 m/);
+    expect(() => parseRoads(withDot([0, 0, { w: 0 }]))).toThrow(/width of 2 to 40 m/);
+    expect(() => parseRoads(withDot([0, 0, { w: -8 }]))).toThrow(/width of 2 to 40 m/);
+    expect(() => parseRoads(withDot([0, 0, { w: 41 }]))).toThrow(/width of 2 to 40 m/);
+    expect(() => parseRoads(withDot([0, 0, { w: null }]))).toThrow(/width of 2 to 40 m/);
+    expect(() => parseRoads([{ ...lawn, through: [[-30, 5], [30, 5, { w: 4 }], [30, 35]] }])).toThrow(/grass, which has no width/);
+  });
+
+  it("is as wide as each dot says, a dot that says nothing as wide as the road, easing between them and never past either", () => {
+    const path = pathOf(funnel);
+    const at = (x: number) => widthAt(path, path.points.findIndex((p) => Math.abs(p[0] - x) < 0.51));
+    expect(path.widths).toHaveLength(path.points.length);
+    expect(at(-40)).toBe(8);
+    expect(at(-20)).toBeCloseTo(8, 1);
+    expect(at(0)).toBeCloseTo(9.5, 1);
+    expect(at(20)).toBeCloseTo(11, 1);
+    expect(at(40)).toBe(11);
+    // Never a step: 3 m eased over 40 m is at most 11.3 cm a metre at its fastest.
+    path.widths!.forEach((w, i) => {
+      expect(w).toBeGreaterThanOrEqual(8);
+      expect(w).toBeLessThanOrEqual(11);
+      if (i) expect(Math.abs(w - path.widths![i - 1]!)).toBeLessThan(0.12);
+    });
+    // A road whose dots say nothing has one width, as before.
+    expect(pathOf(strip).widths).toBeUndefined();
+    expect(widthAt(pathOf(strip), 5)).toBe(18);
+  });
+
+  it("a point 5 m off the centreline is off the road at the narrow end and on it at the wide end", () => {
+    const place = withRoads(field, [funnel]);
+    for (const side of [1, -1]) {
+      expect(surfaceAt(place, -38, side * 5)).toBe("grass");
+      expect(surfaceAt(place, -38, side * 3.9)).toBe("tarmac");
+      expect(surfaceAt(place, 38, side * 5)).toBe("tarmac");
+      expect(surfaceAt(place, 38, side * 5.4)).toBe("tarmac");
+      expect(surfaceAt(place, 38, side * 5.6)).toBe("grass");
+      // Half way along it is half way between: 9.5 m wide.
+      expect(surfaceAt(place, 0, side * 4.6)).toBe("tarmac");
+      expect(surfaceAt(place, 0, side * 4.9)).toBe("grass");
+    }
+  });
+
+  it("its curb is road too, out from the edge where the edge is", () => {
+    const place = withRoads(field, [curbed]);
+    expect(surfaceAt(place, -38, 4.9)).toBe("tarmac");
+    expect(surfaceAt(place, -38, 5.2)).toBe("grass");
+    expect(surfaceAt(place, 38, 6.4)).toBe("tarmac");
+    expect(surfaceAt(place, 38, 6.7)).toBe("grass");
+  });
+
+  it("raised, its bank falls away from the edge where the edge is", () => {
+    const high: Road = { ...funnel, through: funnel.through.map(([x, y, more]) => [x, y, { ...(more as object), z: 3 }]) };
+    const place = withRoads(field, [high]);
+    // 5 m out is on the bank at the narrow end (1 m past the edge: 3 m less 1 / 1.5), and on the road at the wide end.
+    expect(heightAt(place, -30, 5)).toBeCloseTo(3 - 1 / 1.5, 1);
+    expect(heightAt(place, 30, 5)).toBeCloseTo(3, 1);
+  });
+
+  it("its edge lines run along the true edge, with no kink where the width changes", () => {
+    const place = withRoads(field, [funnel]);
+    const runs = edgeLines(place, place.paths[0]!);
+    expect(runs).toHaveLength(2);
+    for (const run of runs) {
+      const yAt = (x: number) => Math.abs(run.find((p) => Math.abs(p[0] - x) < 0.51)![1]);
+      // 0.35 m in from the edge: 4 m out at the narrow end, 5.5 m at the wide one.
+      expect(yAt(-38)).toBeCloseTo(3.65, 1);
+      expect(yAt(38)).toBeCloseTo(5.15, 1);
+      // The edge leans out at most 5.7 cm a metre (3.2 degrees), turning by under a degree from one metre to the next.
+      expect(sharpest(run)).toBeLessThan(1);
+    }
+  });
+
+  it("is laid in the game as wide as it is: the road, its lines and its curbs", () => {
+    /** The furthest from the centreline (the world's z) any mesh of the track reaches between x0 and x1, at about road height. */
+    const reach = (place: Place, x0: number, x1: number, pick: (mesh: Mesh) => boolean) => {
+      let most = 0;
+      for (const mesh of makeTrack(place).group.children.filter((c): c is Mesh => c instanceof Mesh && pick(c))) {
+        const pos = (mesh.geometry as BufferGeometry).getAttribute("position");
+        for (let i = 0; i < pos.count; i++) if (pos.getX(i) >= x0 && pos.getX(i) <= x1 && pos.getY(i) > 0.019) most = Math.max(most, Math.abs(pos.getZ(i)));
+      }
+      return most;
+    };
+    const any = () => true;
+    // Without a curb the widest thing laid is the road itself.
+    const plain = withRoads(field, [funnel]);
+    expect(reach(plain, -39, -36, any)).toBeCloseTo(4, 1);
+    expect(reach(plain, 36, 39, any)).toBeCloseTo(5.5, 1);
+    // With a 1 m curb, the curb's outer edge.
+    const withCurb = withRoads(field, [curbed]);
+    expect(reach(withCurb, -39, -36, any)).toBeCloseTo(5, 1);
+    expect(reach(withCurb, 36, 39, any)).toBeCloseTo(6.5, 1);
+    // Its white edge lines, the only white paint here beside the centre dashes: 0.35 m in from the edge, 0.12 m either side.
+    const white = (m: Mesh) => (m.material as { color?: { getHexString(): string } }).color?.getHexString() === "eeeeee";
+    expect(reach(plain, -39, -36, white)).toBeCloseTo(3.77, 1);
+    expect(reach(plain, 36, 39, white)).toBeCloseTo(5.27, 1);
+  });
+
+  it("is drawn on the plan as wide as it is, once, with its curb outside it, and its facts say how its width runs", () => {
+    const svg = planOf(withRoads(field, [curbed]));
+    expect(svg.split(`data-road="asphalt road 1"`).length - 1).toBe(1);
+    expect(svg.split(`data-curb="asphalt road 1"`).length - 1).toBe(1);
+    /** How far from the centreline the drawing of `attr` reaches between x0 and x1 (the plan's y is the place's, turned over). */
+    const reach = (attr: string, x0: number, x1: number) => {
+      const d = svg.match(new RegExp(`${attr}="asphalt road 1" d="([^"]+)"`))![1]!;
+      const spots = [...d.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])] as const);
+      return Math.max(...spots.filter(([x]) => x >= x0 && x <= x1).map(([, y]) => Math.abs(y)));
+    };
+    expect(reach("data-road", -39, -36)).toBeCloseTo(4, 1);
+    expect(reach("data-road", 36, 39)).toBeCloseTo(5.5, 1);
+    expect(reach("data-curb", -39, -36)).toBeCloseTo(5, 1);
+    expect(reach("data-curb", 36, 39)).toBeCloseTo(6.5, 1);
+    expect(svg).toMatch(/data-label="asphalt road 1"[^>]*>8 to 11 m</);
+    expect(pathFacts(withRoads(field, [curbed]))[0]).toMatchObject({ width: 8, narrowest: 8, widest: 11 });
+    // A road of one width is drawn as it was: one stroke along its centreline.
+    expect(planOf(withRoads(field, [strip]))).toMatch(/data-road="asphalt road 1"[^>]*stroke-width="18"/);
+    expect(pathFacts(withRoads(field, [strip]))[0]).toMatchObject({ width: 18, narrowest: 18, widest: 18 });
+  });
+
+  it("its bumpers stand off the edge where the edge is", () => {
+    // Half a circle of 30 m about the middle, 8 m wide going in and 14 m coming out: its bumper stands 2 m past the outer edge all the way.
+    const bend: Road = { name: "asphalt road 1", kind: "asphalt", width: 8, bumpers: 2, through: [[-30, 0], [-21.2, 21.2], [0, 30, { w: 11 }], [21.2, 21.2, { w: 14 }], [30, 0, { w: 14 }]] };
+    const place = withRoads(field, [bend]);
+    const path = place.paths[0]!;
+    const [line] = bumpers(place);
+    expect(line).toBeDefined();
+    for (const [x, y] of line!) {
+      // From the nearest centreline point: half the width there, the gap, and half the bumper's depth.
+      let near = 0;
+      path.points.forEach((p, i) => Math.hypot(p[0] - x, p[1] - y) < Math.hypot(path.points[near]![0] - x, path.points[near]![1] - y) && (near = i));
+      expect(Math.hypot(path.points[near]![0] - x, path.points[near]![1] - y)).toBeCloseTo(widthAt(path, near) / 2 + 2 + BUMPER_DEPTH / 2, 0);
+    }
+    // By the wide end that is 39.8 m from the middle; a road 8 m wide throughout would have kept it at 36.8 m.
+    expect(Math.max(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeGreaterThan(39);
+    expect(Math.min(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeLessThan(37.5);
+  });
+});
+
+describe("the Track's test widening (DSM-41, until the Stadium's 8 replaces the Track)", () => {
+  it("opens from 4 m to 9 m and pinches back, on the open concrete by the wall", () => {
+    const path = theTrack.paths.find((p) => p.name === "test widening")!;
+    expect(Math.min(...path.widths!)).toBe(4);
+    expect(Math.max(...path.widths!)).toBeCloseTo(9, 1);
+    expect(widthAt(path, 0)).toBe(4);
+    expect(widthAt(path, path.points.length - 1)).toBe(4);
+    // At its widest the tarmac runs 4.5 m either side of the middle, and its half-metre curb past that; 3 m out at its ends is the lot's concrete.
+    const mid = path.widths!.indexOf(Math.max(...path.widths!));
+    /** The spot `off` metres to the left of the road at its point i. */
+    const beside = (i: number, off: number): Point => {
+      const [ax, ay] = path.points[Math.max(0, i - 1)]!, [bx, by] = path.points[Math.min(path.points.length - 1, i + 1)]!;
+      const len = Math.hypot(bx - ax, by - ay);
+      return [path.points[i]![0] - ((by - ay) / len) * off, path.points[i]![1] + ((bx - ax) / len) * off];
+    };
+    for (const side of [1, -1]) {
+      expect(surfaceAt(theTrack, ...beside(mid, side * 4.4))).toBe("tarmac");
+      expect(surfaceAt(theTrack, ...beside(mid, side * 5.2))).toBe("concrete");
+      expect(surfaceAt(theTrack, ...beside(0, side * 1.9))).toBe("tarmac");
+      expect(surfaceAt(theTrack, ...beside(0, side * 3))).toBe("concrete");
+    }
+    // Clear of the tyre wall and of the 8, curb and all.
+    path.points.forEach(([x, y], i) => {
+      const out = widthAt(path, i) / 2 + path.curb + 0.5;
+      expect((x / theTrack.wall!.rx) ** 2 + ((y + out) / theTrack.wall!.ry) ** 2).toBeLessThan(1);
+      expect(Math.hypot(x + 45, y) - out).toBeGreaterThan(44);
     });
   });
 });

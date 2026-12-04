@@ -79,13 +79,19 @@ Shared by every part, in `src/`:
   to `recordings.ts` (a Vite plugin beside `vite.config.ts`, dev server only), which checks its shape
   and size and writes it as one new file, named for the time, in the git-ignored `recordings/`.
   Taken from the phone over the Wi-Fi too, only from the game's own page. Claude reads them there.
+- `voice.ts`: the Voice (DSM-47): on the dev server, Record also listens to the microphone until Stop,
+  stopping with the game, and the sound goes to `recordings.ts` after its Recording, which writes it
+  beside it under the same name (`.webm`, an iPhone's `.m4a`); the Recording's `voice.fromFrame` is the
+  frame it begins on. The live game never asks for the microphone. A phone is given it only over https
+  (`tailscale serve 5211`), not at the plain http address; without it the drive is saved with no Voice
+  and the Record button says why.
 - `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
   one page (the HUD's new layout, the map's plan and the car's turntable, from their parts). `src/design/styles.ts`
   and `pages.css` are what the design pages share. Styled
   live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at
   `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never
   copied; without it the page is plain.
-- `test/`: Vitest, through `sim`, `view`, `sound` and the HUD's pure parts (`thumb.ts`, `screenLayout.ts`, `pedals.ts`) only. `e2e/`: Playwright on a phone-sized
+- `test/`: Vitest, through `sim`, `view`, `sound`, `voice` and the HUD's pure parts (`thumb.ts`, `screenLayout.ts`, `pedals.ts`) only. `e2e/`: Playwright on a phone-sized
   screen.
 
 ## Rules

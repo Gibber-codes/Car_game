@@ -7,6 +7,26 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**A width on each dot, 2026-12-03 (DSM-41, branch `ccr-e18ab3ea-u9fwni` from a cloud session, after the Voice; not merged into `main`; card in review):**
+a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
+its dots, a dot that says nothing being as wide as the road. The surface, banks, edge lines, Curbs,
+junction dashes, bumpers, the game's look and the plan from above all go by the width where they are
+(`widthAt`). A throwaway "test widening" (4 m to 9 m and back, with a curb) lies on the concrete by the
+wall, top left, until DSM-43; it took the place of the 8's bumper there. **Built on GitHub's `main`
+(b75b445), which has no DSM-42 (f719ae9, on Gabriel's PC, not pushed):** joining the two needs care in
+`place.ts` (the roads' grid, and DSM-42's barriers, which should stand off `widthAt`, not `path.width`).
+Next: Gabriel pushes `main`; the branch is merged with it; then DSM-43.
+
+**Voice, 2026-12-03 (DSM-47, branch `ccr-e18ab3ea-u9fwni` from a cloud session, not merged into `main`; card in review):**
+on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`
+beside its Recording under the same name (`.webm`, an iPhone's `.m4a`). It stops with the pause menu, so
+it keeps time with the frames from the Recording's `voice.fromFrame`. The Record button says "mic on" or
+"no mic", and after Stop "Saved with voice" or why not. Tried in Chromium with a pretend microphone only.
+A phone is given the microphone only over https: `tailscale serve 5211` and the PC's `.ts.net` address
+(Vite now answers at it), not the launcher's plain http one, which says "needs https". Claude cannot hear
+a sound file: turning a Voice into words with times is not built. Next: Gabriel merges the branch and
+records a drive with his voice on the PC, then on the phone over https.
+
 **Bands across the right pad, 2026-12-03 (`main`, c1dab8b, not pushed, no card):** from Gabriel's sketch, the
 Clutch kick and the Handbrake take the Throttle's bands: each revs the free engine to its band's ceiling
 (Low about 4,300, Mid 5,500, High the limiter), and the Handbrake let go onto Throttle snaps the clutch in

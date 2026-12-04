@@ -280,6 +280,11 @@ One drive saved with everything that happened in it (the **Player**'s inputs, wh
 did, the car's angles and speeds) and the **Tuning** it was driven with.
 _Avoid_: log, telemetry, replay
 
+**Voice**:
+What the **Player** says while a **Recording** is on, heard by the microphone and kept as a sound file
+beside it. Only where Recordings are kept (the dev server); the live game never listens.
+_Avoid_: audio, commentary, narration, mic recording
+
 **Rerun**:
 Feeding a **Recording**'s inputs through the simulation again, perhaps with changed **Tuning**, to
 see what would have happened.

@@ -12,15 +12,15 @@ export type Kind = RoadKind | "grass";
 /**
  * One thing drawn: its kind and the points it runs smoothly through, in metres. A road's points are its
  * centreline; a patch of grass's are its outline, which always joins back to its start. A point may
- * carry a curve handle after its x and y, and last of all what else it says of itself, such as its height
- * (place.ts's Dot and More): `[x, y]`, `[x, y, hx, hy]`, `[x, y, { "z": 3 }]`, `[x, y, hx, hy, { "z": 3 }]`.
+ * carry a curve handle after its x and y, and last of all what else it says of itself, its height and its
+ * width (place.ts's Dot and More): `[x, y]`, `[x, y, hx, hy]`, `[x, y, { "z": 3 }]`, `[x, y, hx, hy, { "z": 3, "w": 11 }]`.
  */
 export interface Road {
   name: string;
   kind: Kind;
   /** A road that joins back to its start, as the figure 8 does. */
   closed?: boolean;
-  /** A road's own width, metres, in place of its kind's. */
+  /** A road's own width, metres, in place of its kind's: how wide it is at every dot that does not say its own. */
   width?: number;
   /** A road's red-and-white curb beyond each edge, metres. */
   curb?: number;
@@ -95,6 +95,11 @@ export const parseRoads = (value: unknown): Road[] => {
         if (kind === "grass") throw new Error(`"${name}" is grass, which has no height`);
         if (typeof else_.z !== "number" || !(else_.z >= 0) || !(else_.z <= HIGHEST)) throw new Error(`"${name}" has a point that needs a height of 0 to ${HIGHEST} m`);
         if (tenth(else_.z) > 0) more.z = tenth(else_.z);
+      }
+      if (else_ && else_.w !== undefined) {
+        if (kind === "grass") throw new Error(`"${name}" is grass, which has no width`);
+        if (typeof else_.w !== "number" || !(else_.w >= NARROWEST) || !(else_.w <= WIDEST)) throw new Error(`"${name}" has a point that needs a width of ${NARROWEST} to ${WIDEST} m`);
+        more.w = tenth(else_.w);
       }
       return [tenth(x), tenth(y), ...(hx !== undefined ? [tenth(hx), tenth(hy as number)] : []), ...(Object.keys(more).length ? [more] : [])];
     });

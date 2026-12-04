@@ -36,7 +36,7 @@ export const showMap = (root: HTMLElement) => {
   $("path-facts").innerHTML = facts
     .map((f) => {
       const edges = [f.curb ? `${m(f.curb)} curb` : "no curb", f.grass ? `${m(f.grass)} grass` : "no grass edge", ...(f.apron ? [`${m(f.apron)} concrete apron with bumpers`] : [])].join(", ");
-      return `<div class="fact"><dt>${f.name}</dt><dd>${m(f.width)} wide${f.surface === "concrete" ? " concrete" : ""}, ${f.length} m ${f.closed ? "round" : "long"}; ${edges}</dd></div>`;
+      return `<div class="fact"><dt>${f.name}</dt><dd>${f.narrowest === f.widest ? m(f.width) : `${m(f.narrowest)} to ${m(f.widest)}`} wide${f.surface === "concrete" ? " concrete" : ""}, ${f.length} m ${f.closed ? "round" : "long"}; ${edges}</dd></div>`;
     })
     .join("");
 };

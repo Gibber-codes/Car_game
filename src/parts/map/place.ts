@@ -16,6 +16,8 @@ export interface Path {
   closed: boolean;
   /** The road's width, metres. */
   width: number;
+  /** How wide the road is at each of its points, metres, when it widens and narrows along its length (DSM-41); `width` all the way if left out. */
+  widths?: number[];
   /** How wide the red-and-white curb is beyond each edge, metres; 0 for none. A curb grips like road. */
   curb: number;
   /** How wide the grass edge is beyond the curb, metres; 0 for none. */
@@ -56,6 +58,9 @@ export interface Place {
   spawn: { x: number; y: number; yaw: number };
 }
 
+/** How wide a path's road is at its point `i`, metres. */
+export const widthAt = (path: Path, i: number) => path.widths?.[i] ?? path.width;
+
 /** A path's stretches, each from one point to the next. */
 export const stretches = (path: Path) => {
   const n = path.points.length;
@@ -85,7 +90,9 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
       grid.set(key, cell);
     }
 };
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; concrete: boolean; za: number; zb: number; path: number }[]>;
+// `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
+// much further all three go by b, on a road that widens (less, on one that narrows).
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; path: number }[]>;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
 /** A road this high, metres, or higher has a barrier along each edge, and its bank is a wall to a car on the ground. */
@@ -100,14 +107,16 @@ const gridOf = (place: Place): Grid => {
   // On a place with a raised road, each stretch is found from as far off as a barrier is deep.
   const more = place.paths.some((p) => p.heights?.some((z) => z > 0)) ? BARRIER_DEPTH : 0;
   place.paths.forEach((path, index) => {
-    const reach = path.width / 2 + path.curb;
-    const edge = reach + path.grass;
-    const apron = edge + (path.apron ?? 0);
     const n = path.points.length;
     stretches(path).forEach(([a, b], i) => {
+      const reach = widthAt(path, i) / 2 + path.curb;
+      const edge = reach + path.grass;
+      const apron = edge + (path.apron ?? 0);
+      const grow = (widthAt(path, (i + 1) % n) - widthAt(path, i)) / 2;
       const za = path.heights?.[i] ?? 0, zb = path.heights?.[(i + 1) % n] ?? 0;
-      // A raised stretch reaches as far as the foot of its bank.
-      file(grid, a, b, Math.max(apron, reach + BANK_RUN * Math.max(za, zb)) + more, { a, b, reach, edge, apron, concrete: path.surface === "concrete", za, zb, path: index });
+      // Filed by its wider end; a raised stretch reaches as far as the foot of its bank.
+      const most = Math.max(grow, 0);
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * Math.max(za, zb)) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, path: index });
     });
   });
   grids.set(place, grid);
@@ -157,11 +166,13 @@ export const surfaceAt = (place: Place, x: number, y: number, z?: number): Surfa
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const [d, t] = offStretch(x, y, s.a, s.b);
     if (level && Math.abs(s.za + (s.zb - s.za) * t - z!) > SAME_LEVEL) continue;
-    if (d <= s.reach) {
+    // How far past where the road's width at a would put its edge the point is.
+    const out = d - s.grow * t;
+    if (out <= s.reach) {
       if (!s.concrete) return "tarmac";
       road = true;
-    } else if (d <= s.edge) edge = true;
-    else if (d <= s.apron) apron = true;
+    } else if (out <= s.edge) edge = true;
+    else if (out <= s.apron) apron = true;
   }
   if (road) return "concrete";
   if (edge) return "grass";
@@ -210,7 +221,7 @@ export const heightAt = (place: Place, x: number, y: number, near?: number): num
   nearestOf.clear();
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const [d, t] = offStretch(x, y, s.a, s.b);
-    const past = d - s.reach, z = s.za + (s.zb - s.za) * t;
+    const past = d - s.reach - s.grow * t, z = s.za + (s.zb - s.za) * t;
     // Each road by its own nearest stretch: one further along a slope would give the wrong height.
     const best = nearestOf.get(s.path);
     if (!best || past < best.past) nearestOf.set(s.path, { past, z });
@@ -237,6 +248,12 @@ export const groundFor = (place: Place, x: number, y: number, about?: number): n
   return all.reduce((best, z) => (about === undefined ? Math.min(best, z) : Math.abs(z - about) < Math.abs(best - about) ? z : best));
 };
 
+/** Half a path's width `t` (0 to 1) of the way along its stretch `j`, metres. */
+const halfAt = (path: Path, j: number, t: number) => {
+  const a = widthAt(path, j);
+  return (a + (widthAt(path, (j + 1) % path.points.length) - a) * t) / 2;
+};
+
 /** Whether a road other than `path` lies at (x, y) more than SAME_LEVEL below `z`: one that passes under it, or cuts through its bank. */
 export const roadBelow = (place: Place, path: Path, x: number, y: number, z: number) =>
   place.paths.some((o) => {
@@ -245,7 +262,7 @@ export const roadBelow = (place: Place, path: Path, x: number, y: number, z: num
     return stretches(o).some(([a, b], j) => {
       const [d, t] = offStretch(x, y, a, b);
       const za = o.heights?.[j] ?? 0, zb = o.heights?.[(j + 1) % n] ?? 0;
-      return d <= o.width / 2 + o.curb && za + (zb - za) * t < z - SAME_LEVEL;
+      return d <= halfAt(o, j, t) + o.curb && za + (zb - za) * t < z - SAME_LEVEL;
     });
   });
 
@@ -313,10 +330,13 @@ export type Dot = readonly [x: number, y: number, ...rest: (number | More)[]];
 
 /**
  * What else a dot may say of itself, kept last in it, after its place and its handle: `z`, how high
- * the road is there, metres above the ground (the road rises and falls smoothly between its dots).
+ * the road is there, metres above the ground (the road rises and falls smoothly between its dots), and
+ * `w`, how wide the road is there, metres (it widens and narrows smoothly between its dots; a dot that
+ * says nothing is as wide as the road).
  */
 export interface More {
   z?: number;
+  w?: number;
 }
 
 /** A dot's curve handle, if it has one of its own. */
@@ -328,6 +348,8 @@ export const moreOf = (d: Dot): More | undefined => {
 };
 /** How high the road is at a dot, metres: 0 unless it says. */
 export const heightOf = (d: Dot) => moreOf(d)?.z ?? 0;
+/** How wide the road is at a dot, metres, if the dot says. */
+export const ownWidth = (d: Dot) => moreOf(d)?.w;
 /** A dot at (x, y) with this handle and this else, either left out if not given. */
 export const dotOf = (x: number, y: number, handle?: Point, more?: More): Dot => [x, y, ...(handle ?? []), ...(more ? [more] : [])];
 
@@ -378,28 +400,36 @@ export const handleAt = (through: readonly Dot[], i: number, closed: boolean): P
 export const smooth = (through: readonly Dot[], closed: boolean): Point[] => smoothHigh(through, closed).points;
 
 /**
- * `smooth`'s line with how high it is at each of its points, if any dot is raised. Between two dots the
- * height eases from one to the other, never past either: level through a dot that is a crest or a dip,
+ * `smooth`'s line with how high it is at each of its points, if any dot is raised, and, given the road's
+ * own `width`, how wide it is at each, if any dot says its own. Between two dots the height (and the
+ * width) eases from one to the other, never past either: level through a dot that is a crest or a dip,
  * and through the others at a slope between the two either side.
  */
-export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: Point[]; heights?: number[] } => {
+export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: number): { points: Point[]; heights?: number[]; widths?: number[] } => {
   const n = through.length;
   const at = (k: number) => dotAt(through, closed, k);
   const high = through.some((d) => heightOf(d) > 0);
+  const wide = width !== undefined && through.some((d) => ownWidth(d) !== undefined);
   const chord = (a: Dot, b: Dot) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  /** The road's slope through dot k, metres up for each along: the two either side's, blended so it never overshoots. */
-  const slopeAt = (k: number) => {
-    const a = (heightOf(at(k)) - heightOf(at(k - 1))) / chord(at(k - 1), at(k)), b = (heightOf(at(k + 1)) - heightOf(at(k))) / chord(at(k), at(k + 1));
-    return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+  /** What `of` reads off each dot (its height, its width), eased between them: `u` (0 to 1) of the way from dot i to the next. */
+  const eased = (of: (d: Dot) => number) => {
+    /** Its slope through dot k, for each metre along: the two either side's, blended so it never overshoots. */
+    const slopeAt = (k: number) => {
+      const a = (of(at(k)) - of(at(k - 1))) / chord(at(k - 1), at(k)), b = (of(at(k + 1)) - of(at(k))) / chord(at(k), at(k + 1));
+      return a * b <= 0 ? 0 : (2 * a * b) / (a + b);
+    };
+    return (i: number, u: number) => {
+      const v1 = of(at(i)), v2 = of(at(i + 1)), len = chord(at(i), at(i + 1));
+      const u2 = u * u, u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * v1 + (u3 - 2 * u2 + u) * slopeAt(i) * len + (-2 * u3 + 3 * u2) * v2 + (u3 - u2) * slopeAt(i + 1) * len;
+    };
   };
-  /** The height `u` (0 to 1) of the way from dot i to the next. */
-  const rise = (i: number, u: number) => {
-    const z1 = heightOf(at(i)), z2 = heightOf(at(i + 1)), len = chord(at(i), at(i + 1));
-    const u2 = u * u, u3 = u2 * u;
-    return (2 * u3 - 3 * u2 + 1) * z1 + (u3 - 2 * u2 + u) * slopeAt(i) * len + (-2 * u3 + 3 * u2) * z2 + (u3 - u2) * slopeAt(i + 1) * len;
-  };
+  const rise = eased(heightOf);
+  const widthOf = (d: Dot) => ownWidth(d) ?? width ?? 0;
+  const widen = eased(widthOf);
   const fine: Point[] = [];
   const fineZ: number[] = [];
+  const fineW: number[] = [];
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const { t0, t1, t2, t3, out, into } = stretchOf(p0, p1, p2, p3);
@@ -410,6 +440,7 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: 
       for (let k = 0; k < 64; k++) {
         const u = k / 64, v = 1 - u;
         if (high) fineZ.push(rise(i, u));
+        if (wide) fineW.push(widen(i, u));
         const [a, b, c, d] = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
         fine.push([a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0], a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1]]);
       }
@@ -422,11 +453,12 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: 
     for (let k = 0; k < 64; k++) {
       const t = t1 + ((t2 - t1) * k) / 64;
       if (high) fineZ.push(rise(i, k / 64));
+      if (wide) fineW.push(widen(i, k / 64));
       const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
       fine.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
     }
   }
-  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]), fineZ.push(heightOf(through[n - 1]!));
+  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]), fineZ.push(heightOf(through[n - 1]!)), fineW.push(widthOf(through[n - 1]!));
   // Even steps of about a metre along it.
   const m = fine.length;
   const lengths = [0];
@@ -439,6 +471,7 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: 
   const steps = Math.max(1, Math.round(total));
   const out: Point[] = [];
   const heights: number[] = [];
+  const widths: number[] = [];
   let j = 0;
   for (let k = 0; k < (closed ? steps : steps + 1); k++) {
     const s = (total * k) / steps;
@@ -447,8 +480,10 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean): { points: 
     const f = Math.min(1, (s - lengths[j]!) / (lengths[j + 1]! - lengths[j]! || 1));
     out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
     if (high) heights.push(Math.max(0, fineZ[j]! + (fineZ[(j + 1) % m]! - fineZ[j]!) * f));
+    // To the millimetre, so a stretch of one width is that width exactly.
+    if (wide) widths.push(Math.round((fineW[j]! + (fineW[(j + 1) % m]! - fineW[j]!) * f) * 1000) / 1000);
   }
-  return high ? { points: out, heights } : { points: out };
+  return { points: out, ...(high ? { heights } : {}), ...(wide ? { widths } : {}) };
 };
 
 /** A point `r` from a centre at angle `deg` degrees. */
@@ -568,7 +603,7 @@ const roadsAt = (place: Place, path: Path, x: number, y: number, z: number) =>
     return stretches(o).some(([a, b], j) => {
       const [d, t] = offStretch(x, y, a, b);
       const za = o.heights?.[j] ?? 0, zb = o.heights?.[(j + 1) % n] ?? 0;
-      return d <= o.width / 2 + o.curb && Math.abs(za + (zb - za) * t - z) <= SAME_LEVEL;
+      return d <= halfAt(o, j, t) + o.curb && Math.abs(za + (zb - za) * t - z) <= SAME_LEVEL;
     });
   });
 
@@ -588,17 +623,24 @@ const runs = (line: Point[], closed: boolean, keep: boolean[]): Point[][] => {
   return out;
 };
 
-/** Points along a path, `off` metres to its left (negative for right), one per centreline point. */
-export const offsetLine = (path: Path, off: number): Point[] => {
+/**
+ * Points along a path, `off` metres to its left (negative for right), one per centreline point; `off`
+ * may be worked out for each point, as on a road that widens.
+ */
+export const offsetLine = (path: Path, off: number | ((i: number) => number)): Point[] => {
   const n = path.points.length;
   return path.points.map(([x, y], i) => {
     const prev = path.points[path.closed ? (i - 1 + n) % n : Math.max(0, i - 1)]!;
     const next = path.points[path.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!;
     const dx = next[0] - prev[0], dy = next[1] - prev[1];
     const len = Math.hypot(dx, dy) || 1;
-    return [x - (dy / len) * off, y + (dx / len) * off] as const;
+    const by = typeof off === "number" ? off : off(i);
+    return [x - (dy / len) * by, y + (dx / len) * by] as const;
   });
 };
+
+/** A path's edge line on its `side` (1 left, -1 right): EDGE_LINE_IN in from the road's edge, wherever the edge is. */
+export const edgeLine = (path: Path, side: number): Point[] => offsetLine(path, (i) => side * (widthAt(path, i) / 2 - EDGE_LINE_IN));
 
 /** Where the main road's (the first path's) edge lines would be painted, metres in from its edge. */
 export const EDGE_LINE_IN = 0.35;
@@ -610,18 +652,16 @@ export const EDGE_LINE_IN = 0.35;
 export const junctionMarks = (place: Place): Point[][] => {
   const main = place.paths[0];
   if (!main) return [];
-  const edge = main.width / 2 - EDGE_LINE_IN;
-  return [edge, -edge].flatMap((off) => {
-    const line = offsetLine(main, off);
+  return [1, -1].flatMap((side) => {
+    const line = edgeLine(main, side);
     return runs(line, main.closed, line.map(([x, y], i) => roadsAt(place, main, x, y, main.heights?.[i] ?? 0).length > 0));
   });
 };
 
 /** A road's two edge lines, where they are painted: each cut into the runs that lie clear of every other road. */
 export const edgeLines = (place: Place, path: Path): Point[][] => {
-  const edge = path.width / 2 - EDGE_LINE_IN;
-  return [edge, -edge].flatMap((off) => {
-    const line = offsetLine(path, off);
+  return [1, -1].flatMap((side) => {
+    const line = edgeLine(path, side);
     return runs(line, path.closed, line.map(([x, y], i) => roadsAt(place, path, x, y, path.heights?.[i] ?? 0).length === 0));
   });
 };
@@ -644,7 +684,8 @@ export const bumpers = (place: Place): Point[][] => {
     if (!path.bumpers) return [];
     const n = path.points.length;
     const at = (i: number) => path.points[path.closed ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]!;
-    const off = path.width / 2 + path.curb + path.grass + (path.apron ?? 0) + path.bumpers + BUMPER_DEPTH / 2;
+    // Off the road's edge, wherever the edge is.
+    const off = (i: number) => widthAt(path, i) / 2 + path.curb + path.grass + (path.apron ?? 0) + path.bumpers! + BUMPER_DEPTH / 2;
     const room = BUMPER_DEPTH / 2 + 3;
     /** Whether a bumper at p, standing off point i, has open ground round it. */
     const open = ([x, y]: Point, i: number) =>
@@ -653,13 +694,13 @@ export const bumpers = (place: Place): Point[][] => {
         stretches(o).every(([p, q], j) => {
           if (o === path) {
             const apart = Math.abs(i - j);
-            if ((path.closed ? Math.min(apart, n - apart) : apart) < off * 2) return true;
+            if ((path.closed ? Math.min(apart, n - apart) : apart) < off(i) * 2) return true;
           }
-          return distanceTo(x, y, p, q) > o.width / 2 + o.curb + o.grass + (o.apron ?? 0) + room;
+          return distanceTo(x, y, p, q) > Math.max(halfAt(o, j, 0), halfAt(o, j, 1)) + o.curb + o.grass + (o.apron ?? 0) + room;
         }),
       );
     return ([1, -1] as const).flatMap((side) => {
-      const line = offsetLine(path, side * off);
+      const line = offsetLine(path, (i) => side * off(i));
       const keep = path.points.map((b, i) => {
         const a = at(i - 3), c = at(i + 3);
         const [ux, uy, vx, vy] = [b[0] - a[0], b[1] - a[1], c[0] - b[0], c[1] - b[1]];
@@ -722,7 +763,7 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number) => {
     const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
     const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
     const [px, py] = [x - s.a[0] - t * dx, y - s.a[1] - t * dy];
-    const d = Math.hypot(px, py), past = d - s.reach, zs = s.za + (s.zb - s.za) * t;
+    const d = Math.hypot(px, py), past = d - s.reach - s.grow * t, zs = s.za + (s.zb - s.za) * t;
     const [ux, uy] = d > 1e-9 ? [px / d, py / d] : [0, 0];
     if (Math.abs(zs - z) <= SAME_LEVEL) {
       if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ox = -ux), (oy = -uy);
@@ -760,15 +801,16 @@ export const barriers = (place: Place): Barrier[] =>
   place.paths.flatMap((path) => {
     const heights = path.heights;
     if (!heights?.some((z) => z >= BARRIER_FROM)) return [];
-    const off = path.width / 2 + path.curb;
-    return [off, -off].flatMap((side) => {
+    // The edge is where the road's width puts it at each point (DSM-41).
+    const off = (i: number) => widthAt(path, i) / 2 + path.curb;
+    return [1, -1].flatMap((side) => {
       const out: Barrier[] = [];
       let run: Barrier = { line: [], heights: [], outward: [] };
-      offsetLine(path, side).forEach(([px, py], i) => {
+      offsetLine(path, (i) => side * off(i)).forEach(([px, py], i) => {
         const z = heights[i]!;
         // Just outside the edge: on another road at this height, there is no barrier.
         const [cx, cy] = path.points[i]!;
-        const [ux, uy] = [(px - cx) / Math.abs(side), (py - cy) / Math.abs(side)];
+        const [ux, uy] = [(px - cx) / off(i), (py - cy) / off(i)];
         if (z >= BARRIER_FROM && roadsAt(place, path, px + ux * 0.3, py + uy * 0.3, z).length === 0) run.line.push([px, py]), run.heights.push(z), run.outward.push([ux, uy]);
         else if (run.line.length) out.push(run), (run = { line: [], heights: [], outward: [] });
       });
