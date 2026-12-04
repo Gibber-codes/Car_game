@@ -7,6 +7,14 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Brakes that steer, 2026-12-03 (no card, `main`, not committed):** from Gabriel's first Voice Recordings
+on the phone ([decision 0018](decisions/0018-brakes-that-steer-and-concrete-that-grips.md)). The front
+brakes have Anti-lock (`car.absSlip`), the Brake shuts the Throttle while driving on grip (Brake override),
+and concrete grips as road does (`concreteGrip` 1, was 0.9). 425 tests pass; the phone test not run, none
+of it driven. The Voice works on the phone at `https://<the PC>.ts.net` (`tailscale serve --bg 5211` is
+on), and `tools/hear.py` turns the Voice files into words with times (faster-whisper, installed with pip).
+Next: Gabriel drives it and records again.
+
 **The Stadium re-laid, 2026-12-03 (DSM-48, `main`, not pushed; card in review):** Gabriel saw DSM-43's
 Stadium and found it too big and skinny; he pictured a flat crossing with loops that go up and tilt. So the
 8 is back at 18 m wide and 160 m end to end, flat on the floor where it crosses itself, each loop rising to
@@ -64,8 +72,8 @@ beside its Recording under the same name (`.webm`, an iPhone's `.m4a`). It stops
 it keeps time with the frames from the Recording's `voice.fromFrame`. The Record button says "mic on" or
 "no mic", and after Stop "Saved with voice" or why not. Tried in Chromium with a pretend microphone only.
 A phone is given the microphone only over https: `tailscale serve 5211` and the PC's `.ts.net` address
-(Vite now answers at it), not the launcher's plain http one, which says "needs https". Claude cannot hear
-a sound file: turning a Voice into words with times is not built. Next: Gabriel merges the branch and
+(Vite now answers at it), not the launcher's plain http one, which says "needs https". Claude reads a
+Voice with `py tools/hear.py recordings` (since 2026-12-03). Then: Gabriel merges the branch and
 records a drive with his voice on the PC, then on the phone over https.
 
 **Bands across the right pad, 2026-12-03 (`main`, c1dab8b, pushed, no card):** from Gabriel's sketch, the

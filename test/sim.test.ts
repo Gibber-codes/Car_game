@@ -442,6 +442,20 @@ describe("grip at normal speeds", () => {
     for (const s of stop.filter((s) => s.speed > 3)) for (const w of WHEELS) expect(Math.abs(s.wheels[w].slipRatio), w).toBeLessThan(0.2);
   });
 
+  it("Brake stamped on in a bend, Throttle still held: the fronts keep turning and the car keeps coming round", () => {
+    // Gabriel's recording 2026-12-03_20-42-26: "when I hit the brakes, I just lose all turning". Both
+    // fronts locked, the car went straight on at 0.2 g and met the wall.
+    const run = script((t) => ({ steer: 1, throttle: 0.7, brake: t > 1 ? 1 : 0 }), 2.5, 16);
+    const braking = run.filter((_, i) => i / 120 > 1.4 && run[i]!.speed > 5);
+    expect(braking.length).toBeGreaterThan(30);
+    for (const s of braking) {
+      for (const w of ["frontLeft", "frontRight"] as const) expect(Math.abs(s.wheels[w].slipRatio), w).toBeLessThan(0.3);
+      expect(s.yawRate).toBeGreaterThan(0.25);
+    }
+    // And it slows: the brakes still work harder than the Throttle held against them.
+    expect(run.at(-1)!.speed).toBeLessThan(run[120]!.speed - 4);
+  });
+
   it("lifting off at speed slows the car: engine braking, rolling and the air, but far gentler than the brake", () => {
     const lift = record({}, 2, 25);
     const braked = record({ brake: 1 }, 1, 25);
@@ -520,9 +534,11 @@ describe("grass", () => {
 const yard: Place = { paths: [], grassGrip: 0.55, cones: [], spawn: { x: 0, y: 0, yaw: 0 }, wall: { x: 0, y: 0, rx: 60, ry: 40 } };
 
 describe("concrete", () => {
-  it("inside a wall, ground that isn't road is concrete, which grips less than road and more than grass", () => {
-    const run = (place: Place, y: number) => {
-      let sim = createSim(tuning, place, { x: 0, y, yaw: 0, speed: 15 });
+  it("inside a wall, ground that isn't road is concrete: it grips as road does, far more than grass, and less if its Tuning says", () => {
+    // The Stadium's floor is concrete, and most of a drive is on it: at 0.9 of the road's grip the car
+    // circled 13% wider there than on the road (Gabriel's recording 2026-12-03_20-39-53, decision 0018).
+    const run = (place: Place, y: number, t: typeof tuning = tuning) => {
+      let sim = createSim(t, place, { x: 0, y, yaw: 0, speed: 15 });
       for (let i = 0; i < 60; i++) sim = stepSim(sim, { ...idle, steer: 1 }, 1 / 60);
       return readSim(sim);
     };
@@ -530,8 +546,10 @@ describe("concrete", () => {
     const concrete = run(yard, 0);
     const grass = run(pad, PAD_HALF_WIDTH + 20);
     expect(concrete.wheels.frontLeft.surface).toBe("concrete");
-    expect(concrete.yaw).toBeLessThan(road.yaw * 0.99);
+    expect(concrete.yaw).toBeCloseTo(road.yaw, 2);
     expect(concrete.yaw).toBeGreaterThan(grass.yaw * 1.05);
+    const slick = run(yard, 0, { ...tuning, car: { ...tuning.car, tyre: { ...tuning.car.tyre, concreteGrip: 0.9 } } });
+    expect(slick.yaw).toBeLessThan(road.yaw * 0.99);
   });
 });
 

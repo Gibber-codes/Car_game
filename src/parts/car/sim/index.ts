@@ -43,6 +43,8 @@ export interface Tuning {
     /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
     brakeNm: number;
     brakeBias: number;
+    /** Anti-lock: the most a front wheel slips on the Brake (0.1 is a tenth slower than its road), so it still steers; 0 is off. */
+    absSlip: number;
     /** Each rear wheel's handbrake, Nm. */
     handbrakeNm: number;
     /** Which of the engines is fitted. */

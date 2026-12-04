@@ -1,5 +1,16 @@
 # Log
 
+## 2026-12-03 (no card: the first Voice Recordings, brakes that steer)
+
+Gabriel recorded three drives with his Voice, the last two on the phone over `tailscale serve`. Nothing
+could read a Voice, so faster-whisper was installed (pip, `base.en`) and `tools/hear.py` written; it
+decodes with PyAV itself, since faster-whisper 1.2.1's own decode fails on this PyAV. Two remarks, each
+traced in its frames: full Brake in a bend locked both fronts (slip ratio -1, yaw rate to 0, 0.2 g with
+the Throttle thumb still down), and full lock on the concrete floor was the grip limit at 0.76 g. Test
+first, then Anti-lock per front wheel in `car.ts`, the Driver's Brake override, and `concreteGrip` 1
+(decision 0018). The concrete test now says it grips as road does, and less if its Tuning says. Each
+Voice was as long as its drive from `voice.fromFrame`, to a tenth of a second.
+
 ## 2026-12-03 (DSM-48: the Stadium re-laid, and a tilt on each dot)
 
 Gabriel, on seeing DSM-43: too big or skinny; he imagined the intersection on one level, the loops going

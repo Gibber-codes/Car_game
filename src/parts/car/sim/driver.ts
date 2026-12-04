@@ -141,7 +141,12 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const freeOpen = kick ? kickOpen : drivePedal;
   const freeCap = engine.idleRpm + (engine.redlineRpm - engine.idleRpm) * Math.sqrt(clamp01(freeOpen));
   const free = (kick || c.handbrake > 0.5) && freeOpen < 1 ? clamp01((freeCap - rpm) / LOW_EASE) : freeOpen;
-  const wantThrottle = (kick || c.handbrake > 0.5 ? free : light ? lowOpen : drivePedal) * (1 - guard);
+  // Driving on grip, the Brake shuts the Throttle, as a road car's brake override does: on the phone the
+  // Throttle thumb stays down while the other brakes, and the engine pushed against the brakes so the car
+  // hardly slowed (Gabriel's recording, 2026-12-03: 0.2 g). Once the rears are loose it is the Player's
+  // again, to brake against the Throttle in a Drift; and never in the Line lock, which is both held.
+  const override = d.helps.wheelspinLimit >= 1 || was.loose > 0 || lineLock || kick || c.handbrake > 0.5 ? 0 : clamp01(wantBrake);
+  const wantThrottle = (kick || c.handbrake > 0.5 ? free : light ? lowOpen : drivePedal) * (1 - guard) * (1 - override);
   const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
 
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);

@@ -225,8 +225,16 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const redline = engine.redlineRpm / RPM;
 
   const spin = { ...b.spin };
-  spin.frontLeft = settleSpin(b.spin.frontLeft, 0, tyres.frontLeft.hold, car.wheelInertia, h, r, tyres.frontLeft.fx);
-  spin.frontRight = settleSpin(b.spin.frontRight, 0, tyres.frontRight.hold, car.wheelInertia, h, r, tyres.frontRight.fx);
+  for (const name of ["frontLeft", "frontRight"] as const) {
+    const t = tyres[name];
+    spin[name] = settleSpin(b.spin[name], 0, t.hold, car.wheelInertia, h, r, t.fx);
+    // Anti-lock: on the Brake a front wheel is let slip no more than absSlip, so it still steers. The
+    // brake is eased, never the wheel pushed: it turns no faster than it would with the brake let go.
+    // Not under clampSpeed, where a wheel must be held to stop the car, nor in the Line lock.
+    const least = (t.along * (1 - car.absSlip)) / r;
+    if (car.absSlip > 0 && c.brake > 0 && !c.lineLock && t.along > car.tyre.clampSpeed && spin[name] < least)
+      spin[name] = Math.min(least, settleSpin(b.spin[name], 0, car.rollingResistance * load[name] * r, car.wheelInertia, h, r, t.fx));
+  }
   /** The rear wheels' spins this substep under a drive torque, with a flywheel's inertia added to them. */
   const rears = (drive: number, flywheel: number) => {
     if (car.diff === "locked") {

@@ -17,6 +17,7 @@
     "steerGripDeg": 8,
     "brakeNm": 3400,
     "brakeBias": 0.7,
+    "absSlip": 0.1,
     "handbrakeNm": 1500,
     "engine": "2.0T_4cyl",
     "gearbox": {
@@ -37,7 +38,7 @@
       "slideGrip": 0.86,
       "clampSpeed": 3,
       "clampShare": 0.5,
-      "concreteGrip": 0.9
+      "concreteGrip": 1
     }
   },
   "driver": {

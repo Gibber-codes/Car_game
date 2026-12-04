@@ -84,7 +84,8 @@ Shared by every part, in `src/`:
   beside it under the same name (`.webm`, an iPhone's `.m4a`); the Recording's `voice.fromFrame` is the
   frame it begins on. The live game never asks for the microphone. A phone is given it only over https
   (`tailscale serve 5211`), not at the plain http address; without it the drive is saved with no Voice
-  and the Record button says why.
+  and the Record button says why. Claude reads a Voice with `py tools/hear.py recordings`, which prints
+  each remark with its seconds from `voice.fromFrame` (faster-whisper, installed with pip on this computer).
 - `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
   one page (the HUD's new layout, the map's plan and the car's turntable, from their parts). `src/design/styles.ts`
   and `pages.css` are what the design pages share. Styled

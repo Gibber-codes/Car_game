@@ -43,6 +43,15 @@ _Avoid_: stick, paddle mode, auto gears
 The **Driver** braking only the front wheels when the **Player** holds Brake and Throttle at a
 standstill, so the rear tyres spin into a **Burnout**.
 
+**Anti-lock**:
+The front brakes letting a wheel slip only a little on the Brake, so it keeps turning and the car still
+steers (decision 0018).
+_Avoid_: ABS on screen
+
+**Brake override**:
+The **Driver** shutting the Throttle while the Brake is held, driving on grip. Off once the rears are
+loose, so the **Player** can brake against the Throttle in a **Drift** (decision 0018).
+
 ## The controls
 
 **Thumb sides**:
