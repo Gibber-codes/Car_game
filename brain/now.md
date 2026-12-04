@@ -14,7 +14,10 @@ junction dashes, bumpers, the game's look and the plan from above all go by the 
 (`widthAt`). A throwaway "test widening" (4 m to 9 m and back, with a curb) lies on the concrete by the
 wall, top left, until DSM-43; it took the place of the 8's bumper there. **Joined with DSM-42 in the merge
 (bbd47bf):** the roads' grid keeps both, and DSM-42's barriers stand off `widthAt`, so a raised road that
-widens is held and drawn at its true edge (one new test; 394 pass). Next: Gabriel pushes `main`; then DSM-43.
+widens is held and drawn at its true edge. A review then found two faults in DSM-42, both fixed: a car on
+a raised road's bank was pulled onto the road (now pushed away, from outside), and the drawn barrier had a
+gap at a closed road's first point. 397 tests pass; the phone test not run, none of it driven. Next:
+Gabriel drives the hump and the flyover, and pushes `main`; then DSM-43.
 
 **Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, not pushed; card in review):**
 on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`

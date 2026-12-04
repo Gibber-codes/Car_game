@@ -1,5 +1,18 @@
 # Log
 
+## 2026-12-03 (a review of the merge: two faults in DSM-42's barriers, fixed)
+
+`/code-review` on `main` against GitHub's. One: a car on a raised road's bank, or on the ground beside the
+part about a metre up, was pulled sideways onto the road (about a metre beside the test hump), because any
+stretch within 1 m of the car's height was its own road and the edge barrier pushed inward from either
+side. Now a car past the barrier's face and standing below the road came from outside, and is pushed away,
+at most `BARRIER_BACK` (1 m) short of the edge, thin where the road is only just a metre up. And a road's
+bank is judged by its nearest stretch, as `heightAt` does, so a climbing road's higher part further along
+is no bank over a car beside its lower part. Two: `barriers` left a gap at a closed road's first point; its
+runs now join there. Three tests first, each seen failing; 397 pass, typecheck clean, the phone test not
+run, not driven. Left: the barrier's reach widens every road's grid cells, and `makeTrack` works the
+barriers out twice (both small).
+
 ## 2026-12-03 (GitHub's `main` merged into the PC's; worktrees removed)
 
 `main` had split: DSM-47 and DSM-41 on GitHub (pull request #1), DSM-42 and a brain note here. Merged as

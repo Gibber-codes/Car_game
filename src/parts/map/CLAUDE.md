@@ -15,10 +15,13 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
   the nearest to a height); `roadBelow` says a road passes under a spot. `pastBarrier` takes the car's
   height too (DSM-42): a road `BARRIER_FROM` (1 m) up or more holds a car on it at its edges, except
-  where another road at that height carries on; a car below it is held out of its bank at the bank's
+  where another road at that height carries on, and one that came up the bank from outside is pushed back
+  out, at most `BARRIER_BACK` short of the edge (told apart by its height: on the bank it stands below the
+  road); a car below it is held out of its bank at the bank's
   foot, and at the edges of its own road where that runs through the bank or under the road (a Tunnel's
-  walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads. `barriers` lists the edge
-  ones for drawing. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
+  walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads. A road's bank is judged by
+  its nearest stretch, as `heightAt` has it. `barriers` lists the edge
+  ones for drawing, closed round a closed road. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
   and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
   `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
   edge lines (`edgeLine`), the junction dashes and the bumpers' stand-off all go by the width where they are;
