@@ -1,6 +1,6 @@
 import "./editor.css";
 import { outlineOf, pathOf, withRoads } from "./drawn";
-import { distanceTo, dotOf, handleAt, heightOf, insideOutline, junctionMarks, moreOf, ownHandle, ownWidth, stretches, surfaceAt, widthAt, type Dot, type Place, type Point } from "./place";
+import { distanceTo, dotOf, handleAt, heightOf, insideOutline, junctionMarks, moreOf, ownHandle, ownWidth, stretches, surfaceAt, tiltOf, widthAt, type Dot, type Place, type Point } from "./place";
 import { pathFacts, planOf } from "./plan";
 import { fewest, joins, MOST_POINTS, MOST_ROADS, NARROWEST, nextName, ROAD_KINDS, WIDEST, widthOf, type Kind, type Road } from "./roads";
 
@@ -304,6 +304,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
         stat("Picked dot", picked?.dot === undefined ? "none" : `${picked.dot + 1} of ${road.through.length}`),
         ...(picked?.dot === undefined || !heightOf(road.through[picked.dot]!) ? [] : [stat("Its height", m(heightOf(road.through[picked.dot]!)))]),
         ...(picked?.dot === undefined || ownWidth(road.through[picked.dot]!) === undefined ? [] : [stat("Its width", m(ownWidth(road.through[picked.dot]!)!))]),
+        ...(picked?.dot === undefined || !tiltOf(road.through[picked.dot]!) ? [] : [stat("Its tilt", `${tiltOf(road.through[picked.dot]!)}°`)]),
         ...(picked?.dot === undefined ? [] : [stat("Its curve", hasHandle(road.through[picked.dot]) ? `handle ${m(Math.hypot(...handleAt(road.through, picked.dot, joins(road))))}` : "automatic")]),
         `<div class="side-actions">${act("dot", "remove", "Remove the dot", "Del", "ghost", picked?.dot === undefined)}${act("curve", "sync", "Reset the dot's curve", "", "ghost", !hasHandle(road.through[picked?.dot ?? -1]))}${ends}${act("delete", "delete", `Delete the ${what}`, picked?.dot === undefined ? "Del" : "", "ghost danger")}</div>`,
       );

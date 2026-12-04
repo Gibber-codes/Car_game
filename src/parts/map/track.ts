@@ -105,7 +105,7 @@ const ribbon = (path: Path, band: Band, lift: number) => {
     const corner = (k: number, edge: Off) => {
       const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
       const off = offAt(edge, k);
-      return [x + ax * off, lift + (path.heights?.[k] ?? 0), -(y + ay * off)];
+      return [x + ax * off, lift + (path.heights?.[k] ?? 0) + off * (path.tilts?.[k] ?? 0), -(y + ay * off)];
     };
     const a = corner(i, band.to), b = corner(j, band.to), c = corner(j, band.from), d = corner(i, band.from);
     // Wound anticlockwise seen from above, so the face looks up.
@@ -132,11 +132,12 @@ const banks = (place: Place, path: Path) => {
   const n = path.points.length;
   const out = (k: number) => widthAt(path, k) / 2 + path.curb;
   const pos: number[] = [];
-  const z = (k: number) => path.heights?.[k] ?? 0;
   for (let i = 0; i < (path.closed ? n : n - 1); i++) {
     const j = (i + 1) % n;
-    if (z(i) <= 0 && z(j) <= 0) continue;
     for (const side of [1, -1]) {
+      // The edge's own height: on a road that leans, its high side's bank is the taller.
+      const z = (k: number) => Math.max(0, (path.heights?.[k] ?? 0) + side * out(k) * (path.tilts?.[k] ?? 0));
+      if (z(i) <= 0 && z(j) <= 0) continue;
       // The piece's middle, at its top, half way down and at its foot: a road beneath any of them cuts it out.
       const mid = (share: number) => {
         const off = side * ((out(i) + out(j)) / 2 + (share * BANK_RUN * (z(i) + z(j))) / 2);
@@ -534,7 +535,7 @@ export const makeTrack = (place: Place) => {
     });
   if (aprons.length) group.add(new Mesh(merge(aprons), concrete()));
   if (bumpers(place).length) group.add(makeBumpers(place));
-  const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0)).map((p) => banks(place, p));
+  const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0) || p.tilts).map((p) => banks(place, p));
   if (raised.length) group.add(new Mesh(merge(raised), concrete()));
   if (barriers(place).length) group.add(makeBarriers(place));
 

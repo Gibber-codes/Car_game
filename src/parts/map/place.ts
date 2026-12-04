@@ -12,6 +12,8 @@ export interface Path {
   points: Point[];
   /** How high the road is at each of its points, metres above the ground; flat on the ground if left out. */
   heights?: number[];
+  /** How the road leans at each of its points (DSM-48): how much higher it is for each metre to the left of its line (less than 0, the right is up); level across if left out. Its middle keeps `heights`. */
+  tilts?: number[];
   /** Whether the last point joins back to the first. */
   closed: boolean;
   /** The road's width, metres. */
@@ -92,7 +94,8 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
 };
 // `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
 // much further all three go by b, on a road that widens (less, on one that narrows).
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; path: number; stretch: number; of: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number }[]>;
+type Stretch = Grid extends Map<string, (infer S)[]> ? S : never;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
 /** A road this high, metres, or higher has a barrier along each edge, and its bank is a wall to a car on the ground. */
@@ -109,7 +112,7 @@ const gridOf = (place: Place): Grid => {
   if (grid) return grid;
   grid = new Map();
   // On a place with a raised road, each stretch is found from as far off as a barrier is deep.
-  const more = place.paths.some((p) => p.heights?.some((z) => z > 0)) ? BARRIER_DEPTH : 0;
+  const more = place.paths.some((p) => p.heights?.some((z) => z > 0) || p.tilts) ? BARRIER_DEPTH : 0;
   place.paths.forEach((path, index) => {
     const n = path.points.length;
     stretches(path).forEach(([a, b], i) => {
@@ -118,9 +121,11 @@ const gridOf = (place: Place): Grid => {
       const apron = edge + (path.apron ?? 0);
       const grow = (widthAt(path, (i + 1) % n) - widthAt(path, i)) / 2;
       const za = path.heights?.[i] ?? 0, zb = path.heights?.[(i + 1) % n] ?? 0;
-      // Filed by its wider end; a raised stretch reaches as far as the foot of its bank.
+      const ka = path.tilts?.[i] ?? 0, kb = path.tilts?.[(i + 1) % n] ?? 0;
+      // Filed by its wider end; a raised stretch reaches as far as the foot of its bank, which a tilt's high edge puts further out.
       const most = Math.max(grow, 0);
-      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * Math.max(za, zb)) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, path: index, stretch: i, of: n });
+      const top = Math.max(za, zb) + (reach + most) * Math.max(Math.abs(ka), Math.abs(kb));
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n });
     });
   });
   grids.set(place, grid);
@@ -168,8 +173,8 @@ export const surfaceAt = (place: Place, x: number, y: number, z?: number): Surfa
   // Asked for a car at height z, only the roads about that high count: one far over or under it is not its ground.
   const level = z !== undefined && isRaised(place);
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
-    const [d, t] = offStretch(x, y, s.a, s.b);
-    if (level && Math.abs(s.za + (s.zb - s.za) * t - z!) > SAME_LEVEL) continue;
+    const [d, t, zs] = byStretch(x, y, s);
+    if (level && Math.abs(zs - z!) > SAME_LEVEL) continue;
     // How far past where the road's width at a would put its edge the point is.
     const out = d - s.grow * t;
     if (out <= s.reach) {
@@ -190,7 +195,7 @@ export const surfaceAt = (place: Place, x: number, y: number, z?: number): Surfa
 const raised = new WeakMap<Place, boolean>();
 const isRaised = (place: Place) => {
   let any = raised.get(place);
-  if (any === undefined) raised.set(place, (any = place.paths.some((p) => p.heights?.some((z) => z > 0))));
+  if (any === undefined) raised.set(place, (any = place.paths.some((p) => p.heights?.some((z) => z > 0) || !!p.tilts)));
   return any;
 };
 
@@ -199,6 +204,26 @@ const offStretch = (x: number, y: number, a: Point, b: Point): [d: number, t: nu
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
   return [Math.hypot(x - a[0] - t * dx, y - a[1] - t * dy), t];
+};
+
+/** How high a road is across it, `side` metres left of its line (less than 0, right): its middle's height `z`, leaning `k` up for each metre left, as far as its edge `half` out and no further. Never under the ground. */
+const leant = (z: number, k: number, side: number, half: number) => (k ? Math.max(0, z + Math.max(-half, Math.min(half, side)) * k) : z);
+/** By a stretch of the grid: how far (x, y) is from its line, how far along it, and how high the road is there (past its edge, how high that edge is). */
+const byStretch = (x: number, y: number, s: Stretch): [d: number, t: number, z: number] => {
+  const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
+  const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  const px = x - s.a[0] - t * dx, py = y - s.a[1] - t * dy;
+  const d = Math.hypot(px, py);
+  return [d, t, leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, dx * py - dy * px >= 0 ? d : -d, s.reach + s.grow * t)];
+};
+/** The same by a path's stretch `j`, from a to b. */
+const byPath = (x: number, y: number, o: Path, j: number, a: Point, b: Point): [d: number, t: number, z: number] => {
+  const [d, t] = offStretch(x, y, a, b);
+  const n = o.points.length, k = (j + 1) % n;
+  const za = o.heights?.[j] ?? 0, zb = o.heights?.[k] ?? 0, ka = o.tilts?.[j] ?? 0, kb = o.tilts?.[k] ?? 0;
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const left = dx * (y - a[1]) - dy * (x - a[0]) >= 0;
+  return [d, t, leant(za + (zb - za) * t, ka + (kb - ka) * t, left ? d : -d, halfAt(o, j, t) + o.curb)];
 };
 
 /** Two heights within this of each other, metres, are the same level: a road this close to a car's height is one it is on. */
@@ -226,8 +251,8 @@ export const heightAt = (place: Place, x: number, y: number, near?: number): num
   if (!isRaised(place)) return 0;
   nearestOf.length = 0;
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
-    const [d, t] = offStretch(x, y, s.a, s.b);
-    const past = d - s.reach - s.grow * t, z = s.za + (s.zb - s.za) * t;
+    const [d, t, z] = byStretch(x, y, s);
+    const past = d - s.reach - s.grow * t;
     // Each pass by its own nearest stretch: one further along a slope would give the wrong height.
     const best = nearestOf.find((o) => o.path === s.path && Math.min(Math.abs(o.stretch - s.stretch), s.of - Math.abs(o.stretch - s.stretch)) <= ONE_PASS);
     if (!best) nearestOf.push({ path: s.path, stretch: s.stretch, past, z });
@@ -264,11 +289,9 @@ const halfAt = (path: Path, j: number, t: number) => {
 /** Whether a road lies at (x, y) more than SAME_LEVEL below `z`, another or `path` itself come round again: one that passes under it, or cuts through its bank. */
 export const roadBelow = (place: Place, path: Path, x: number, y: number, z: number) =>
   place.paths.some((o) => {
-    const n = o.points.length;
     return stretches(o).some(([a, b], j) => {
-      const [d, t] = offStretch(x, y, a, b);
-      const za = o.heights?.[j] ?? 0, zb = o.heights?.[(j + 1) % n] ?? 0;
-      return d <= halfAt(o, j, t) + o.curb && za + (zb - za) * t < z - SAME_LEVEL;
+      const [d, t, zo] = byPath(x, y, o, j, a, b);
+      return d <= halfAt(o, j, t) + o.curb && zo < z - SAME_LEVEL;
     });
   });
 
@@ -343,6 +366,8 @@ export type Dot = readonly [x: number, y: number, ...rest: (number | More)[]];
 export interface More {
   z?: number;
   w?: number;
+  /** How far the road leans there, degrees: its left edge up (left of the way its dots run), or with a minus its right (DSM-48). */
+  t?: number;
 }
 
 /** A dot's curve handle, if it has one of its own. */
@@ -354,6 +379,8 @@ export const moreOf = (d: Dot): More | undefined => {
 };
 /** How high the road is at a dot, metres: 0 unless it says. */
 export const heightOf = (d: Dot) => moreOf(d)?.z ?? 0;
+/** How far the road leans at a dot, degrees, its left edge up: 0 unless it says. */
+export const tiltOf = (d: Dot) => moreOf(d)?.t ?? 0;
 /** How wide the road is at a dot, metres, if the dot says. */
 export const ownWidth = (d: Dot) => moreOf(d)?.w;
 /** A dot at (x, y) with this handle and this else, either left out if not given. */
@@ -411,10 +438,11 @@ export const smooth = (through: readonly Dot[], closed: boolean): Point[] => smo
  * width) eases from one to the other, never past either: level through a dot that is a crest or a dip,
  * and through the others at a slope between the two either side.
  */
-export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: number): { points: Point[]; heights?: number[]; widths?: number[] } => {
+export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: number): { points: Point[]; heights?: number[]; widths?: number[]; tilts?: number[] } => {
   const n = through.length;
   const at = (k: number) => dotAt(through, closed, k);
   const high = through.some((d) => heightOf(d) > 0);
+  const leans = through.some((d) => tiltOf(d) !== 0);
   const wide = width !== undefined && through.some((d) => ownWidth(d) !== undefined);
   const chord = (a: Dot, b: Dot) => Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   /** What `of` reads off each dot (its height, its width), eased between them: `u` (0 to 1) of the way from dot i to the next. */
@@ -431,11 +459,13 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: num
     };
   };
   const rise = eased(heightOf);
+  const lean = eased(tiltOf);
   const widthOf = (d: Dot) => ownWidth(d) ?? width ?? 0;
   const widen = eased(widthOf);
   const fine: Point[] = [];
   const fineZ: number[] = [];
   const fineW: number[] = [];
+  const fineT: number[] = [];
   for (let i = 0; i < (closed ? n : n - 1); i++) {
     const [p0, p1, p2, p3] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
     const { t0, t1, t2, t3, out, into } = stretchOf(p0, p1, p2, p3);
@@ -447,6 +477,7 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: num
         const u = k / 64, v = 1 - u;
         if (high) fineZ.push(rise(i, u));
         if (wide) fineW.push(widen(i, u));
+        if (leans) fineT.push(lean(i, u));
         const [a, b, c, d] = [v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u];
         fine.push([a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0], a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1]]);
       }
@@ -460,11 +491,12 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: num
       const t = t1 + ((t2 - t1) * k) / 64;
       if (high) fineZ.push(rise(i, k / 64));
       if (wide) fineW.push(widen(i, k / 64));
+      if (leans) fineT.push(lean(i, k / 64));
       const a1 = mix(p0, p1, t0, t1, t), a2 = mix(p1, p2, t1, t2, t), a3 = mix(p2, p3, t2, t3, t);
       fine.push(mix(mix(a1, a2, t0, t2, t), mix(a2, a3, t1, t3, t), t1, t2, t));
     }
   }
-  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]), fineZ.push(heightOf(through[n - 1]!)), fineW.push(widthOf(through[n - 1]!));
+  if (!closed) fine.push([through[n - 1]![0], through[n - 1]![1]]), fineZ.push(heightOf(through[n - 1]!)), fineW.push(widthOf(through[n - 1]!)), fineT.push(tiltOf(through[n - 1]!));
   // Even steps of about a metre along it.
   const m = fine.length;
   const lengths = [0];
@@ -478,6 +510,7 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: num
   const out: Point[] = [];
   const heights: number[] = [];
   const widths: number[] = [];
+  const tilts: number[] = [];
   let j = 0;
   for (let k = 0; k < (closed ? steps : steps + 1); k++) {
     const s = (total * k) / steps;
@@ -488,8 +521,10 @@ export const smoothHigh = (through: readonly Dot[], closed: boolean, width?: num
     if (high) heights.push(Math.max(0, fineZ[j]! + (fineZ[(j + 1) % m]! - fineZ[j]!) * f));
     // To the millimetre, so a stretch of one width is that width exactly.
     if (wide) widths.push(Math.round((fineW[j]! + (fineW[(j + 1) % m]! - fineW[j]!) * f) * 1000) / 1000);
+    // Kept as the rise for each metre to the left, not as degrees.
+    if (leans) tilts.push(Math.tan(((fineT[j]! + (fineT[(j + 1) % m]! - fineT[j]!) * f) * Math.PI) / 180));
   }
-  return { points: out, ...(high ? { heights } : {}), ...(wide ? { widths } : {}) };
+  return { points: out, ...(high ? { heights } : {}), ...(wide ? { widths } : {}), ...(leans ? { tilts } : {}) };
 };
 
 /** A point `r` from a centre at angle `deg` degrees. */
@@ -605,11 +640,9 @@ export const figureEight: Place = {
 const roadsAt = (place: Place, path: Path, x: number, y: number, z: number) =>
   place.paths.filter((o) => {
     if (o === path) return false;
-    const n = o.points.length;
     return stretches(o).some(([a, b], j) => {
-      const [d, t] = offStretch(x, y, a, b);
-      const za = o.heights?.[j] ?? 0, zb = o.heights?.[(j + 1) % n] ?? 0;
-      return d <= halfAt(o, j, t) + o.curb && Math.abs(za + (zb - za) * t - z) <= SAME_LEVEL;
+      const [d, t, zo] = byPath(x, y, o, j, a, b);
+      return d <= halfAt(o, j, t) + o.curb && Math.abs(zo - z) <= SAME_LEVEL;
     });
   });
 
@@ -770,8 +803,7 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
   passes.length = 0;
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
-    const along = ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1);
-    const t = Math.max(0, Math.min(1, along));
+    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
     const [px, py] = [x - s.a[0] - t * dx, y - s.a[1] - t * dy];
     // Past the road's edge where it is: a road that widens has it further out.
     const d = Math.hypot(px, py), past = d - s.reach - s.grow * t;
@@ -779,7 +811,7 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     if (pass && past >= pass.past) continue;
     const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0 };
     if (!pass) passes.push(to);
-    (to.stretch = s.stretch), (to.past = past), (to.z = s.za + (s.zb - s.za) * t), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
+    (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, dx * py - dy * px >= 0 ? d : -d, s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
   }
   // The nearest road at the car's own height, and the bank it is deepest in of the roads higher than it.
   let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;
@@ -811,8 +843,8 @@ const passes: { path: number; stretch: number; past: number; z: number; ux: numb
 /** Whether (x, y) is on a road, any of them, where it is within SAME_LEVEL of `z`. */
 const onRoadAt = (place: Place, x: number, y: number, z: number) =>
   (gridOf(place).get(cellOf(x, y)) ?? []).some((s) => {
-    const [d, t] = offStretch(x, y, s.a, s.b);
-    return d <= s.reach + s.grow * t && Math.abs(s.za + (s.zb - s.za) * t - z) <= SAME_LEVEL;
+    const [d, t, zs] = byStretch(x, y, s);
+    return d <= s.reach + s.grow * t && Math.abs(zs - z) <= SAME_LEVEL;
   });
 
 /** A barrier to draw: a line along a raised road's edge, and how high the road is at each of its points. */
@@ -829,11 +861,14 @@ export interface Barrier {
  */
 export const barriers = (place: Place): Barrier[] =>
   place.paths.flatMap((path) => {
-    const heights = path.heights;
-    if (!heights?.some((z) => z >= BARRIER_FROM)) return [];
+    const middle = path.heights;
+    if (!middle) return [];
     // The edge is where the road's width puts it at each point (DSM-41).
     const off = (i: number) => widthAt(path, i) / 2 + path.curb;
     return [1, -1].flatMap((side) => {
+      // Each edge at its own height: on a road that leans, one is higher than the road's middle and one lower.
+      const heights = middle.map((z, i) => Math.max(0, z + side * off(i) * (path.tilts?.[i] ?? 0)));
+      if (!heights.some((z) => z >= BARRIER_FROM)) return [];
       const line = offsetLine(path, (i) => side * off(i));
       const outward = line.map(([px, py], i): Point => [(px - path.points[i]![0]) / off(i), (py - path.points[i]![1]) / off(i)]);
       // Just outside the edge: on another road at this height, there is no barrier.

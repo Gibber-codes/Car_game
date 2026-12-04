@@ -13,7 +13,7 @@ export type Kind = RoadKind | "grass";
  * One thing drawn: its kind and the points it runs smoothly through, in metres. A road's points are its
  * centreline; a patch of grass's are its outline, which always joins back to its start. A point may
  * carry a curve handle after its x and y, and last of all what else it says of itself, its height and its
- * width (place.ts's Dot and More): `[x, y]`, `[x, y, hx, hy]`, `[x, y, { "z": 3 }]`, `[x, y, hx, hy, { "z": 3, "w": 11 }]`.
+ * width, and how far it leans, `t` (place.ts's Dot and More): `[x, y]`, `[x, y, hx, hy]`, `[x, y, { "z": 3 }]`, `[x, y, hx, hy, { "z": 3, "w": 11, "t": 8 }]`.
  */
 export interface Road {
   name: string;
@@ -45,6 +45,8 @@ export const NARROWEST = 2;
 export const WIDEST = 40;
 /** No point is further than this from the middle, metres: well past any wall. */
 const FURTHEST = 400;
+/** The most a road can lean at a dot, degrees, either way. */
+export const STEEPEST = 30;
 /** The highest a road can be at a dot, metres. */
 export const HIGHEST = 30;
 
@@ -95,6 +97,11 @@ export const parseRoads = (value: unknown): Road[] => {
         if (kind === "grass") throw new Error(`"${name}" is grass, which has no height`);
         if (typeof else_.z !== "number" || !(else_.z >= 0) || !(else_.z <= HIGHEST)) throw new Error(`"${name}" has a point that needs a height of 0 to ${HIGHEST} m`);
         if (tenth(else_.z) > 0) more.z = tenth(else_.z);
+      }
+      if (else_ && else_.t !== undefined) {
+        if (kind === "grass") throw new Error(`"${name}" is grass, which has no tilt`);
+        if (typeof else_.t !== "number" || !(Math.abs(else_.t) <= STEEPEST)) throw new Error(`"${name}" has a point that needs a tilt of -${STEEPEST} to ${STEEPEST} degrees`);
+        if (tenth(else_.t) !== 0) more.t = tenth(else_.t);
       }
       if (else_ && else_.w !== undefined) {
         if (kind === "grass") throw new Error(`"${name}" is grass, which has no width`);
