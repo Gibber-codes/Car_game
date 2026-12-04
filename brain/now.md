@@ -7,6 +7,18 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**The Stadium re-laid, 2026-12-03 (DSM-48, `main`, not pushed; card in review):** Gabriel saw DSM-43's
+Stadium and found it too big and skinny; he pictured a flat crossing with loops that go up and tilt. So the
+8 is back at 18 m wide and 160 m end to end, flat on the floor where it crosses itself, each loop rising to
+2.5 m at its far end and tilted 10° inward (outside edge about 4.1 m up, inside about 0.9 m). No bridge,
+Ramps or pit apron: the car starts on the 8 ([decision 0017](decisions/0017-the-stadium-re-laid.md)). A dot
+may say its **tilt**, `{ "t": 10 }`; the map answers the leaning surface, the car and the Chase cam lean
+with it, grip is unchanged. The outside of each loop has the barrier, the inside is open onto the infield.
+The wall is 216 m by 128 m. 424 unit and 48 phone tests pass; seen in stills on the PC, not driven by a
+person. **This changes DSM-44 and DSM-46:** the Drift course goes on the floor crossing the 8 flat, and
+there is no bridge or Tunnel to draw. The paragraph below is DSM-43's layout, now replaced. Next: Gabriel
+drives it; then DSM-44 re-cut.
+
 **The Stadium's 8, 2026-12-03 (DSM-43, from a cloud session; merged into `main` 2026-12-03, not pushed; card in review):**
 the game now drives the Stadium. The 8 is one road, 12 m wide and 250 m end to end, crossing itself on
 a bridge 6 m up; the strand beneath dives to the floor; each loop's far end is 3 m. Two Ramps of 8 m

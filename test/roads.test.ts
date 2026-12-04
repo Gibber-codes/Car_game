@@ -108,10 +108,10 @@ describe("the roads kept in roads.json", () => {
   it("make the game's track: the empty lot, the Stadium's concrete floor inside its wall, with everything drawn laid on it", () => {
     expect(emptyLot.paths).toEqual([]);
     expect(emptyLot.ground).toBe("concrete");
-    expect(emptyLot.wall).toEqual({ x: 0, y: 0, rx: 160, ry: 100 });
+    expect(emptyLot.wall).toEqual({ x: 0, y: 0, rx: 108, ry: 64 });
     expect(theTrack.wall).toEqual(emptyLot.wall);
     expect(theTrack.paths.map((p) => p.name)).toEqual(drawnRoads.filter((r) => r.kind !== "grass").map((r) => r.name));
-    expect(theTrack.paths.map((p) => p.name)).toEqual(["the 8", "ramp up", "ramp down", "pit apron"]);
+    expect(theTrack.paths.map((p) => p.name)).toEqual(["the 8"]);
     expect(theTrack.grass!.length).toBe(drawnRoads.filter((r) => r.kind === "grass").length);
     expect(theTrack.spawn).toEqual(emptyLot.spawn);
     expect(surfaceAt(withRoads(emptyLot, []), 0, 0)).toBe("concrete");

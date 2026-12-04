@@ -1,5 +1,17 @@
 # Log
 
+## 2026-12-03 (DSM-48: the Stadium re-laid, and a tilt on each dot)
+
+Gabriel, on seeing DSM-43: too big or skinny; he imagined the intersection on one level, the loops going
+up and tilting like a race track. Four taps settled it: the old 8's size, tilt as looks only, the Drift
+course on the floor crossing the 8 flat, about 3 m and no Ramps. Built test first: `test/tilt.test.ts`,
+then `tilts` on a path, `t` on a dot, `leant` / `byStretch` / `byPath` in `place.ts` so every height the
+map answers is the height across the road; the ribbon, banks and barriers drawn at each edge's height.
+One fault found by the plan's test: past a stretch's end the distance along the road was taken for the
+distance across (fixed: square to the line). `roads.json` is the one road; `stadium.test.ts` rewritten.
+The middle's height is 2.5 m, not 3, so the inside edge stays under a metre and needs no barrier.
+Decision 0017; glossary: Tilt. 424 unit, 48 phone tests. Not pushed.
+
 ## 2026-12-03 (a review of the DSM-43 merge: the Ramp join, fixed)
 
 `/code-review` on the merge. Confirmed and fixed, test first: where a Ramp joins the 8, a corner off the

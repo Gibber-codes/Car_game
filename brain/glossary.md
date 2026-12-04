@@ -196,9 +196,9 @@ _Avoid_: follow cam
 ## Places and parts
 
 **Track**:
-The place to drive. Since DSM-43 (2026-12-04) it is the **Stadium**, kept as roads in
+The place to drive. Since DSM-43 (2026-12-03) it is the **Stadium**, kept as roads in
 `src/parts/map/roads.json`: each a centreline of dots with a width, a dot carrying a **curve handle**,
-a height and a width of its own where it needs them, and edge lines white or yellow or a curb. The game
+a height, a width and a **tilt** of its own where it needs them, and edge lines white or yellow or a curb. The game
 drives it as `theTrack` (`emptyLot`, the Stadium's wall, floor and spawn, with the file laid on it). A
 point is road within half a width of a path, else the ground (concrete inside the wall). Before the
 Stadium it was a tyre wall round whatever Gabriel had drawn on the Map page (kept in git at `37bb549`),
@@ -208,39 +208,30 @@ which began as a flat figure 8 of 18 m road with a **Drift course** through it (
 _Avoid_: map, level
 
 **Stadium**:
-The **Track** ([decision 0015](decisions/0015-the-stadium.md); its first layout is
-[decision 0016](decisions/0016-the-stadiums-first-layout.md)). Built so far (DSM-43): the 8, 12 m wide
-and 250 m end to end, raised and crossing itself on a bridge 6 m up, the strand beneath diving to the
-floor; two **Ramps**; the **pit apron**; a concrete floor inside an oval wall 320 m by 200 m. No grass.
-A plain concrete barrier stands along every edge a metre up or more, open where a **Ramp** joins.
-To come: a new **Drift course** on the floor through **Tunnels**, tyres on the outside of the raised
-bends, the **Banks**' look, grandstands and a concrete wall.
+The **Track** ([decision 0015](decisions/0015-the-stadium.md), re-laid by
+[decision 0017](decisions/0017-the-stadium-re-laid.md), DSM-48). Built so far: the 8, 18 m wide and
+160 m end to end, flat on the floor where it crosses itself, each loop rising to 2.5 m at its far end
+with a 10° **tilt** inward; a concrete floor inside an oval wall 216 m by 128 m. No grass, no bridge. A
+plain concrete barrier stands along every edge a metre up or more, which is the outside of each loop;
+the inside is open onto the infield. The car starts on the 8. To come: a **Drift course** on the floor
+crossing the 8 flat, tyres on the outside of the bends, the **Banks**' look, grandstands and a concrete wall.
 _Avoid_: arena, map, level
 
+**Tilt**:
+How far a road leans across itself at a dot, degrees, its left edge up (`{ "t": 10 }` in the roads
+file; a minus lifts the right). The road's middle keeps the dot's height. Looks only: the car and the
+Chase cam lean with the road, grip is unchanged (decision 0017).
+_Avoid_: banking (not built: that would hold the car in the bend), camber, **Bank** (the slope beside a road)
+
 **Bank**:
-In the **Stadium**, the sloped concrete that holds the 8 up, 3 to 6 m high, and a **Ramp** beside it.
-Scenery: the barrier along the road's edge keeps a car up there off it, and a car on the floor is
-held out at its foot (a road under a metre up has no barrier, and its low bank is driven over).
-_Avoid_: hill, embankment, terrain (banking, a road tilted in a bend, is something else)
-
-**Tunnel**:
-Where the **Stadium**'s **Drift course** runs through a **Bank** or under the bridge.
-_Avoid_: underpass
-
-**Ramp**:
-One of the two 8 m roads between the 8 and the **Stadium**'s floor, each a curve of 30 m radius: level
-with the 8 for its top 22 m, then 66 m down at about 1 in 10. The Ramp up runs from the **pit apron**
-onto the 8 just before the bridge; the Ramp down leaves it just after.
-_Avoid_: slip road, link
-
-**Pit apron**:
-The 12 m strip of concrete on the **Stadium**'s floor where the car starts, facing the **Ramp** up,
-and where Reset car puts it back. The start line is across it.
-_Avoid_: pit lane, grid, paddock
+In the **Stadium**, the sloped concrete beside a raised road, from its edge down to the floor.
+Scenery: the barrier along a road's edge keeps a car up there off it, and a car on the floor is
+held out at its foot (an edge under a metre up has no barrier, and its low bank is driven over).
+_Avoid_: hill, embankment, terrain (a road leaning in a bend is its **tilt**)
 
 **Drift course**:
-In the **Stadium**, the floor-level track to come (DSM-44): about 450 m round, a twisty part, an open
-sweeper and an entry straight (decision 0015). The old one, a 10 m road with curbs winding from the 8
+In the **Stadium**, the floor-level track to come (DSM-44): a twisty part, an open sweeper and an entry
+straight (decision 0015), crossing the 8 flat where the 8 is low (decision 0017). The old one, a 10 m road with curbs winding from the 8
 back to the 8 after Gabriel's sketch, went with the old **Track** (DSM-43); `figureEight` keeps a copy
 for the tests.
 _Avoid_: twisty track (gone), squiggle

@@ -213,8 +213,8 @@ const byStretch = (x: number, y: number, s: Stretch): [d: number, t: number, z: 
   const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
   const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
   const px = x - s.a[0] - t * dx, py = y - s.a[1] - t * dy;
-  const d = Math.hypot(px, py);
-  return [d, t, leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, dx * py - dy * px >= 0 ? d : -d, s.reach + s.grow * t)];
+  // Across is square to the stretch's line: off its end, the way along it is not across.
+  return [Math.hypot(px, py), t, leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / (Math.hypot(dx, dy) || 1), s.reach + s.grow * t)];
 };
 /** The same by a path's stretch `j`, from a to b. */
 const byPath = (x: number, y: number, o: Path, j: number, a: Point, b: Point): [d: number, t: number, z: number] => {
@@ -222,8 +222,7 @@ const byPath = (x: number, y: number, o: Path, j: number, a: Point, b: Point): [
   const n = o.points.length, k = (j + 1) % n;
   const za = o.heights?.[j] ?? 0, zb = o.heights?.[k] ?? 0, ka = o.tilts?.[j] ?? 0, kb = o.tilts?.[k] ?? 0;
   const dx = b[0] - a[0], dy = b[1] - a[1];
-  const left = dx * (y - a[1]) - dy * (x - a[0]) >= 0;
-  return [d, t, leant(za + (zb - za) * t, ka + (kb - ka) * t, left ? d : -d, halfAt(o, j, t) + o.curb)];
+  return [d, t, leant(za + (zb - za) * t, ka + (kb - ka) * t, (dx * (y - a[1]) - dy * (x - a[0])) / (Math.hypot(dx, dy) || 1), halfAt(o, j, t) + o.curb)];
 };
 
 /** Two heights within this of each other, metres, are the same level: a road this close to a car's height is one it is on. */
@@ -811,7 +810,7 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     if (pass && past >= pass.past) continue;
     const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0 };
     if (!pass) passes.push(to);
-    (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, dx * py - dy * px >= 0 ? d : -d, s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
+    (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / (Math.hypot(dx, dy) || 1), s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
   }
   // The nearest road at the car's own height, and the bank it is deepest in of the roads higher than it.
   let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;

@@ -2,6 +2,9 @@ import { smooth, smoothHigh, type Path, type Place, type Point } from "./place";
 import { joins, parseRoads, ROAD_KINDS, type Road } from "./roads";
 import saved from "./roads.json";
 
+/** The angle each of the 8's straights makes with the x axis, radians: its loops are 35 m round about (±45, 0). */
+const SPLAY = Math.asin(35 / 45);
+
 // A road is never changed once made (the editor makes a new one for each change), so its smooth line is
 // worked out once and kept.
 const paths = new WeakMap<Road, Path>();
@@ -45,17 +48,18 @@ export const withRoads = (place: Place, roads: Road[]): Place => ({
 export const drawnRoads: Road[] = parseRoads(saved);
 
 /**
- * The Stadium before any road is laid in it (decision 0015): the outer wall, 320 m by 200 m, with a
- * concrete floor inside it and no grass, and the car on the pit apron at the foot of the Ramp up,
- * facing along it. The apron and the Ramp are roads in roads.json: if they are moved, move the spawn here too.
+ * The Stadium before any road is laid in it (decision 0017): the outer wall, 216 m by 128 m, with a
+ * concrete floor inside it and no grass, and the car on the 8, 30 m back down the straight that runs up
+ * and left through the crossing, pointing along it (as on the first figure 8: that straight leads into
+ * the left loop, which turns left). The 8 is a road in roads.json: if it is moved, move the spawn here too.
  */
 export const emptyLot: Place = {
   paths: [],
   grassGrip: 0.55,
   cones: [],
-  wall: { x: 0, y: 0, rx: 160, ry: 100 },
+  wall: { x: 0, y: 0, rx: 108, ry: 64 },
   ground: "concrete",
-  spawn: { x: -50, y: -82.6, yaw: 0 },
+  spawn: { x: 30 * Math.cos(SPLAY), y: -30 * Math.sin(SPLAY), yaw: Math.PI - SPLAY },
 };
 
 /** The track the game drives, the Stadium: the empty lot with what is drawn laid on it. */
