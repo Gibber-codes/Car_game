@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**The Stadium's 8, 2026-12-04 (DSM-43, branch `ccr-e18ab3ea-u9fwni` from a cloud session, on top of GitHub's `main` 183b3fc; card in review, its barrier half still owed):**
+**The Stadium's 8, 2026-12-04 (DSM-43, branch `ccr-e18ab3ea-u9fwni` from a cloud session: GitHub's `main` 183b3fc and the PC's `pc-main` 762cc29 merged, so DSM-42 is in; card in review):**
 the game now drives the Stadium. The 8 is one road, 12 m wide and 250 m end to end, crossing itself on
 a bridge 6 m up; the strand beneath dives to the floor; each loop's far end is 3 m. Two Ramps of 8 m
 road curl between the 8 and the floor, the car starts on a concrete pit apron facing the Ramp up, and
@@ -16,10 +16,16 @@ the floor is concrete inside an oval wall 320 m by 200 m, no grass
 for a road that passes over itself, the plan from above shades each bank and draws the bridge on top,
 and the test hump, flyover and widening are gone. A test drives a car from the pit up the Ramp, round
 the 8 over and under the bridge and down the other Ramp, always on road, its height never jumping.
-Seen in stills only, never driven by a person. **No barriers yet:** DSM-42 (f719ae9) is still only on
-Gabriel's PC, so a car can drive off a raised edge and down its bank, and the 8 has no bumpers. Next:
-Gabriel drives it; DSM-42 reaches GitHub (`git push origin main:pc-main` from the PC does it without a
-merge there) and is joined here, with the barrier checks the card asks for; then DSM-44.
+**Barriers are in** (DSM-42's, fitted to the Stadium): plain concrete along every edge a metre up or
+more, both edges of the 8 and of each Ramp, carried over the bridge, open where a Ramp shares its road
+with the 8; the road that dives under the bridge is walled through the bridge's bank (held, not drawn
+until DSM-46). The drive test now touches nothing, and a car driven at a raised edge is stopped up on
+its road. `pastBarrier` answers each pass of a road by its nearest stretch and by the road's width
+there: before, a Ramp's own higher stretches further up pushed a car the wrong way at its edge. Not
+done: tyres on the outside of the raised bends (the 8 has no bumpers), and about the last 19 m of the dive each
+side of the crossing, under a metre up, have no barrier outside the bridge's bank. Seen in stills only,
+never driven by a person. Next: Gabriel drives it; `main` on the PC takes this branch (a fast-forward
+from `pc-main`); then DSM-44.
 
 **A width on each dot, 2026-12-03 (DSM-41, branch `ccr-e18ab3ea-u9fwni` from a cloud session, after the Voice; not merged into `main`; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
@@ -60,13 +66,17 @@ No road stores a level: the car's height picks the ground under it. Gabriel appr
 ending in something to drive or see: DSM-39 a hump in a road, DSM-40 a road over a road, DSM-42 barriers at
 their own height, DSM-41 a width on each dot, DSM-43 the Stadium's 8 (the old Track goes here), DSM-44 the
 Drift course beneath, DSM-46 Banks, bridge and Tunnels to look at, DSM-45 the stands. The first three use
-throwaway test roads on today's Track. **DSM-39 and DSM-40 are built, merged into `main` (9b07a67, e49ecaf, not pushed) and in review on the
-board.** DSM-39: a dot may carry `{ "z": metres }`, the map answers `heightAt`, the sim's snapshot carries
+throwaway test roads on today's Track. **DSM-39, DSM-40 and DSM-42 are built, merged into `main` (9b07a67, e49ecaf, f719ae9, not pushed) and in
+review on the board; none has been driven on screen yet.** DSM-39: a dot may carry `{ "z": metres }`, the map answers `heightAt`, the sim's snapshot carries
 `height`, `drawn.z` and each wheel's `z`, and the road, its banks, the car, the Chase cam, Tyre marks and
 Tyre smoke are drawn there. DSM-40: given the height a car was at, the ground is whatever is nearest it and
 within 1.5 m, so a car stays on its own road where one passes over another. A 1.5 m "test hump" lies ahead
-of the spawn and a 4.5 m "test flyover" crosses over the 8's crossing, both until DSM-43. Next: DSM-42
-(barriers at their own height) in the worktree `.claude/worktrees/dsm-42`; DSM-41 can run beside it.
+of the spawn and a 4.5 m "test flyover" crosses over the 8's crossing, both until DSM-43. DSM-42: `pastBarrier` takes the car's
+height; a road 1 m up or more holds a car on it at its edges (drawn as a plain concrete barrier), and a car
+below is held out of its bank and by walls along its own road where that passes through or under. No road
+asks for barriers: a raised road has them. Left for later: tyres on the outside of raised bends, and the
+Tunnel's walls drawn (DSM-46). Next: Gabriel drives the hump, the flyover and its barrier; then DSM-41 (a
+width on each dot), then DSM-43. The worktree `.claude/worktrees/dsm-42` can go.
 
 **Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
 the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip

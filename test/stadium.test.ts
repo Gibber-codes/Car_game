@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls, type Snapshot, type Tuning } from "../src/parts/car/sim";
 import { emptyLot, theTrack } from "../src/parts/map/drawn";
-import { distanceTo, groundFor, heightAt, insideWall, stretches, surfaceAt, widthAt, type Path, type Point } from "../src/parts/map/place";
+import { barriers, BARRIER_FROM, distanceTo, groundFor, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path, type Point } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { makeTrack } from "../src/parts/map/track";
 import tuningJson from "../src/tuning.json";
@@ -53,6 +53,8 @@ describe("the Stadium's 8", () => {
     const [ux, uy] = [Math.cos(Math.asin(55 / 70)), 55 / 70];
     let over = 0, beside = 0;
     group.traverse((o) => {
+      // The bridge's barriers stand on its edges, over the road beneath: they are not its bank.
+      if (o.name === "barriers") return;
       const at = (o as unknown as { geometry?: { getAttribute(n: string): { count: number; getX(v: number): number; getY(v: number): number; getZ(v: number): number } | undefined } }).geometry?.getAttribute("position");
       for (let v = 0; at && v < at.count; v++) {
         if (Math.abs(at.getY(v) - 6) > 0.001) continue;
@@ -119,6 +121,113 @@ describe("the Stadium's Ramps", () => {
       expect(run).toBeGreaterThan(50);
       expect(run).toBeLessThan(70);
     }
+  });
+});
+
+describe("the Stadium's barriers (DSM-42 on the Stadium)", () => {
+  /** Each of a road's points with the way across it there (to its left, a metre long), its height and half its width. */
+  const spots = (path: Path) => {
+    const n = path.points.length;
+    return path.points.map(([x, y], i) => {
+      const a = path.points[path.closed ? (i - 1 + n) % n : Math.max(0, i - 1)]!, b = path.points[path.closed ? (i + 1) % n : Math.min(n - 1, i + 1)]!;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      return { x, y, ax: -(b[1] - a[1]) / len, ay: (b[0] - a[0]) / len, z: path.heights?.[i] ?? 0, half: widthAt(path, i) / 2 + path.curb };
+    });
+  };
+  /** Whether another road at about the height z comes within `within` metres of (x, y): a join, where a barrier opens. */
+  const joinNear = (path: Path, x: number, y: number, z: number, within: number) =>
+    theTrack.paths.some((o) => o !== path && stretches(o).some(([a, b], j) => Math.abs((o.heights?.[j] ?? 0) - z) <= 1.5 && distanceTo(x, y, a, b) < widthAt(o, j) / 2 + within));
+  const RAISED = ["the 8", "ramp up", "ramp down"];
+
+  it("the bridge holds a car up on it at each edge, and is nothing to a car on the road beneath", () => {
+    // The bridge runs up and to the left through the crossing; across it is (0.785, 0.619).
+    const [ax, ay] = [55 / 70, Math.cos(Math.asin(55 / 70))];
+    for (const side of [1, -1]) {
+      const edge = pastBarrier(theTrack, side * 6.3 * ax, side * 6.3 * ay, 6);
+      expect(edge.depth).toBeCloseTo(0.3, 1);
+      expect(edge.nx * side).toBeCloseTo(-ax, 1);
+      expect(edge.ny * side).toBeCloseTo(-ay, 1);
+      // A car thrown well past it is still held.
+      expect(pastBarrier(theTrack, side * 8 * ax, side * 8 * ay, 6).depth).toBeCloseTo(2, 1);
+      // Beneath, that spot is the road that dives under: nothing in the way.
+      expect(pastBarrier(theTrack, side * 6.3 * ax, side * 6.3 * ay, 0).depth).toBeLessThan(0);
+    }
+    expect(pastBarrier(theTrack, 0, 0, 6).depth).toBeLessThan(0);
+    expect(pastBarrier(theTrack, 0, 0, 0).depth).toBeLessThan(0);
+  });
+
+  it("under the bridge the road that dives has a wall each side (a Tunnel's walls)", () => {
+    // Across the road beneath is (-0.785, 0.619): 30 cm past its edge, under the deck and in the bridge's bank.
+    const [ax, ay] = [-55 / 70, Math.cos(Math.asin(55 / 70))];
+    for (const along of [-10, 0, 10])
+      for (const side of [1, -1]) {
+        const [x, y] = [along * ay + side * 6.3 * ax, -along * ax + side * 6.3 * ay];
+        const wall = pastBarrier(theTrack, x, y, heightAt(theTrack, along * ay, -along * ax, 0));
+        expect(wall.depth).toBeCloseTo(0.3, 1);
+        expect(wall.nx * side).toBeCloseTo(-ax, 1);
+        expect(wall.ny * side).toBeCloseTo(-ay, 1);
+      }
+  });
+
+  it("every raised road holds a car at each edge, wherever it is a metre up or more, pushing it back onto the road", () => {
+    let held = 0;
+    for (const name of RAISED) {
+      const path = road(name);
+      for (const { x, y, ax, ay, z, half } of spots(path)) {
+        // Clear of the joins: there a car between two roads is put back on the nearer one.
+        if (z < BARRIER_FROM + 0.2 || joinNear(path, x, y, z, 12)) continue;
+        for (const side of [1, -1])
+          for (const past of [0.3, 1.5, 2.5]) {
+            const out = half + past;
+            const hit = pastBarrier(theTrack, x + side * out * ax, y + side * out * ay, z);
+            expect(hit.depth, `${name} at ${x.toFixed(0)}, ${y.toFixed(0)}, ${past} m past`).toBeGreaterThan(past - 0.15);
+            expect(hit.depth).toBeLessThan(past + 0.15);
+            expect((hit.nx * ax + hit.ny * ay) * side, `${name} at ${x.toFixed(0)}, ${y.toFixed(0)}, ${past} m past`).toBeLessThan(-0.9);
+            held++;
+          }
+      }
+    }
+    expect(held).toBeGreaterThan(2500);
+  });
+
+  it("nothing stands on a road: along each one, edge to edge, a car at its height is clear, through the joins and under the bridge", () => {
+    for (const path of theTrack.paths)
+      for (const { x, y, ax, ay, z, half } of spots(path))
+        for (const across of [-(half - 0.5), 0, half - 0.5]) expect(pastBarrier(theTrack, x + across * ax, y + across * ay, z).depth, `${path.name} at ${x.toFixed(0)}, ${y.toFixed(0)}`).toBeLessThan(0);
+  });
+
+  it("where a Ramp shares its road with the 8 the way between them is open, both ways", () => {
+    for (const name of ["ramp up", "ramp down"]) {
+      const ramp = road(name), eight = road("the 8");
+      const top = name === "ramp up" ? ramp.points.slice(-20) : ramp.points.slice(0, 20);
+      for (const [x, y] of top) {
+        // From the Ramp's line across to the 8's nearest point up there, a car at 6 m meets nothing.
+        const [ex, ey] = eight.points.map((p, k) => ({ p, d: Math.hypot(p[0] - x, p[1] - y), z: eight.heights![k]! })).filter((o) => o.z > 5).sort((a, b) => a.d - b.d)[0]!.p;
+        for (let t = 0; t <= 1; t += 0.1) expect(pastBarrier(theTrack, x + (ex - x) * t, y + (ey - y) * t, 6).depth, `${name} at ${x.toFixed(0)}, ${y.toFixed(0)}`).toBeLessThan(0);
+      }
+    }
+  });
+
+  it("are drawn along every raised edge, at the road's edge where it is, and not across a join", () => {
+    const all = barriers(theTrack);
+    let length = 0;
+    for (const { line, heights, outward } of all) {
+      line.forEach(([x, y], k) => {
+        expect(heights[k]).toBeGreaterThanOrEqual(BARRIER_FROM);
+        // Just outside it there is no road at its height: it never stands across one.
+        expect(surfaceAt(theTrack, x + outward[k]![0] * 0.3, y + outward[k]![1] * 0.3, heights[k])).not.toBe("tarmac");
+        // And it stands on an edge: half a road's width from that road's line, where the road is at its height.
+        const off = (path: Path) => Math.min(...stretches(path).map(([a, b], j) => (Math.abs(path.heights![j]! - heights[k]!) > 0.5 ? Infinity : distanceTo(x, y, a, b))));
+        expect(Math.min(...RAISED.map((name) => Math.abs(off(road(name)) - road(name).width / 2)))).toBeLessThan(0.2);
+        if (k > 0) length += Math.hypot(x - line[k - 1]![0], y - line[k - 1]![1]);
+      });
+    }
+    // Both edges of the 8 (717 m round, less the dive's foot) and of each Ramp above a metre.
+    expect(length).toBeGreaterThan(1450);
+    // The bridge's carry on over the road beneath: at 6 m, within 8 m of the crossing.
+    expect(all.some(({ line, heights }) => line.some(([x, y], k) => Math.hypot(x, y) < 8 && heights[k]! > 5.9))).toBe(true);
+    const { group } = makeTrack(theTrack);
+    expect(group.children.some((c) => c.name === "barriers")).toBe(true);
   });
 });
 
@@ -310,6 +419,11 @@ describe("driving the Stadium (the plan's finish line, first half)", () => {
       highest = Math.max(highest, snap.height);
     });
     expect(highest).toBeCloseTo(6, 1);
+    // Never inside a barrier: not the bridge's, a Ramp's, the join's or the Tunnel's walls.
+    for (const { snap } of shots) {
+      expect(snap.wall.touching).toBe(false);
+      expect(snap.wall.impact).toBe(0);
+    }
 
     // At the crossing: over the bridge, round a loop, under it, round the other, and over it again.
     const passes: number[] = [];
@@ -320,5 +434,46 @@ describe("driving the Stadium (the plan's finish line, first half)", () => {
       inside = near;
     }
     expect(passes).toEqual([6, 0, 6]);
+  });
+
+  /** A car put down at `from` and driven straight, Throttle down, for `seconds`. */
+  const charge = (from: { x: number; y: number; yaw: number; z: number }, seconds: number) => {
+    let sim = createSim(tuning, theTrack, from);
+    const shots = [readSim(sim)];
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      sim = stepSim(sim, { ...idle, throttle: 0.8 }, 1 / 60);
+      shots.push(readSim(sim));
+    }
+    return shots;
+  };
+
+  it("a car driven at a raised edge is stopped by the barrier: it stays up on its road", () => {
+    const [eight, up] = [road("the 8"), road("ramp up")];
+    const mid = Math.floor(up.points.length / 2);
+    const starts = [
+      // Off the far end of the right loop, 3 m up, out towards the wall and in towards the infield.
+      { path: eight, x: 125, y: 0, yaw: 0, z: 3 },
+      { path: eight, x: 125, y: 0, yaw: Math.PI, z: 3 },
+      // Across the bridge at the crossing, each way: the road beneath is 6 m down.
+      { path: eight, x: 0, y: 0, yaw: Math.atan2(Math.cos(Math.asin(55 / 70)), 55 / 70), z: 6 },
+      { path: eight, x: 0, y: 0, yaw: Math.atan2(Math.cos(Math.asin(55 / 70)), 55 / 70) + Math.PI, z: 6 },
+      // Half way up the Ramp, at each edge.
+      ...[Math.PI / 2, -Math.PI / 2].map((turn) => {
+        const [[ax, ay], [bx, by]] = [up.points[mid - 1]!, up.points[mid + 1]!];
+        return { path: up, x: up.points[mid]![0], y: up.points[mid]![1], yaw: Math.atan2(by - ay, bx - ax) + turn, z: up.heights![mid]! };
+      }),
+    ];
+    for (const { path, ...from } of starts) {
+      const shots = charge(from, 5);
+      const what = `${path.name} from ${from.x.toFixed(0)}, ${from.y.toFixed(0)} heading ${from.yaw.toFixed(2)}`;
+      expect(shots[0]!.height, what).toBeCloseTo(from.z, 1);
+      expect(Math.max(...shots.map((s) => s.wall.impact)), what).toBeGreaterThan(1);
+      shots.forEach((s, i) => {
+        // Its middle never reaches the edge, and it neither drops down the bank nor falls to the road beneath.
+        expect(offLine(path, s.position.x, s.position.y), what).toBeLessThan(widthAt(path, 0) / 2);
+        if (i > 0) expect(Math.abs(s.height - shots[i - 1]!.height), what).toBeLessThan(0.15);
+        expect(Math.abs(s.height - from.z), what).toBeLessThan(1);
+      });
+    }
   });
 });

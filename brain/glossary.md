@@ -212,14 +212,15 @@ The **Track** ([decision 0015](decisions/0015-the-stadium.md); its first layout 
 [decision 0016](decisions/0016-the-stadiums-first-layout.md)). Built so far (DSM-43): the 8, 12 m wide
 and 250 m end to end, raised and crossing itself on a bridge 6 m up, the strand beneath diving to the
 floor; two **Ramps**; the **pit apron**; a concrete floor inside an oval wall 320 m by 200 m. No grass.
-To come: barriers on the raised edges, a new **Drift course** on the floor through **Tunnels**, the
-**Banks**' look, grandstands and a concrete wall.
+A plain concrete barrier stands along every edge a metre up or more, open where a **Ramp** joins.
+To come: a new **Drift course** on the floor through **Tunnels**, tyres on the outside of the raised
+bends, the **Banks**' look, grandstands and a concrete wall.
 _Avoid_: arena, map, level
 
 **Bank**:
 In the **Stadium**, the sloped concrete that holds the 8 up, 3 to 6 m high, and a **Ramp** beside it.
-Scenery: a barrier is to keep the car on the road above it (not built yet, so today a car can drive
-down one).
+Scenery: the barrier along the road's edge keeps a car up there off it, and a car on the floor is
+held out at its foot (a road under a metre up has no barrier, and its low bank is driven over).
 _Avoid_: hill, embankment, terrain (banking, a road tilted in a bend, is something else)
 
 **Tunnel**:
@@ -253,7 +254,7 @@ _Avoid_: link, off shoot
 Barriers of tyres, 1.6 m deep and three tyres high, standing off the outside of a road's bends, gapped
 where a road runs through. Solid: the car hits them as it hits the **tyre wall** (the same spring,
 `pastBarrier` in the map). The old 8 had them 5 m off its loops; the **Stadium**'s roads have none
-yet (its raised bends are to get barriers faced with tyres).
+yet (its raised edges have plain concrete barriers; facing the bends' with tyres is still to come).
 _Avoid_: kerbs (those are **curbs**)
 
 **Curb**:

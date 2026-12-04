@@ -1490,4 +1490,35 @@ describe("a road over a road (DSM-40)", () => {
     expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0, z: 6 })).wheels.frontLeft.surface).toBe("tarmac");
     expect(readSim(createSim(tuning, crossing, { x: 0, y: 0, yaw: 0 })).wheels.frontLeft.surface).toBe("concrete");
   });
+
+  describe("barriers at their own height (DSM-42)", () => {
+    it("driven off line up on the flyover, the car hits the barrier at its edge and is held on the road", () => {
+      const shots = film({ x: 0, y: -15, yaw: Math.PI / 2 - 0.5, z: 6 }, 2.5);
+      expect(Math.max(...shots.map((s) => s.wall.impact))).toBeGreaterThan(1);
+      expect(shots.some((s) => s.wall.touching)).toBe(true);
+      // Its middle never reaches the edge, 6 m out, and it stays up on the road.
+      for (const s of shots) {
+        expect(s.position.x).toBeLessThan(6);
+        expect(Math.abs(s.height - deck(s.position.y))).toBeLessThan(0.05);
+      }
+      expect(shots.at(-1)!.position.y).toBeGreaterThan(0);
+    });
+
+    it("driven straight under, the car on the lane touches nothing", () => {
+      const shots = film({ x: -70, y: 0, yaw: 0 }, 6);
+      for (const s of shots) expect(s.wall.touching).toBe(false);
+      for (const s of shots) expect(s.wall.impact).toBe(0);
+    });
+
+    it("driven off line under the flyover, the car on the lane is held by the walls along its own road", () => {
+      const shots = film({ x: -30, y: 0, yaw: 0.2 }, 4);
+      expect(Math.max(...shots.map((s) => s.wall.impact))).toBeGreaterThan(1);
+      for (const s of shots) {
+        expect(s.height).toBe(0);
+        // Through the bank and under the road its middle never reaches the lane's edge, 4 m out.
+        if (Math.abs(s.position.x) < 15) expect(Math.abs(s.position.y)).toBeLessThan(4);
+      }
+      expect(shots.at(-1)!.position.x).toBeGreaterThan(15);
+    });
+  });
 });

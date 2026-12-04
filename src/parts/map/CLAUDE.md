@@ -17,14 +17,22 @@ the pit apron, a concrete floor inside an oval wall.
   point is answered on its own (stretches more than `ONE_PASS` apart along it are another pass, DSM-43).
   No road stores a level. `surfaceAt` takes the car's height the same way, counting
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
-  the nearest to a height); `roadBelow` says a road passes under a spot, the road asked about included where it has come round again. A path may carry `heights`, one for each of its points,
+  the nearest to a height); `roadBelow` says a road passes under a spot, the road asked about included where it has come round again. `pastBarrier` takes the car's
+  height too (DSM-42): a road `BARRIER_FROM` (1 m) up or more holds a car on it at its edges, except
+  where another road at that height carries on; a car below it is held out of its bank at the bank's
+  foot, and at the edges of its own road where that runs through the bank or under the road (a Tunnel's
+  walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads, each pass of a road by
+  its nearest stretch as `heightAt` has it (a stretch further up a slope is not a bank over the car's
+  own road), and by the road's width where it is. Between two roads at one height (a Ramp leaving the
+  8) a car is put back on the nearer. `barriers` lists the edge
+  ones for drawing. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
   and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
   `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
-  edge lines (`edgeLine`), the junction dashes and the bumpers' stand-off all go by the width where they are;
+  edge lines (`edgeLine`), the junction dashes, the barriers and the bumpers' stand-off all go by the width where they are;
   `offsetLine` takes an offset worked out at each point. It also holds `figureEight`, the first track written out in
   code (the flat 8, the old Drift course and two side roads on grass, with its own tyre wall and spawn):
   the game no longer drives it, but the sim's and the view's tests do. Pure data and maths, no three.js.
-- `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
+- `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; a plain concrete barrier `BARRIER_HIGH` tall on each raised edge (the mesh named `barriers`); paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
   The start line (a mesh named "start line") lies across the road the car starts on, 20 m ahead of the
   spawn and as wide as that road.
@@ -87,7 +95,7 @@ the pit apron, a concrete floor inside an oval wall.
 ## Who reads it
 
 The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
-(`pushOff` in `../car/sim/car.ts`), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
+(`pushOff` in `../car/sim/car.ts`, which passes the car's height, so a raised road's barriers hold only a car up on it), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
 at; `putDown` at the spawn, whose `z` picks the road where two cross;
 slopes do not pull on the car). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
 `place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is
@@ -105,7 +113,9 @@ the HUD or `src/main.ts`.
 stacks), `test/design.test.ts` (the plan), `test/roads.test.ts` (what is drawn: a road's shape,
 surface and look, joined ends, patches of grass, the file's shape), `test/stadium.test.ts` (the
 Stadium itself: the 8's size and heights, its bridge, the Ramps, the floor with no grass, the pit apron
-and the start line, the plan's banks and bridge, and a car driven from the pit up the Ramp, round the 8
-over and under the bridge and down the other Ramp). The editor's clicks have no test;
+and the start line, the plan's banks and bridge, the barriers (every raised edge holds a car, the joins
+and the roads themselves are clear, the bridge's carry on over the road beneath, which has a Tunnel's
+walls), a car driven from the pit up the Ramp, round the 8 over and under the bridge and down the other
+Ramp touching nothing, and one driven at a raised edge and stopped). The editor's clicks have no test;
 try them on `/map.html`. `npm run e2e` checks the Map page and the Style guide draw every road in
 `roads.json` (`e2e/parts.spec.ts`, `e2e/roads.ts`).

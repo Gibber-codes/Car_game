@@ -1,5 +1,31 @@
 # Log
 
+## 2026-12-04 (DSM-43, the Stadium's 8, then `pc-main` merged and its barriers; a cloud session's branch)
+
+Test-first on `ccr-e18ab3ea-u9fwni` (a cloud session; Gabriel said to start without DSM-42, which was
+still only on his PC): the Stadium replaces the drawn Track. `roads.json` is now "the
+8", "ramp up", "ramp down" and "pit apron", laid out as dots with heights (decision 0016); `emptyLot` is
+the Stadium's wall (320 m by 200 m), floor and spawn. The 8 is one closed road crossing over itself, so
+`heightAt` now answers each pass of a road by a point on its own and `roadBelow` counts the road itself
+come round again (the bridge's bank is cut open for the dive). The start line lies across the road the
+car starts on. The plan shades each raised road's bank and draws a bridge over the road beneath it;
+`pathFacts` gives `highest`. Two things learnt laying it out: roads that lie on each other must be the
+same height there (the Ramp is level for its top 22 m, the apron stops short of the Ramp's foot), and
+the Ramps had to curl to fit inside the wall. New `test/stadium.test.ts` (17 tests, the drive among
+them); the tests of the throwaway hump, flyover and widening went with those roads. 395 tests and
+typecheck pass. Committed as d8b15f8.
+
+Later the same day Gabriel pushed the PC's `main` as `pc-main` (762cc29, with DSM-42) and asked for the
+merge and the barriers. Merged into this branch: conflicts in `place.ts` (the grid's items), `track.ts`,
+`test/roads.test.ts`, the map's note and this log; DSM-42's tests on the "test flyover" went, since that
+road is gone, and are said again on the Stadium's bridge. Test-first, 7 more tests in
+`test/stadium.test.ts`. One went red on DSM-42's code: on a Ramp, 30 cm past its edge, the push was
+outward, because the Ramp's own stretches further up the slope were taken for a bank over the car. So
+`pastBarrier` now answers each pass of a road by its nearest stretch, as `heightAt` does, and by the
+road's width there, and `barriers` stands off `widthAt`. The drive touches nothing; a car driven at the
+edge of the loop's far end, the bridge and a Ramp is stopped up on its road. 413 tests and typecheck
+pass. Not done: tyres on the raised bends, the Tunnel's walls drawn (DSM-46).
+
 ## 2026-12-03 (DSM-41, a width on each dot; the same cloud session's branch)
 
 Gabriel asked the cloud session to work the map cards and to start DSM-41 at once, though `main` on
@@ -28,7 +54,19 @@ pass, typecheck clean, the phone tests 47 of 47 (one skips itself). Checked in C
 microphone and a plain http address each saved the drive and said why. Not tried on a real phone or an
 iPhone (which records mp4 and may quieten the game's Sound while the microphone is open).
 
-## 2026-12-03 (DSM-39, a hump in a road; branch `dsm-39-hump-in-a-road`, not merged)
+## 2026-12-03 (DSM-40 and DSM-42: a road over a road, and barriers at their own height; merged, not pushed)
+
+Each in its own worktree, test-first, fast-forwarded into `main` (`e49ecaf`, `f719ae9`). DSM-40: no road
+stores a level; `heightAt` and `surfaceAt` take the height the car was at and answer the ground nearest
+it, never more than 1.5 m away, so a car stays on its own road where two cross; the spawn may say its
+`z`. DSM-42: `pastBarrier` takes that height too. A road 1 m up or more holds the car at its edges (gapped
+where a road at the same height joins), its bank stops a car on the ground at its foot, and a road
+running through the bank or under has walls along its own edges; all 3 m deep, off the roads' grid. The
+edge barriers are drawn in plain concrete, 0.8 m tall. 368 tests pass, typecheck clean, the phone test 47
+of 47 both times. Not seen driven: the hub would not start a worktree's page for me ("Only the hub page
+can send"), so the games' `CLAUDE.md` note on that is out of date.
+
+## 2026-12-03 (DSM-39, a hump in a road; merged as `9b07a67`)
 
 Test-first through the four agreed seams. A dot's last item may be an object, `{ "z": 3 }`, so nothing
 guesses by how many numbers a point has; `smoothHigh` eases the height between dots without overshoot;
@@ -734,16 +772,3 @@ design system hooked up first so he can edit the phone screen himself. Later the
 control session made the cards: DSM-26 to DSM-31, with DSM-5 changed to Settings-only camera views;
 the design is merged into `main`, not pushed. DSM-7's Clutch kick button clashes with DSM-27 and is
 still to settle.
-
-DSM-43, 2026-12-04, test-first on `ccr-e18ab3ea-u9fwni` (a cloud session; Gabriel said to start without
-DSM-42, which is still only on his PC): the Stadium replaces the drawn Track. `roads.json` is now "the
-8", "ramp up", "ramp down" and "pit apron", laid out as dots with heights (decision 0016); `emptyLot` is
-the Stadium's wall (320 m by 200 m), floor and spawn. The 8 is one closed road crossing over itself, so
-`heightAt` now answers each pass of a road by a point on its own and `roadBelow` counts the road itself
-come round again (the bridge's bank is cut open for the dive). The start line lies across the road the
-car starts on. The plan shades each raised road's bank and draws a bridge over the road beneath it;
-`pathFacts` gives `highest`. Two things learnt laying it out: roads that lie on each other must be the
-same height there (the Ramp is level for its top 22 m, the apron stops short of the Ramp's foot), and
-the Ramps had to curl to fit inside the wall. New `test/stadium.test.ts` (17 tests, the drive among
-them); the tests of the throwaway hump, flyover and widening went with those roads. 395 tests and
-typecheck pass. Owed: the barrier checks, once DSM-42 is joined.

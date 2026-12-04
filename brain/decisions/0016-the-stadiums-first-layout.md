@@ -20,8 +20,13 @@ it yet. Every number is a first guess to be felt on the phone._
 - **The pit apron** is 12 m of concrete, 32 m long, on the floor at the bottom, stopping 6 m short of
   the Ramp up's foot. The car starts 6 m along it facing east; the start line is 20 m ahead.
 - **The outer wall is an oval 320 m by 200 m**, 10 m taller than the plan's guess.
-- **The 8 has no bumpers and nothing has barriers yet.** A car can still drive off a raised edge and
-  down its bank. Barriers are DSM-42's, joined when it reaches GitHub.
+- **Every raised edge has a barrier** (DSM-42's, joined 2026-12-04): both edges of the 8 and of each
+  Ramp wherever the road is a metre up or more, about 1570 m of plain concrete in all. They carry on
+  over the bridge, are open for the 22 m where a Ramp shares its road with the 8, and the road that
+  dives under the bridge is walled through the bridge's bank (a Tunnel's walls, held but not drawn
+  until DSM-46). The last 19 m or so of the dive each side of the crossing are under a metre up and have none:
+  outside the bridge's bank a car can leave the road there for the floor. The 8 has no bumpers: tyres
+  on the outside of its bends are not built.
 
 ## Why
 
