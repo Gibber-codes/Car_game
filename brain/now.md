@@ -13,7 +13,15 @@ brakes have Anti-lock (`car.absSlip`), the Brake shuts the Throttle while drivin
 and concrete grips as road does (`concreteGrip` 1, was 0.9). 425 tests pass; the phone test not run, none
 of it driven. The Voice works on the phone at `https://<the PC>.ts.net` (`tailscale serve --bg 5211` is
 on), and `tools/hear.py` turns the Voice files into words with times (faster-whisper, installed with pip).
-Next: Gabriel drives it and records again.
+Committed as 636e793.
+Then, from the second Recordings (not committed): on Low in first the Driver hands the throttle back little by
+little after the launch (it fell from 0.59 g to 0.14 g at once), and the clutch comes back in slower on Low
+and Mid (`clutchInPerSecond` 4, the snap by the Throttle squared). 427 tests pass. Open: "drifting feels too
+loose, not turning enough" in second on the limiter is the grip limit at 65 km/h; Gabriel is thinking of
+physics for the slope, which decision 0017 left as looks only. Then **slopes pull on the car**
+([decision 0019](decisions/0019-slopes-pull-on-the-car.md), `car.slopePull`, not committed): a climb slows it, a
+descent hurries it, and the loops' 10° lean adds about 0.17 g of cornering. 431 tests pass; not driven.
+Next: Gabriel drives it.
 
 **The Stadium re-laid, 2026-12-03 (DSM-48, `main`, not pushed; card in review):** Gabriel saw DSM-43's
 Stadium and found it too big and skinny; he pictured a flat crossing with loops that go up and tilt. So the

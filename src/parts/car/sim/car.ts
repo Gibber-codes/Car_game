@@ -11,7 +11,7 @@ export type WheelName = (typeof WHEELS)[number];
 export interface Body {
   x: number;
   y: number;
-  /** How high the ground under its middle is, metres: the car rides the road's height (slopes do not pull on it). */
+  /** How high the ground under its middle is, metres: the car rides the road's height, and its slope pulls on it (slopePull). */
   z: number;
   yaw: number;
   /** World velocity, m/s. */
@@ -330,6 +330,13 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   vy += (hit.fy / car.mass) * h;
   yawRate += (hit.mz / car.yawInertia) * h;
 
+  // The slope's pull (decision 0019): the ground under the four wheels leans the car, nose up or down and
+  // to one side, and its weight pulls it down that lean. It is not counted in ax and ay, which move the
+  // load between the wheels: that is the tyres' doing, as it is on a banked bend.
+  const down = slopePull(b, car);
+  vx += (down.forward * cos - down.left * sin) * h;
+  vy += (down.forward * sin + down.left * cos) * h;
+
   // At a crawl with no throttle the car rests: held still, wheels and all.
   if (Math.hypot(vx, vy) < car.crawlSpeed && c.throttle < 0.05) {
     vx = 0;
@@ -367,6 +374,26 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     wheels,
     wall: { touching: hit.corners.some(Boolean), corners: hit.corners, hit: hit.hit },
   }, car, place);
+};
+
+// No ground counts as steeper than this, rise over run: a wheel on a bank, or one a step above the others.
+const STEEPEST = 0.7;
+
+/**
+ * The acceleration the ground's lean gives the car, m/s² (forward, left): the slope's pull. From the
+ * height under each wheel, so a climb holds it back, a descent hurries it, and a bank pulls it to the
+ * low side. The Tuning's `car.slopePull` scales it: 1 is the weight's own pull, 0 none.
+ */
+export const slopePull = (b: Body, car: Tuning["car"]) => {
+  const w = b.wheels;
+  const lean = (rise: number, run: number) => {
+    const slope = Math.max(-STEEPEST, Math.min(STEEPEST, rise / run));
+    return (-car.slopePull * G * slope) / Math.hypot(1, slope);
+  };
+  return {
+    forward: lean((w.frontLeft.z + w.frontRight.z - w.rearLeft.z - w.rearRight.z) / 2, car.wheelbase),
+    left: lean((w.frontLeft.z + w.rearLeft.z - w.frontRight.z - w.rearRight.z) / 2, car.trackWidth),
+  };
 };
 
 const NO_CORNERS: readonly boolean[] = [false, false, false, false];

@@ -131,7 +131,14 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // Only forwards: in reverse a light press backs up gently, as the Player asks.
   const launching = light && gear >= 1 && roadRpm(gear) < d.launchRpm && (stopped || roadRpm(gear) < engine.idleRpm || was.launching);
   const capped = c.manualGears && gear === 1 ? clamp01((d.lowRevCap - rpm) / LOW_EASE) : 1;
-  const lowOpen = (launching ? Math.max(drivePedal, d.lowThrottle) : drivePedal) * capped;
+  // Past launchRpm in first the Driver hands the throttle back little by little, all of it by where the cap
+  // begins to ease it shut, so the pull tails off with the revs instead of falling off a cliff (Gabriel's
+  // recording, 2026-12-03: 0.59 g to 0.14 g in a tenth of a second, "this isn't like a smooth power band").
+  const handBack = d.lowRevCap - LOW_EASE;
+  // Only from a launch: rolling into a slow turn on Low the throttle stays the Player's own.
+  const pulling = light && gear === 1 && (launching || (was.pulling && roadRpm(1) < handBack));
+  const helped = launching ? 1 : pulling ? clamp01((handBack - roadRpm(1)) / Math.max(1, handBack - d.launchRpm)) : 0;
+  const lowOpen = (drivePedal + (Math.max(drivePedal, d.lowThrottle) - drivePedal) * helped) * capped;
   // Held on a kick, the engine revs as hard as the band the thumb is in (the right pad's bands run across
   // all its columns, Gabriel 2026-12-03): less on each band down. C alone on the keys has no band: full.
   const kickOpen = c.throttle > 0 ? c.throttle : 1;
@@ -191,8 +198,9 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const settling = !kick && drivePedal === 0 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
   const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
   const snapping = !kick && ((letGo && c.throttle > 0) || (was.snapping && was.clutch < target));
-  // The snap's rate follows the Throttle on a curve: Low about 12 a second, Mid about 21, High kickInPerSecond.
-  const snapRate = d.clutchInPerSecond * (d.kickInPerSecond / d.clutchInPerSecond) ** clamp01(c.throttle);
+  // The snap's rate follows the Throttle on a curve: Low about 5 a second (a fifth of a second to come in),
+  // Mid about 12, High kickInPerSecond. Low was 12: "see if it can release slower" (Gabriel, 2026-12-03).
+  const snapRate = d.clutchInPerSecond * (d.kickInPerSecond / d.clutchInPerSecond) ** (clamp01(c.throttle) ** 2);
   const clutch = target < was.clutch ? target : toward(was.clutch, target, (snapping ? snapRate : d.clutchInPerSecond) * h);
   // Driving on grip the wheelspin limit keeps Throttle from lighting up the rears, as a road car's
   // traction control does; a Clutch kick, the Handbrake, a Feint or a slide lets them loose (decision 0012).
@@ -234,6 +242,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     kickHeld: kick,
     snapping,
     launching,
+    pulling,
     settling,
     loose,
     freed,

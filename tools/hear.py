@@ -23,7 +23,17 @@ for sound in sorted(glob.glob(os.path.join(folder, "*.webm")) + glob.glob(os.pat
     print("==", os.path.basename(sound))
     audio = decode(sound)
     print("   length %.1fs, loudest %.3f" % (len(audio) / 16000, float(np.abs(audio).max()) if len(audio) else 0))
-    segments, info = model.transcribe(audio, vad_filter=True,
+    segments, info = model.transcribe(audio, vad_filter=True, word_timestamps=True,
                                       initial_prompt="Notes on a drift car game: clutch kick, handbrake, oversteer, understeer, ramp, barrier, bridge, the 8, gears, revs, steering.")
-    for s in segments:
-        print("   [%6.1f - %6.1f] %s" % (s.start, s.end, s.text.strip()))
+    # One line for each run of words with no pause of over half a second, so a remark has its own time.
+    line, began, last = [], 0.0, 0.0
+    for word in (w for s in segments for w in (s.words or [])):
+        if line and word.start - last > 0.5:
+            print("   [%6.1f - %6.1f] %s" % (began, last, "".join(line).strip()))
+            line = []
+        if not line:
+            began = word.start
+        line.append(word.word)
+        last = word.end
+    if line:
+        print("   [%6.1f - %6.1f] %s" % (began, last, "".join(line).strip()))

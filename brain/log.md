@@ -1,5 +1,29 @@
 # Log
 
+## 2026-12-03 (no card: slopes pull on the car)
+
+Gabriel said yes to physics for the slope. Test first (the old "a slope does not pull on the car yet" test
+replaced by four: slower over the hump and its speed back after, parked on a slope, rolling up and down,
+and on a banked road creeping to the low side and turning tighter into the lean). Then `slopePull` in
+`car.ts`, from the four wheels' heights, and `car.slopePull` in the Tuning (decision 0019). The Stadium's
+lap and barrier tests passed untouched. In the right loop: 1.10 g at 14 m/s, was 0.94.
+
+## 2026-12-03 (no card: the second Voice Recordings, a smooth pull on Low)
+
+Two more drives from the phone. `2026-12-03_21-20-35` ("This isn't like a smooth power band. I feel like I
+should be accelerating quicker. Check in on the clutch. See if it can release slower."): all on Low in first.
+The launch pulled at 0.59 g, then 0.14 g within a tenth of a second once the road reached `launchRpm` and
+the Driver handed the throttle back; after the Handbrake the clutch was in within 0.09 s. Test first, then:
+the Driver hands the throttle back little by little from `launchRpm` to where `lowRevCap` starts easing
+(`Driven.pulling`, only after a launch, so a slow turn on Low is as it was: two tight-turn tests caught that);
+the snap's rate goes by the Throttle squared and `clutchInPerSecond` is 4, was 6, so Low comes in over about
+a fifth of a second, High as before. `2026-12-03_21-21-55` ("Drifting feels too loose... not getting much
+sideways, not turning enough. It feels like it slides too perfect."): second gear, full Throttle, on the
+limiter throughout, the rears at 50 to 100% wheelspin, 17 to 19 m/s; the whole car at its grip limit (0.75 g),
+which at that speed is a 44 m circle in a 35 m loop. Nothing changed for it: Gabriel's own thought was
+physics for the slope (the tilt is looks only, decision 0017), which would add about 0.18 g in the loops.
+`tools/hear.py` now prints a line for each run of words, so each remark has its own time.
+
 ## 2026-12-03 (no card: the first Voice Recordings, brakes that steer)
 
 Gabriel recorded three drives with his Voice, the last two on the phone over `tailscale serve`. Nothing

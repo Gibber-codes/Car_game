@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, type BufferGeometry } from "three";
-import { createSim, readSim, type Tuning } from "../src/parts/car/sim";
+import { createSim, readSim, stepSim, type Tuning } from "../src/parts/car/sim";
 import { withRoads } from "../src/parts/map/drawn";
 import { barriers, heightAt, pastBarrier, surfaceAt, type Place } from "../src/parts/map/place";
 import { parseRoads, type Road } from "../src/parts/map/roads";
@@ -100,5 +100,27 @@ describe("a tilt on each dot (DSM-48)", () => {
     expect(lean).toBeGreaterThan(1.2 * TAN10);
     expect(lean).toBeLessThan(2 * TAN10);
     expect(snap.height).toBeCloseTo(3, 1);
+  });
+
+  it("pulls the car down the lean: rolling straight along a banked road it creeps to the low side, and on a level one it does not", () => {
+    // The slope's pull (decision 0019). Held by its tyres, the car crabs downhill only slowly.
+    const level = withRoads(field, parseRoads([{ ...banked, through: [[-60, 0, { z: 3 }], [0, 0, { z: 3 }], [60, 0, { z: 3 }]] }]));
+    const along = (where: Place) => {
+      let sim = createSim(tuningJson as Tuning, where, { x: -40, y: 0, yaw: 0, z: 3, speed: 15 });
+      for (let i = 0; i < 240; i++) sim = stepSim(sim, { steer: 0, throttle: 0.3, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false }, 1 / 120);
+      return readSim(sim);
+    };
+    expect(along(place).position.y).toBeLessThan(-0.2);
+    expect(Math.abs(along(level).position.y)).toBeLessThan(0.01);
+  });
+
+  it("helps a turn it leans into and hinders one it leans away from", () => {
+    // Left edge up, so the road is banked for a right-hand bend. Held full over at 14 m/s for a second.
+    const turn = (steer: number) => {
+      let sim = createSim(tuningJson as Tuning, place, { x: -40, y: 0, yaw: 0, z: 3, speed: 14 });
+      for (let i = 0; i < 96; i++) sim = stepSim(sim, { steer, throttle: 0.3, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false }, 1 / 120);
+      return Math.abs(readSim(sim).yaw);
+    };
+    expect(turn(-1)).toBeGreaterThan(turn(1) * 1.15);
   });
 });

@@ -1325,6 +1325,29 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
     expect(pull.at(-1)!.engine.rpm).toBeGreaterThan(tuning.driver.launchRpm);
   });
 
+  it("on Low in first the pull eases off smoothly as the revs rise: no cliff once the clutch is out", () => {
+    // Gabriel's recording 2026-12-03_21-20-35: "This isn't like a smooth power band. I feel like I should
+    // be accelerating quicker." The launch pulled at 0.59 g, then fell to 0.14 g in a tenth of a second
+    // when the road reached launchRpm and the Driver handed the throttle back.
+    const pull = script(() => ({ manualGears: true, throttle: 0.3 }), 6, 0);
+    const g = (t: number) => pull[at(t)]!.accel.forward / 9.81;
+    // Up to where lowRevCap begins to ease the throttle shut, which is its own, gentle, end.
+    const easing = pull.findIndex((s) => s.engine.rpm > tuning.driver.lowRevCap - 600) / 120;
+    expect(easing).toBeGreaterThan(2);
+    for (let t = 1; t + 0.25 <= easing; t += 0.25) expect(g(t + 0.25), `${t} s`).toBeGreaterThan(g(t) * 0.7);
+    expect(pull[at(3)]!.speed).toBeGreaterThan(9.5);
+    // And it still settles under lowRevCap.
+    expect(Math.max(...pull.map((s) => s.engine.rpm))).toBeLessThanOrEqual(tuning.driver.lowRevCap);
+  });
+
+  it("let go of the Handbrake onto Low, the clutch comes back in over about a fifth of a second, not at once", () => {
+    // The same recording: "Check in on the clutch. See if it can release slower." It was in within 0.09 s.
+    const run = script((t) => ({ manualGears: true, handbrake: t < 1 ? 1 : 0, throttle: 0.3 }), 2, 0);
+    const inAt = run.slice(at(1)).findIndex((s) => s.engine.clutch >= 0.99) / 120;
+    expect(inAt).toBeGreaterThan(0.15);
+    expect(inAt).toBeLessThan(0.3);
+  });
+
   it("on Low in a tall gear the clutch stays right out and the engine pulls: the launch hold is only for pulling away", () => {
     // The review of 2026-12-03 found the hold on everywhere: in third at 11 m/s the clutch slipped at 16% for good.
     const run = script((t) => ({ manualGears: true, shiftUp: (t > 0.1 && t < 0.12) || (t > 0.6 && t < 0.62), throttle: 0.35 }), 3, 8);
@@ -1440,10 +1463,35 @@ describe("a road that rises (DSM-39)", () => {
     expect(readSim(createSim(tuning, hill, { x: 40, y: 0, yaw: 0 })).height).toBeCloseTo(3, 2);
   });
 
-  it("a slope does not pull on the car yet: it crosses the hump as it crosses flat road", () => {
-    const [hump, flat] = [over(3).at(-1)!, over(3, -40).at(-1)!];
-    expect(hump.position.x - 0).toBeCloseTo(flat.position.x + 40, 6);
-    expect(hump.speed).toBeCloseTo(flat.speed, 6);
+  it("a slope pulls on the car: it is slower over the top of the hump than on the flat, and has its speed back at the bottom", () => {
+    // Gabriel, 2026-12-03: "maybe I should add some physics to the slope". Until then the car crossed
+    // the hump exactly as it crossed flat road (decision 0019).
+    const [hump, flat] = [over(4), over(4, -40)];
+    const top = hump.findIndex((s) => s.position.x >= 40);
+    // 3 m up from 15 m/s costs about 2 m/s.
+    expect(hump[top]!.speed).toBeLessThan(flat[top]!.speed - 1.2);
+    expect(hump[top]!.speed).toBeGreaterThan(flat[top]!.speed - 3);
+    const down = hump.findIndex((s) => s.position.x >= 62);
+    expect(Math.abs(hump[down]!.speed - flat[down]!.speed)).toBeLessThan(0.8);
+  });
+
+  it("a car left on a slope with no pedals stays where it is", () => {
+    let sim = createSim(tuning, hill, { x: 30, y: 0, yaw: 0 });
+    for (let i = 0; i < 180; i++) sim = stepSim(sim, idle, 1 / 60);
+    expect(readSim(sim).speed).toBe(0);
+    expect(readSim(sim).position.x).toBeCloseTo(30, 6);
+  });
+
+  it("rolling slowly up a slope with no pedals it stops sooner than on the flat, and rolling down it keeps going longer", () => {
+    const roll = (x: number, yaw: number) => {
+      let sim = createSim(tuning, hill, { x, y: 0, yaw, speed: 4 });
+      let t = 0;
+      while (readSim(sim).speed > 0 && t < 30) (sim = stepSim(sim, idle, 1 / 60)), (t += 1 / 60);
+      return Math.abs(readSim(sim).position.x - x);
+    };
+    const flat = roll(-30, 0);
+    expect(roll(22, 0)).toBeLessThan(flat * 0.8);
+    expect(roll(38, Math.PI)).toBeGreaterThan(flat * 1.2);
   });
 
   it("on flat ground the car's height is 0", () => {

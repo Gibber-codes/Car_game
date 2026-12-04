@@ -19,7 +19,7 @@ car?" Settled in a grill, 22 questions. Not built yet: the plan and cards come n
   with curbs. Its **Tunnels** (under each loop and under the bridge) sit on the open part and the
   straight, never mid S-bend.
 - **Two Ramps** of 8 m road, about 60 m each at 1 in 10, one off each loop, so it is all one drive.
-- **The car rides the road's height and knows its level; slopes do not pull on it.** Every raised
+- **The car rides the road's height and knows its level; slopes do not pull on it.** (They do since decision 0019.) Every raised
   stretch, the bridge and both Ramps have a concrete barrier each side, hit like the tyre wall.
 - **No grass anywhere.** Concrete floor, concrete Banks (scenery, never driven).
 - **Scenery:** grandstands with empty seats and a roof, four floodlight towers, boards with made-up

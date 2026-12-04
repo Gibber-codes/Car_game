@@ -43,6 +43,8 @@ export interface Tuning {
     /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
     brakeNm: number;
     brakeBias: number;
+    /** The slope's pull: how much of its weight pulls the car down a climb, a descent or a bank; 1 is real, 0 none. */
+    slopePull: number;
     /** Anti-lock: the most a front wheel slips on the Brake (0.1 is a tenth slower than its road), so it still steers; 0 is off. */
     absSlip: number;
     /** Each rear wheel's handbrake, Nm. */
@@ -199,6 +201,8 @@ export interface Driven {
   snapping: boolean;
   /** Pulling away from a standstill on the Low band, until the road turns the engine at launchRpm: the Driver opens the throttle to lowThrottle. */
   launching: boolean;
+  /** Pulling away on a light Throttle in first, from the launch until the throttle is all handed back. */
+  pulling: boolean;
   settling: boolean;
   /** Seconds left that the wheelspin limit stands aside after a Clutch kick, the Handbrake or a slide. */
   loose: number;
@@ -285,7 +289,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const body = putDown(spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw), tuning.car, place, spawn.z);
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, freed: 0,
-    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, pulling: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
