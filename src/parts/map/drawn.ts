@@ -1,4 +1,4 @@
-import { figureEight, smooth, smoothHigh, type Path, type Place, type Point } from "./place";
+import { smooth, smoothHigh, type Path, type Place, type Point } from "./place";
 import { joins, parseRoads, ROAD_KINDS, type Road } from "./roads";
 import saved from "./roads.json";
 
@@ -41,11 +41,22 @@ export const withRoads = (place: Place, roads: Road[]): Place => ({
   grass: [...(place.grass ?? []), ...roads.filter((r) => r.kind === "grass").map(outlineOf)],
 });
 
-/** What is drawn on the Map page and saved in roads.json: every road, the figure 8 among them, and the grass. */
+/** What is drawn on the Map page and saved in roads.json: every road of the Stadium, the 8 first, and any grass. */
 export const drawnRoads: Road[] = parseRoads(saved);
 
-/** The place before anything is drawn on it: the tyre wall with concrete inside it, and where the car starts. */
-export const emptyLot: Place = { ...figureEight, paths: [], ground: "concrete" };
+/**
+ * The Stadium before any road is laid in it (decision 0015): the outer wall, 320 m by 200 m, with a
+ * concrete floor inside it and no grass, and the car on the pit apron at the foot of the Ramp up,
+ * facing along it. The apron and the Ramp are roads in roads.json: if they are moved, move the spawn here too.
+ */
+export const emptyLot: Place = {
+  paths: [],
+  grassGrip: 0.55,
+  cones: [],
+  wall: { x: 0, y: 0, rx: 160, ry: 100 },
+  ground: "concrete",
+  spawn: { x: -50, y: -82.6, yaw: 0 },
+};
 
-/** The track the game drives: the empty lot with what is drawn laid on it. */
+/** The track the game drives, the Stadium: the empty lot with what is drawn laid on it. */
 export const theTrack: Place = withRoads(emptyLot, drawnRoads);

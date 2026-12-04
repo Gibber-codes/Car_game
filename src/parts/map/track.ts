@@ -439,21 +439,31 @@ const makeBumpers = (place: Place) => {
   return new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
 };
 
-/** The start line: a chequered strip across the spawn's straight, just short of the crossing. */
-const makeStartLine = (place: Place, width: number) => {
-  const { yaw } = place.spawn;
+/** How far ahead of the spawn the start line is, metres. */
+const START_AHEAD = 20;
+
+/** The start line: a chequered strip across the road the car starts on, START_AHEAD ahead of it and as wide as the road is there. */
+const makeStartLine = (place: Place) => {
+  const { x, y, yaw } = place.spawn;
   const ux = Math.cos(yaw), uy = Math.sin(yaw), nx = -uy, ny = ux;
-  // The crossing is where the spawn's straight runs through (0, 0); the line is 10 m before it.
-  const back = -10;
+  const [cx, cy] = [x + ux * START_AHEAD, y + uy * START_AHEAD];
+  // As wide as the first road on the ground under the line's middle is there; as the main road, if there is none.
+  let width = place.paths[0]?.width ?? 0;
+  for (const p of place.paths) {
+    const i = stretches(p).findIndex(([a, b], k) => (p.heights?.[k] ?? 0) < SAME_LEVEL && distanceTo(cx, cy, a, b) <= widthAt(p, k) / 2);
+    if (i < 0) continue;
+    width = widthAt(p, i);
+    break;
+  }
   const pos: number[] = [];
   const col: number[] = [];
   const square = 1;
   const across = Math.round(width / square);
   for (let r = 0; r < 2; r++)
     for (let k = 0; k < across; k++) {
-      const s0 = back + r * square, s1 = s0 + square;
+      const s0 = r * square, s1 = s0 + square;
       const o0 = -width / 2 + k * square, o1 = o0 + square;
-      const at = (s: number, o: number) => [ux * s + nx * o, 0.03, -(uy * s + ny * o)];
+      const at = (s: number, o: number) => [cx + ux * s + nx * o, 0.03, -(cy + uy * s + ny * o)];
       const a = at(s0, o0), b = at(s1, o0), c = at(s1, o1), d = at(s0, o1);
       pos.push(...a, ...b, ...c, ...a, ...c, ...d);
       const { r: cr, g, b: cb } = (r + k) % 2 ? new Color("#111111") : WHITE;
@@ -463,7 +473,9 @@ const makeStartLine = (place: Place, width: number) => {
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.setAttribute("color", new Float32BufferAttribute(col, 3));
   geometry.computeVertexNormals();
-  return new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 6));
+  const line = new Mesh(geometry, layer(new MeshLambertMaterial({ vertexColors: true }), 6));
+  line.name = "start line";
+  return line;
 };
 
 /** The sky: a dome shaded from a bright horizon to deep blue overhead, with the sun's disc and glow. */
@@ -582,7 +594,6 @@ export const makeTrack = (place: Place) => {
   const yellow = [...marks, ...dashes, ...tarmac.filter((p) => p.lines === "yellow").flatMap(edgeLines)];
   if (yellow.length) group.add(new Mesh(merge(yellow), layer(new MeshLambertMaterial({ color: YELLOW }), 5)));
 
-  const eight = place.paths[0];
-  if (eight) group.add(makeStartLine(place, eight.width));
+  if (place.paths.length) group.add(makeStartLine(place));
   return { group, fog: new Fog(HORIZON, 160, 750), horizon: HORIZON };
 };

@@ -1,11 +1,33 @@
 # Now
 
-_Updated 2026-12-03._
+_Updated 2026-12-04._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
+
+**The Stadium's 8, 2026-12-03 (DSM-43, from a cloud session; merged into `main` 2026-12-03, not pushed; card in review):**
+the game now drives the Stadium. The 8 is one road, 12 m wide and 250 m end to end, crossing itself on
+a bridge 6 m up; the strand beneath dives to the floor; each loop's far end is 3 m. Two Ramps of 8 m
+road curl between the 8 and the floor, the car starts on a concrete pit apron facing the Ramp up, and
+the floor is concrete inside an oval wall 320 m by 200 m, no grass
+([decision 0016](decisions/0016-the-stadiums-first-layout.md) has the layout and why). The map answers
+for a road that passes over itself, the plan from above shades each bank and draws the bridge on top,
+and the test hump, flyover and widening are gone. A test drives a car from the pit up the Ramp, round
+the 8 over and under the bridge and down the other Ramp, always on road, its height never jumping.
+**Barriers are in** (DSM-42's, fitted to the Stadium): plain concrete along every edge a metre up or
+more, both edges of the 8 and of each Ramp, carried over the bridge, open where a Ramp shares its road
+with the 8; the road that dives under the bridge is walled through the bridge's bank (held, not drawn
+until DSM-46). The drive test now touches nothing, and a car driven at a raised edge is stopped up on
+its road. `pastBarrier` answers each pass of a road by its nearest stretch and by the road's width
+there: before, a Ramp's own higher stretches further up pushed a car the wrong way at its edge. Not
+done: tyres on the outside of the raised bends (the 8 has no bumpers), and about the last 19 m of the dive each
+side of the crossing, under a metre up, have no barrier outside the bridge's bank. Seen in stills only,
+never driven by a person. **In the merge** `pastBarrier` keeps both: the branch's passes, and the two reviews' fixes from `main` (a
+car from outside pushed away, told by its middle; the way out of a bank only a level below; the drawn
+barrier closed round a closed road). 420 tests pass; the phone test not run. Next: Gabriel drives it on
+:5211; then DSM-44.
 
 **A width on each dot, 2026-12-03 (DSM-41, from a cloud session, after the Voice; merged into `main` as bbd47bf, pushed 2026-12-03; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
@@ -18,9 +40,8 @@ widens is held and drawn at its true edge. A review then found two faults in DSM
 a raised road's bank was pulled onto the road (now pushed away, from outside), and the drawn barrier had a
 gap at a closed road's first point. A second review found that fix could push a car off a climbing road
 through its barrier (now told by the car's middle, not its height) and lost the bank where a road passes
-over itself (kept). 400 tests pass; the phone test not run, none of it driven. Gabriel's uncommitted
-edit to the test hump makes it 37% steep (was 20%) and may fold its inner edge: his to look at. Next:
-Gabriel drives the hump and the flyover (`main` is pushed, 3d30499); then DSM-43.
+over itself (kept). 400 tests pass; the phone test not run, none of it driven. The test
+roads went with DSM-43.
 
 **Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, pushed; card in review):**
 on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`

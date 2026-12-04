@@ -196,28 +196,31 @@ _Avoid_: follow cam
 ## Places and parts
 
 **Track**:
-The place to drive since DSM-20 (2026-12-01): an oval **tyre wall** with concrete inside it, and
-whatever Gabriel has drawn, kept in `src/parts/map/roads.json` and edited on the Map page (2026-12-02):
-**roads** (asphalt 18 m or concrete 6 m by first pick, each a centreline of dots with a width, a
-**curve handle** on a dot, and edge lines white or yellow or a curb) and **grass** patches (a closed
-outline). The game drives it as `theTrack` (`emptyLot` with the file laid on it). It began as a figure 8
-of 18 m road, about 160 m end to end (DSM-21), with **bumpers** off its loops, the **Drift course**
-winding through the space and two **side roads**; those are now ordinary roads in the file. A point is
-road within half a width of a path, else the ground (concrete inside the wall, grass beyond it). `figureEight`
-in `place.ts` stays only for the sim's and view's tests. The old **Drift pad** is gone from the game; the
-physics tests keep a square pad of their own.
+The place to drive. Since DSM-43 (2026-12-04) it is the **Stadium**, kept as roads in
+`src/parts/map/roads.json`: each a centreline of dots with a width, a dot carrying a **curve handle**,
+a height and a width of its own where it needs them, and edge lines white or yellow or a curb. The game
+drives it as `theTrack` (`emptyLot`, the Stadium's wall, floor and spawn, with the file laid on it). A
+point is road within half a width of a path, else the ground (concrete inside the wall). Before the
+Stadium it was a tyre wall round whatever Gabriel had drawn on the Map page (kept in git at `37bb549`),
+which began as a flat figure 8 of 18 m road with a **Drift course** through it (DSM-20, DSM-21).
+`figureEight` in `place.ts` is that first one, kept only for the sim's and view's tests. The old
+**Drift pad** is gone from the game; the physics tests keep a square pad of their own.
 _Avoid_: map, level
 
 **Stadium**:
-The **Track** to come ([decision 0015](decisions/0015-the-stadium.md), not built yet): the 8 raised on
-**Banks** with a bridge at its crossing, a new **Drift course** on the floor beneath it, two **Ramps**
-between them, grandstands and a concrete wall round it all. No grass. Roads at real-life scale: the 8
-12 m wide, the **Drift course** 8 to 11 m.
+The **Track** ([decision 0015](decisions/0015-the-stadium.md); its first layout is
+[decision 0016](decisions/0016-the-stadiums-first-layout.md)). Built so far (DSM-43): the 8, 12 m wide
+and 250 m end to end, raised and crossing itself on a bridge 6 m up, the strand beneath diving to the
+floor; two **Ramps**; the **pit apron**; a concrete floor inside an oval wall 320 m by 200 m. No grass.
+A plain concrete barrier stands along every edge a metre up or more, open where a **Ramp** joins.
+To come: a new **Drift course** on the floor through **Tunnels**, tyres on the outside of the raised
+bends, the **Banks**' look, grandstands and a concrete wall.
 _Avoid_: arena, map, level
 
 **Bank**:
-In the **Stadium**, the sloped concrete that holds a loop of the 8 up, about 6 m high. Scenery: a
-barrier keeps the car on the road above it.
+In the **Stadium**, the sloped concrete that holds the 8 up, 3 to 6 m high, and a **Ramp** beside it.
+Scenery: the barrier along the road's edge keeps a car up there off it, and a car on the floor is
+held out at its foot (a road under a metre up has no barrier, and its low bank is driven over).
 _Avoid_: hill, embankment, terrain (banking, a road tilted in a bend, is something else)
 
 **Tunnel**:
@@ -225,27 +228,33 @@ Where the **Stadium**'s **Drift course** runs through a **Bank** or under the br
 _Avoid_: underpass
 
 **Ramp**:
-One of the two 8 m roads between the 8 and the **Stadium**'s floor, about 60 m at 1 in 10.
+One of the two 8 m roads between the 8 and the **Stadium**'s floor, each a curve of 30 m radius: level
+with the 8 for its top 22 m, then 66 m down at about 1 in 10. The Ramp up runs from the **pit apron**
+onto the 8 just before the bridge; the Ramp down leaves it just after.
 _Avoid_: slip road, link
 
+**Pit apron**:
+The 12 m strip of concrete on the **Stadium**'s floor where the car starts, facing the **Ramp** up,
+and where Reset car puts it back. The start line is across it.
+_Avoid_: pit lane, grid, paddock
+
 **Drift course**:
-In the **Stadium** this name passes to the floor-level track: about 450 m round, a twisty part, an
-open sweeper and an entry straight (decision 0015). Until that is built it is the old one:
-A 10 m road with curbs, one long irregular route from the 8 back to the 8, after Gabriel's sketch: off
-the top of the left loop, along the top wall into a hook, down across the 8 into the right loop, where
-it loops over itself (swinging out right and back across its own way in), across the 8 and wiggling
-along the bottom, across the 8 again, S-bends through the left loop's middle, and onto the 8 at its far
-end. Where it crosses or joins the 8, the 8's edges are **yellow dashes**.
+In the **Stadium**, the floor-level track to come (DSM-44): about 450 m round, a twisty part, an open
+sweeper and an entry straight (decision 0015). The old one, a 10 m road with curbs winding from the 8
+back to the 8 after Gabriel's sketch, went with the old **Track** (DSM-43); `figureEight` keeps a copy
+for the tests.
 _Avoid_: twisty track (gone), squiggle
 
 **Side road**:
-An 8 m road from the far end of one of the 8's loops onto the **Drift course** inside it.
+An 8 m road from the far end of one of the old 8's loops onto the old **Drift course** inside it. Gone
+from the game with the old **Track**; in `figureEight` for the tests.
 _Avoid_: link, off shoot
 
 **Bumpers**:
-Barriers of tyres, 1.6 m deep and three tyres high, standing 5 m off the outside of the 8's loops on
-the grass, gapped where a road runs through. Solid: the car hits them as it hits the **tyre wall**
-(the same spring, `pastBarrier` in the map).
+Barriers of tyres, 1.6 m deep and three tyres high, standing off the outside of a road's bends, gapped
+where a road runs through. Solid: the car hits them as it hits the **tyre wall** (the same spring,
+`pastBarrier` in the map). The old 8 had them 5 m off its loops; the **Stadium**'s roads have none
+yet (its raised edges have plain concrete barriers; facing the bends' with tyres is still to come).
 _Avoid_: kerbs (those are **curbs**)
 
 **Curb**:

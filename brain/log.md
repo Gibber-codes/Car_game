@@ -1,5 +1,14 @@
 # Log
 
+## 2026-12-03 (DSM-43 merged into `main`)
+
+The cloud branch `ccr-e18ab3ea-u9fwni` (the Stadium's 8, two Ramps, the pit apron) merged into `main`,
+which had two later DSM-42 review fixes. `pastBarrier` conflicted: kept the branch's passes (each pass of
+a road by its nearest stretch) with `main`'s fixes (outside told by the car's middle, the way out of a bank
+only a level below) and `main`'s `barriers` closed round a closed road. Gabriel's uncommitted test hump
+edit discarded at his word: the test roads are gone. 420 tests and the typecheck pass; the phone test not
+run, nothing driven. Not pushed.
+
 ## 2026-12-03 (main pushed)
 
 `main` pushed to GitHub twice, at 9c94815 and then 3d30499; it matches `origin/main`, so the "not pushed"
@@ -43,6 +52,31 @@ thing neither side had: DSM-42's `barriers` and `pastBarrier` read the road's on
 typecheck clean; the phone test not run. The `dsm-40` and `dsm-42` worktrees, their branches and
 `dsm-39-hump-in-a-road` are removed, all three already in `main`. Gabriel's drawn edit to the test hump in
 `roads.json` is kept beside the new "test widening", still not committed. Not pushed.
+## 2026-12-04 (DSM-43, the Stadium's 8, then `pc-main` merged and its barriers; a cloud session's branch)
+
+Test-first on `ccr-e18ab3ea-u9fwni` (a cloud session; Gabriel said to start without DSM-42, which was
+still only on his PC): the Stadium replaces the drawn Track. `roads.json` is now "the
+8", "ramp up", "ramp down" and "pit apron", laid out as dots with heights (decision 0016); `emptyLot` is
+the Stadium's wall (320 m by 200 m), floor and spawn. The 8 is one closed road crossing over itself, so
+`heightAt` now answers each pass of a road by a point on its own and `roadBelow` counts the road itself
+come round again (the bridge's bank is cut open for the dive). The start line lies across the road the
+car starts on. The plan shades each raised road's bank and draws a bridge over the road beneath it;
+`pathFacts` gives `highest`. Two things learnt laying it out: roads that lie on each other must be the
+same height there (the Ramp is level for its top 22 m, the apron stops short of the Ramp's foot), and
+the Ramps had to curl to fit inside the wall. New `test/stadium.test.ts` (17 tests, the drive among
+them); the tests of the throwaway hump, flyover and widening went with those roads. 395 tests and
+typecheck pass. Committed as d8b15f8.
+
+Later the same day Gabriel pushed the PC's `main` as `pc-main` (762cc29, with DSM-42) and asked for the
+merge and the barriers. Merged into this branch: conflicts in `place.ts` (the grid's items), `track.ts`,
+`test/roads.test.ts`, the map's note and this log; DSM-42's tests on the "test flyover" went, since that
+road is gone, and are said again on the Stadium's bridge. Test-first, 7 more tests in
+`test/stadium.test.ts`. One went red on DSM-42's code: on a Ramp, 30 cm past its edge, the push was
+outward, because the Ramp's own stretches further up the slope were taken for a bank over the car. So
+`pastBarrier` now answers each pass of a road by its nearest stretch, as `heightAt` does, and by the
+road's width there, and `barriers` stands off `widthAt`. The drive touches nothing; a car driven at the
+edge of the loop's far end, the bridge and a Ramp is stopped up on its road. 413 tests and typecheck
+pass. Not done: tyres on the raised bends, the Tunnel's walls drawn (DSM-46).
 
 ## 2026-12-03 (DSM-41, a width on each dot; the same cloud session's branch)
 
