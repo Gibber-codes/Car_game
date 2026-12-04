@@ -7,17 +7,16 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**A width on each dot, 2026-12-03 (DSM-41, branch `ccr-e18ab3ea-u9fwni` from a cloud session, after the Voice; not merged into `main`; card in review):**
+**A width on each dot, 2026-12-03 (DSM-41, from a cloud session, after the Voice; merged into `main` as bbd47bf, not pushed; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
 its dots, a dot that says nothing being as wide as the road. The surface, banks, edge lines, Curbs,
 junction dashes, bumpers, the game's look and the plan from above all go by the width where they are
 (`widthAt`). A throwaway "test widening" (4 m to 9 m and back, with a curb) lies on the concrete by the
-wall, top left, until DSM-43; it took the place of the 8's bumper there. **Built on GitHub's `main`
-(b75b445), which has no DSM-42 (f719ae9, on Gabriel's PC, not pushed):** joining the two needs care in
-`place.ts` (the roads' grid, and DSM-42's barriers, which should stand off `widthAt`, not `path.width`).
-Next: Gabriel pushes `main`; the branch is merged with it; then DSM-43.
+wall, top left, until DSM-43; it took the place of the 8's bumper there. **Joined with DSM-42 in the merge
+(bbd47bf):** the roads' grid keeps both, and DSM-42's barriers stand off `widthAt`, so a raised road that
+widens is held and drawn at its true edge (one new test; 394 pass). Next: Gabriel pushes `main`; then DSM-43.
 
-**Voice, 2026-12-03 (DSM-47, branch `ccr-e18ab3ea-u9fwni` from a cloud session, not merged into `main`; card in review):**
+**Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, not pushed; card in review):**
 on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`
 beside its Recording under the same name (`.webm`, an iPhone's `.m4a`). It stops with the pause menu, so
 it keeps time with the frames from the Recording's `voice.fromFrame`. The Record button says "mic on" or
@@ -56,7 +55,7 @@ height; a road 1 m up or more holds a car on it at its edges (drawn as a plain c
 below is held out of its bank and by walls along its own road where that passes through or under. No road
 asks for barriers: a raised road has them. Left for later: tyres on the outside of raised bends, and the
 Tunnel's walls drawn (DSM-46). Next: Gabriel drives the hump, the flyover and its barrier; then DSM-41 (a
-width on each dot), then DSM-43. The worktree `.claude/worktrees/dsm-42` can go.
+width on each dot), then DSM-43. The `dsm-40` and `dsm-42` worktrees and the three merged branches are removed.
 
 **Corners like a road car, 2026-12-03 (`main`, 05dd392, not pushed, no card):** from Gabriel's third recording,
 the fronts now turn to their 8° peak (`steerGripDeg`, was 13, past it) and a new help, road grip

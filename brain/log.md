@@ -1,5 +1,15 @@
 # Log
 
+## 2026-12-03 (GitHub's `main` merged into the PC's; worktrees removed)
+
+`main` had split: DSM-47 and DSM-41 on GitHub (pull request #1), DSM-42 and a brain note here. Merged as
+`bbd47bf`, both sides kept in `place.ts`, `track.ts`, the roads tests, the map's note and this log. One
+thing neither side had: DSM-42's `barriers` and `pastBarrier` read the road's one width, so they now read
+`widthAt` and the stretch's `grow`, with a test (a raised road opening from 8 m to 11 m). 394 tests pass,
+typecheck clean; the phone test not run. The `dsm-40` and `dsm-42` worktrees, their branches and
+`dsm-39-hump-in-a-road` are removed, all three already in `main`. Gabriel's drawn edit to the test hump in
+`roads.json` is kept beside the new "test widening", still not committed. Not pushed.
+
 ## 2026-12-03 (DSM-41, a width on each dot; the same cloud session's branch)
 
 Gabriel asked the cloud session to work the map cards and to start DSM-41 at once, though `main` on
