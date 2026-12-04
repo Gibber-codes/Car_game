@@ -16,7 +16,10 @@ wall, top left, until DSM-43; it took the place of the 8's bumper there. **Joine
 (bbd47bf):** the roads' grid keeps both, and DSM-42's barriers stand off `widthAt`, so a raised road that
 widens is held and drawn at its true edge. A review then found two faults in DSM-42, both fixed: a car on
 a raised road's bank was pulled onto the road (now pushed away, from outside), and the drawn barrier had a
-gap at a closed road's first point. 397 tests pass; the phone test not run, none of it driven. Next:
+gap at a closed road's first point. A second review found that fix could push a car off a climbing road
+through its barrier (now told by the car's middle, not its height) and lost the bank where a road passes
+over itself (kept). 400 tests pass; the phone test not run, none of it driven. Gabriel's uncommitted
+edit to the test hump makes it 37% steep (was 20%) and may fold its inner edge: his to look at. Next:
 Gabriel drives the hump and the flyover, and pushes `main`; then DSM-43.
 
 **Voice, 2026-12-03 (DSM-47, from a cloud session; in `main` with bbd47bf, not pushed; card in review):**

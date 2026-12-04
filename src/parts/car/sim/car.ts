@@ -339,7 +339,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   // wall's give. A corner past it puts the car back to the give and loses its speed into the barrier.
   if (wall)
     for (const [rx, ry] of cornerOffsets(car, yaw)) {
-      const past = pastBarrier(place, x + rx, y + ry, b.z);
+      const past = pastBarrier(place, x + rx, y + ry, b.z, [x, y]);
       if (past.depth <= wall.give) continue;
       x += (past.depth - wall.give) * past.nx;
       y += (past.depth - wall.give) * past.ny;
@@ -385,7 +385,7 @@ const pushOff = (b: Body, car: Tuning["car"], place: Place, wall: Tuning["wall"]
   let fx = 0, fy = 0, mz = 0, hit = 0;
   const corners = cornerOffsets(car, b.yaw).map(([rx, ry], k) => {
     // By the car's height: a barrier up on a raised road is nothing to a car beneath it.
-    const { depth, nx, ny } = pastBarrier(place, b.x + rx, b.y + ry, b.z);
+    const { depth, nx, ny } = pastBarrier(place, b.x + rx, b.y + ry, b.z, [b.x, b.y]);
     const was = b.wall.corners[k] ?? false;
     const vx = b.vx - b.yawRate * ry, vy = b.vy + b.yawRate * rx;
     const toward = -(vx * nx + vy * ny);

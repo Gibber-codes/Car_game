@@ -1504,6 +1504,16 @@ describe("a road over a road (DSM-40)", () => {
       expect(shots.at(-1)!.position.y).toBeGreaterThan(0);
     });
 
+    it("driven off line on the flyover's climb, the car is held on the road by the barrier there too", () => {
+      const shots = film({ x: 0, y: -58, yaw: Math.PI / 2 - 0.5, z: deck(-58) }, 2.5);
+      expect(Math.max(...shots.map((s) => s.wall.impact))).toBeGreaterThan(1);
+      for (const s of shots) {
+        expect(Math.abs(s.position.x)).toBeLessThan(6);
+        expect(Math.abs(s.height - deck(s.position.y))).toBeLessThan(0.05);
+      }
+      expect(shots.at(-1)!.position.y).toBeGreaterThan(-40);
+    });
+
     it("driven straight under, the car on the lane touches nothing", () => {
       const shots = film({ x: -70, y: 0, yaw: 0 }, 6);
       for (const s of shots) expect(s.wall.touching).toBe(false);

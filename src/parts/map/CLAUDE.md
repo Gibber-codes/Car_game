@@ -16,11 +16,12 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   the nearest to a height); `roadBelow` says a road passes under a spot. `pastBarrier` takes the car's
   height too (DSM-42): a road `BARRIER_FROM` (1 m) up or more holds a car on it at its edges, except
   where another road at that height carries on, and one that came up the bank from outside is pushed back
-  out, at most `BARRIER_BACK` short of the edge (told apart by its height: on the bank it stands below the
-  road); a car below it is held out of its bank at the bank's
+  out, at most `BARRIER_BACK` short of the edge (told apart by the car's middle, `pastBarrier`'s last
+  argument: off that road, it came from outside; never by height, which a climb confuses); a car below it is held out of its bank at the bank's
   foot, and at the edges of its own road where that runs through the bank or under the road (a Tunnel's
   walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads. A road's bank is judged by
-  its nearest stretch, as `heightAt` has it. `barriers` lists the edge
+  its nearest stretch, as `heightAt` has it, and by any higher stretch the car is beside (so a road
+  passing over itself has one); the car's own road is the way out of a bank only when it is a level below. `barriers` lists the edge
   ones for drawing, closed round a closed road. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
   and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
   `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
@@ -80,7 +81,7 @@ The track the car drives on: where it is, what each patch of ground is, and how 
 ## Who reads it
 
 The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
-(`pushOff` in `../car/sim/car.ts`, which passes the car's height, so a raised road's barriers hold only a car up on it), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
+(`pushOff` in `../car/sim/car.ts`, which passes the car's height and its middle, so a raised road's barriers hold only a car up on it), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
 at; `putDown` at the spawn, whose `z` picks the road where two cross;
 slopes do not pull on the car). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
 `place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is

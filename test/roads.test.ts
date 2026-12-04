@@ -391,7 +391,7 @@ describe("a road over a road (DSM-40)", () => {
 
   describe("barriers at their own height (DSM-42)", () => {
     /** How far into something solid a car at height z is at (x, y), and the way it is pushed back. */
-    const hit = (x: number, y: number, z: number, at: Place = place) => pastBarrier(at, x, y, z);
+    const hit = (x: number, y: number, z: number, at: Place = place, middle?: Point) => pastBarrier(at, x, y, z, middle);
 
     it("a raised road has a barrier along each edge, for a car up on it and not for one on the ground beneath", () => {
       // The flyover is 12 m wide and 6 m up here: 30 cm past its right edge, and its left.
@@ -470,29 +470,65 @@ describe("a road over a road (DSM-40)", () => {
       expect(hit(-38, 4.3, 6, at).depth).toBeCloseTo(0.3, 1);
     });
 
-    it("from outside, a barrier is a wall too: a car on the bank is pushed away from the road, never pulled onto it", () => {
+    it("from outside, a barrier is a wall too: a car whose middle is out on the bank is pushed away from the road, never pulled onto it", () => {
       // 10 m wide and 1.5 m up all the way: its bank is within a car's reach of the road's height.
       const shelf: Road = { name: "asphalt road 1", kind: "asphalt", width: 10, through: [[-40, 0, { z: 1.5 }], [0, 0, { z: 1.5 }], [40, 0, { z: 1.5 }]] };
       const at = withRoads(field, [shelf]);
-      const onBank = (y: number) => hit(0, y, heightAt(at, 0, y, 0), at);
+      /** A corner at (0, y) of a car whose middle is half a metre further out on the bank. */
+      const onBank = (y: number, where: Place = at) => hit(0, y, heightAt(where, 0, y, 0), where, [0, y + Math.sign(y) * 0.5]);
       // A metre and more out it is clear of the barrier; lower down the bank, a metre below the road, the bank's own wall pushes it out to the foot.
       expect(onBank(6.2).depth).toBeLessThanOrEqual(0);
       expect(onBank(7).depth).toBeCloseTo(0.25, 1);
       expect(onBank(7).ny).toBeCloseTo(1, 2);
-      // Closer than a metre it is in the barrier's back, which pushes it out, away from the road, on either side.
+      // Closer than a metre it is in the barrier's back, which pushes it out, away from the road, on either side, right up to the edge.
       const near = onBank(5.6), far = onBank(-5.6);
       expect(near.depth).toBeCloseTo(0.4, 1);
       expect(near.ny).toBeCloseTo(1, 2);
       expect(far.depth).toBeCloseTo(0.4, 1);
       expect(far.ny).toBeCloseTo(-1, 2);
-      // A car up on the road is still held from inside, thrown well past the edge or not.
-      expect(hit(0, 5.2, 1.5, at).ny).toBeCloseTo(-1, 2);
-      expect(hit(0, 7, 1.5, at).depth).toBeCloseTo(2, 1);
-      expect(hit(0, 7, 1.5, at).ny).toBeCloseTo(-1, 2);
+      expect(onBank(5.1).depth).toBeCloseTo(0.9, 1);
+      expect(onBank(5.1).ny).toBeCloseTo(1, 2);
+      // A car whose middle is up on the road is held from inside, as far out as the wall gives (0.45 m) and thrown well past the edge.
+      for (const y of [5.2, 5.45, 7]) {
+        expect(hit(0, y, 1.5, at, [0, 4]).depth).toBeCloseTo(y - 5, 1);
+        expect(hit(0, y, 1.5, at, [0, 4]).ny).toBeCloseTo(-1, 2);
+      }
       // Where a road is only just a metre up the back is thin, so a car riding a climbing road's bank is eased out, not thrown.
       const low = withRoads(field, [{ ...shelf, through: shelf.through.map(([x, y]) => [x, y, { z: 1.1 }]) }]);
-      expect(hit(0, 5.6, heightAt(low, 0, 5.6, 0), low).depth).toBeLessThanOrEqual(0);
-      expect(hit(0, 5.4, heightAt(low, 0, 5.4, 0), low).depth).toBeCloseTo(0.05, 1);
+      expect(onBank(5.6, low).depth).toBeLessThanOrEqual(0);
+      expect(onBank(5.4, low).depth).toBeCloseTo(0.05, 1);
+    });
+
+    it("on a raised road that climbs, a car leaning on the barrier is held on the road, its uphill corners too", () => {
+      // 6 m up in 30 m: the corner 1.8 m up the road from the car's middle is some 0.4 m higher than the height the car gives.
+      const ramp: Road = { name: "asphalt road 1", kind: "asphalt", width: 10, through: [[-60, 0], [-30, 0, { z: 6 }], [30, 0, { z: 6 }]] };
+      const at = withRoads(field, [ramp]);
+      for (const x of [-52, -45, -40])
+        for (const along of [1.8, -1.8])
+          for (const out of [0.2, 0.35, 0.45]) {
+            const held = hit(x + along, 5 + out, heightAt(at, x, 3), at, [x, 3]);
+            expect([x, along, out, held.depth]).toEqual([x, along, out, expect.closeTo(out, 1)]);
+            expect(held.ny).toBeCloseTo(-1, 1);
+          }
+    });
+
+    it("where one road passes over itself, a car beside its lower part is still held out of the bank above and by the Tunnel's walls", () => {
+      // One road: an 8 m lane along x on the ground, round the far side and back over itself, 12 m wide and 6 m up, along y.
+      const xs = Array.from({ length: 121 }, (_, i) => i - 60), ys = Array.from({ length: 161 }, (_, i) => i - 80);
+      const points: Point[] = [...xs.map((x): Point => [x, 0]), [80, -40], [40, -100], ...ys.map((y): Point => [0, y])];
+      const heights = [...xs.map(() => 0), 0, 0, ...ys.map(() => 6)];
+      const knot: Place = { ...field, ground: "concrete", paths: [{ name: "knot", points, heights, closed: false, width: 8, widths: [...xs.map(() => 8), 8, 12, ...ys.map(() => 12)], curb: 0, grass: 0 }] };
+      // In the bank and under the deck, 30 cm past the lane's edge: its wall, pushing back onto the lane.
+      for (const x of [9, 0, -9]) {
+        expect(hit(x, 4.3, 0, knot).depth).toBeCloseTo(0.3, 1);
+        expect(hit(x, 4.3, 0, knot).ny).toBeCloseTo(-1, 2);
+      }
+      // The bank's foot, 9 m out from the deck's edge, stops a car on the ground clear of the lane.
+      expect(hit(14.6, 10, 0, knot).depth).toBeCloseTo(0.4, 1);
+      expect(hit(14.6, 10, 0, knot).nx).toBeCloseTo(1, 2);
+      expect(hit(15.5, 10, 0, knot).depth).toBeLessThan(0);
+      // Out in the open the lane has no wall.
+      expect(hit(40, 4.3, 0, knot).depth).toBeLessThan(0);
     });
 
     it("beside a road that climbs, a car on its low bank is never pulled onto it by the higher road further along", () => {
@@ -500,9 +536,9 @@ describe("a road over a road (DSM-40)", () => {
       const at = withRoads(field, [climb]);
       for (let x = -13; x <= 13; x += 0.25)
         for (const y of [5.4, 5.8, 6.5, 7.5]) {
-          const { depth, ny } = hit(x, y, heightAt(at, x, y, 0), at);
-          // Anything it is in pushes it away from the road (up the page here), bar the face's 30 cm.
-          if (depth > 0.31) expect([x, y, ny]).toEqual([x, y, expect.closeTo(1, 0)]);
+          const { depth, ny } = hit(x, y, heightAt(at, x, y, 0), at, [x, y + 0.5]);
+          // Anything it is in pushes it away from the road (up the page here).
+          if (depth > 0.01) expect([x, y, ny]).toEqual([x, y, expect.closeTo(1, 0)]);
         }
     });
 

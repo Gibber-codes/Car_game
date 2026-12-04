@@ -1,5 +1,19 @@
 # Log
 
+## 2026-12-03 (a second review: the barrier fix itself, fixed)
+
+`/code-review` again, on the fix just pushed. One: it told a car from outside by its height, but on a
+climb a corner up the road is higher than the car's middle, and the wall gives 0.45 m, past the 0.3 m
+face: a car leaning on a ramp's barrier was pushed out through it (measured on a test ramp). `pastBarrier`
+now takes the car's middle as a last argument, from `pushOff` and `advance`: off that road, the car came
+from outside. Two: judging a bank by a road's nearest stretch alone lost the bank and the Tunnel's walls
+where one road passes over itself; a higher stretch the car is beside (not off the end of) counts too, and
+the car's own road is the way out of a bank only when it is a level below. Tests first, three seen
+failing; a sim drive up the flyover's climb added as a guard (it passed before). 400 pass, typecheck
+clean, the phone test not run, not driven. `heightAt` still knows each road by one stretch, so a car
+under a road's own bridge is DSM-43's to solve. Left: the bank's wall appears at full depth where a road
+passes 1 m; the two speed points; Gabriel's hump edit (steeper, a tight bend).
+
 ## 2026-12-03 (a review of the merge: two faults in DSM-42's barriers, fixed)
 
 `/code-review` on `main` against GitHub's. One: a car on a raised road's bank, or on the ground beside the

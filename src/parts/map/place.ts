@@ -101,7 +101,7 @@ export const BARRIER_FROM = 1;
 export const BARRIER_DEPTH = 3;
 /** From outside, a car on the bank is stopped this far short of the road's edge at most, metres: the barrier's back. Less where the road is only just BARRIER_FROM up, growing as the road climbs. */
 export const BARRIER_BACK = 1;
-/** Nearer the edge than this, metres, a car is taken to have come from the road: a car held on it never gets further out. */
+/** The least that back is, metres, where the road is just BARRIER_FROM up. */
 const BARRIER_FACE = 0.3;
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
@@ -738,12 +738,13 @@ const barrierGridOf = (place: Place) => {
  *
  * With `z`, the height the car is at, the raised roads' barriers count too (DSM-42), each only for a car
  * at its height. A car up on a road BARRIER_FROM high or more is held at the road's edge, except where
- * another road at its height carries on; one that came up the bank from outside is pushed back out, away
- * from the road, BARRIER_BACK short of its edge. A car below such a road is held out of its bank, at the bank's
+ * another road at its height carries on. With `middle`, the car's own middle, a car whose middle is not on
+ * that road came up the bank from outside, and is pushed back out, away from the road, BARRIER_BACK short
+ * of its edge; without it every car is taken to be on the road. A car below such a road is held out of its bank, at the bank's
  * foot, and where a road at the car's own height runs through the bank or under the road, at that
  * road's edges (a Tunnel's walls). A car on a road at its own height is clear of them all.
  */
-export const pastBarrier = (place: Place, x: number, y: number, z?: number) => {
+export const pastBarrier = (place: Place, x: number, y: number, z?: number, middle?: Point) => {
   let best = { depth: -Infinity, nx: 0, ny: 0 };
   const wall = place.wall;
   if (wall) {
@@ -761,41 +762,55 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number) => {
   }
   if (z === undefined || !isRaised(place)) return best;
 
-  // The nearest road at the car's own height, and each road's nearest stretch, whose bank the car is in if
-  // that stretch is higher. (Its nearest, as `heightAt` has it: a climbing road's higher part further along
-  // is no bank over a car beside its lower part.)
-  let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;
+  // The nearest road at the car's own height, and each road's bank: by the road's nearest stretch, if that
+  // is higher, and by any higher stretch the car is beside, not off the end of. (So a climbing road's
+  // higher part further along is no bank over a car beside its lower part, as in `heightAt`, yet a road
+  // passing over itself is one.)
+  let own = Infinity, ownHigh = false, ownZ = 0, ownPath = -1, ox = 0, oy = 0;
+  let beside = { depth: -Infinity, nx: 0, ny: 0, z: 0 };
   bankOf.clear();
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const dx = s.b[0] - s.a[0], dy = s.b[1] - s.a[1];
-    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const along = ((x - s.a[0]) * dx + (y - s.a[1]) * dy) / (dx * dx + dy * dy || 1);
+    const t = Math.max(0, Math.min(1, along));
     const [px, py] = [x - s.a[0] - t * dx, y - s.a[1] - t * dy];
     const d = Math.hypot(px, py), past = d - s.reach - s.grow * t, zs = s.za + (s.zb - s.za) * t;
     const [ux, uy] = d > 1e-9 ? [px / d, py / d] : [0, 0];
+    const depth = zs > z + SAME_LEVEL && zs >= BARRIER_FROM ? zs * BANK_RUN - past : -Infinity;
     const was = bankOf.get(s.path);
-    if (!was || past < was.past) bankOf.set(s.path, { past, depth: zs > z + SAME_LEVEL && zs >= BARRIER_FROM ? zs * BANK_RUN - past : -Infinity, nx: ux, ny: uy });
+    if (!was || past < was.past) bankOf.set(s.path, { past, depth, nx: ux, ny: uy, z: zs });
+    if (along >= 0 && along <= 1 && depth > beside.depth) beside = { depth, nx: ux, ny: uy, z: zs };
     if (Math.abs(zs - z) <= SAME_LEVEL) {
-      if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ox = -ux), (oy = -uy);
+      if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ownPath = s.path), (ox = -ux), (oy = -uy);
     }
   }
   if (own <= 0) return best;
-  let solid = { depth: -Infinity, nx: 0, ny: 0 };
+  let solid = beside;
   for (const bank of bankOf.values()) if (bank.depth > solid.depth) solid = bank;
-  const edge = { depth: own, nx: ox, ny: oy };
+  const edge = { depth: own, nx: ox, ny: oy, z: ownZ };
   if (solid.depth > 0) {
-    // In a bank or under a road: the way out is the bank's foot, or the car's own road if that is nearer.
-    if (own < solid.depth) solid = edge;
+    // In a bank or under a road: the way out is the bank's foot, or the car's own road if that is nearer
+    // and truly a level below (not the same road a little further down its climb).
+    if (own < solid.depth && solid.z - ownZ > SAME_LEVEL) solid = edge;
     if (solid.depth > BARRIER_DEPTH) return best;
   } else if (ownHigh && own <= BARRIER_DEPTH) {
-    // Past the face and standing on the bank, well below the road: it came from outside, and the barrier's
-    // back pushes it away. A car at the road's own height came off the road, however far it was thrown.
-    const outside = own > BARRIER_FACE && z < ownZ - own / BANK_RUN / 2;
+    // A car whose middle is not on this road came from outside, and the barrier's back pushes it away. One
+    // whose middle is on it came off the road, however far its corner was thrown. (Not told by its height:
+    // on a climb a corner up the road is higher than the car.)
+    const outside = middle !== undefined && !onPath(place, ownPath, middle[0], middle[1], z);
     const back = Math.min(BARRIER_BACK, BARRIER_FACE + (ownZ - BARRIER_FROM) * BANK_RUN);
-    solid = outside ? { depth: back - own, nx: -ox, ny: -oy } : edge;
+    solid = outside ? { depth: back - own, nx: -ox, ny: -oy, z: ownZ } : edge;
   }
   return solid.depth > best.depth ? { depth: solid.depth, nx: solid.nx, ny: solid.ny } : best;
 };
-const bankOf = new Map<number, { past: number; depth: number; nx: number; ny: number }>();
+const bankOf = new Map<number, { past: number; depth: number; nx: number; ny: number; z: number }>();
+/** Whether (x, y) is on the road `path` (its number among the place's paths) where it is within SAME_LEVEL of `z`. */
+const onPath = (place: Place, path: number, x: number, y: number, z: number) =>
+  (gridOf(place).get(cellOf(x, y)) ?? []).some((s) => {
+    if (s.path !== path) return false;
+    const [d, t] = offStretch(x, y, s.a, s.b);
+    return d <= s.reach + s.grow * t && Math.abs(s.za + (s.zb - s.za) * t - z) <= SAME_LEVEL;
+  });
 
 /** A barrier to draw: a line along a raised road's edge, and how high the road is at each of its points. */
 export interface Barrier {

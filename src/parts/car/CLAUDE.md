@@ -4,7 +4,7 @@ The one car: how it drives and how it looks.
 
 - `sim/`: the simulation, one deep module: `createSim`, `stepSim`, `readSim` (`sim/index.ts`).
   Pure: it knows nothing of three.js or the page. Inside: `car.ts` (loads, tyres and the body each
-  substep, and `pushOff`, the push of the tyre wall and the bumpers, from the map's `pastBarrier`, asked at the car's height so a raised road's barriers hold only a car up on it; `onGround` stands the car and each wheel at the map's `heightAt` for the height it was at, with no pull from a slope, DSM-39 to DSM-42), `tyre.ts` (Drift Lab's tyre: one curve on the
+  substep, and `pushOff`, the push of the tyre wall and the bumpers, from the map's `pastBarrier`, asked at the car's height and with its middle, so a raised road's barriers hold only a car up on it and push away one that came up the bank; `onGround` stands the car and each wheel at the map's `heightAt` for the height it was at, with no pull from a slope, DSM-39 to DSM-42), `tyre.ts` (Drift Lab's tyre: one curve on the
   combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake), `engine.ts`
   (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver:
   steering, pedals, clutch and the Player's Clutch kick, gears, reverse, Line lock, the Low band's pull-away (the
