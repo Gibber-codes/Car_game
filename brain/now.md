@@ -1,21 +1,35 @@
 # Now
 
-_Updated 2026-12-03._
+_Updated 2026-12-04._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**The Stadium's 8, 2026-12-04 (DSM-43, branch `ccr-e18ab3ea-u9fwni` from a cloud session, on top of GitHub's `main` 183b3fc; card in review, its barrier half still owed):**
+the game now drives the Stadium. The 8 is one road, 12 m wide and 250 m end to end, crossing itself on
+a bridge 6 m up; the strand beneath dives to the floor; each loop's far end is 3 m. Two Ramps of 8 m
+road curl between the 8 and the floor, the car starts on a concrete pit apron facing the Ramp up, and
+the floor is concrete inside an oval wall 320 m by 200 m, no grass
+([decision 0016](decisions/0016-the-stadiums-first-layout.md) has the layout and why). The map answers
+for a road that passes over itself, the plan from above shades each bank and draws the bridge on top,
+and the test hump, flyover and widening are gone. A test drives a car from the pit up the Ramp, round
+the 8 over and under the bridge and down the other Ramp, always on road, its height never jumping.
+Seen in stills only, never driven by a person. **No barriers yet:** DSM-42 (f719ae9) is still only on
+Gabriel's PC, so a car can drive off a raised edge and down its bank, and the 8 has no bumpers. Next:
+Gabriel drives it; DSM-42 reaches GitHub (`git push origin main:pc-main` from the PC does it without a
+merge there) and is joined here, with the barrier checks the card asks for; then DSM-44.
+
 **A width on each dot, 2026-12-03 (DSM-41, branch `ccr-e18ab3ea-u9fwni` from a cloud session, after the Voice; not merged into `main`; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between
 its dots, a dot that says nothing being as wide as the road. The surface, banks, edge lines, Curbs,
 junction dashes, bumpers, the game's look and the plan from above all go by the width where they are
 (`widthAt`). A throwaway "test widening" (4 m to 9 m and back, with a curb) lies on the concrete by the
-wall, top left, until DSM-43; it took the place of the 8's bumper there. **Built on GitHub's `main`
-(b75b445), which has no DSM-42 (f719ae9, on Gabriel's PC, not pushed):** joining the two needs care in
-`place.ts` (the roads' grid, and DSM-42's barriers, which should stand off `widthAt`, not `path.width`).
-Next: Gabriel pushes `main`; the branch is merged with it; then DSM-43.
+wall, top left, until DSM-43; it took the place of the 8's bumper there. **Merged into GitHub's `main`
+(183b3fc, pull request 1), which has no DSM-42 (f719ae9, on Gabriel's PC, not pushed):** joining the two
+needs care in `place.ts` (the roads' grid, and DSM-42's barriers, which should stand off `widthAt`, not
+`path.width`). The test widening went with DSM-43.
 
 **Voice, 2026-12-03 (DSM-47, branch `ccr-e18ab3ea-u9fwni` from a cloud session, not merged into `main`; card in review):**
 on the dev server Record also listens to the microphone until Stop, and the sound lands in `recordings/`

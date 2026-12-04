@@ -1,6 +1,8 @@
 # Map
 
-The track the car drives on: where it is, what each patch of ground is, and how it looks.
+The track the car drives on: where it is, what each patch of ground is, and how it looks. Since DSM-43
+it is the Stadium (decisions 0015 and 0016): the 8 raised and crossing itself on a bridge, two Ramps,
+the pit apron, a concrete floor inside an oval wall.
 
 - `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
   outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
@@ -11,22 +13,33 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   road's height on it and its bank falling away beside it at `BANK_RUN`, else 0; and, given the height
   a car was at, the ground nearest that height, so where one road passes over another the car stays on
   its own, a road on the ground cuts through a bank, and nothing lifts or drops it more than `MOST_STEP`:
-  DSM-39, DSM-40). No road stores a level. `surfaceAt` takes the car's height the same way, counting
+  DSM-39, DSM-40). A road may pass over itself, as the 8 does at its bridge: each pass of a road by a
+  point is answered on its own (stretches more than `ONE_PASS` apart along it are another pass, DSM-43).
+  No road stores a level. `surfaceAt` takes the car's height the same way, counting
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
-  the nearest to a height); `roadBelow` says a road passes under a spot. A path may carry `heights`, one for each of its points,
+  the nearest to a height); `roadBelow` says a road passes under a spot, the road asked about included where it has come round again. A path may carry `heights`, one for each of its points,
   and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
   `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
   edge lines (`edgeLine`), the junction dashes and the bumpers' stand-off all go by the width where they are;
   `offsetLine` takes an offset worked out at each point. It also holds `figureEight`, the first track written out in
-  code (the 8, the Drift course and two side roads on grass): the game no longer drives it, but the
-  sim's and the view's tests do, and its wall and spawn are the game's. Pure data and maths, no three.js.
+  code (the flat 8, the old Drift course and two side roads on grass, with its own tyre wall and spawn):
+  the game no longer drives it, but the sim's and the view's tests do. Pure data and maths, no three.js.
 - `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
+  The start line (a mesh named "start line") lies across the road the car starts on, 20 m ahead of the
+  spawn and as wide as that road.
 - `plan.ts`: a place from above as SVG, sizes in metres, from its own data. A road of one width is a
   stroke along its centreline; one that widens is a shape, a piece to each stretch (`across`), labelled
-  with how its width runs ("8 to 11 m"); `pathFacts` gives `narrowest` and `widest`.
-- `roads.ts`, `roads.json`: the map, as drawn on the Map page: every road, the figure 8 among them,
-  and the patches of grass. Each is a name, a kind and the points it runs smoothly through. A road's
+  with how its width runs ("8 to 11 m"); `pathFacts` gives `narrowest` and `widest`, and `highest`, how
+  high a road climbs. A raised road is told from the floor's by its bank, shaded beside it and wider the
+  higher it stands (`data-bank`), and where it passes over a road, itself included, those stretches are
+  drawn again on top with a parapet line each side (`data-bridge`).
+- `roads.ts`, `roads.json`: the map: the Stadium's roads, "the 8", "ramp up", "ramp down" and "pit
+  apron", laid out by Claude as dots (decision 0016 says how and why), and whatever is drawn on the Map
+  page after. **Where two roads lie on each other they must be the same height there**, or the car steps
+  as it leaves one for the other: a Ramp is level with the 8 for its top 22 m, and the pit apron stops
+  6 m short of the Ramp's foot. Every dot of a raised road says its height (one that says none is on the
+  ground). Each is a name, a kind and the points it runs smoothly through. A road's
   kind (`ROAD_KINDS`) is asphalt (18 m, tarmac) or concrete (6 m, a path with `surface: "concrete"`,
   painted with yellow dashes along its edges); it may carry its own `width`, `curb` and `bumpers`,
   `lines: "yellow"` (an asphalt road outlined in yellow edge lines, not white), and `closed` when its
@@ -41,9 +54,11 @@ The track the car drives on: where it is, what each patch of ground is, and how 
   `ownHandle`, `moreOf`, `heightOf` and `ownWidth`, never by counting their numbers.
   `parseRoads` checks the file's shape. It reads none of `place.ts`'s code, so the dev server's save
   can load it alone.
-- `drawn.ts`: `theTrack`, what the game drives: `emptyLot` (the tyre wall with concrete inside it and
-  the spawn) with everything in `roads.json` laid on it (`withRoads`, `pathOf`, `outlineOf`). The
-  first road in the file is the main road: it gets the junction dashes and the start line's width.
+- `drawn.ts`: `theTrack`, what the game drives: `emptyLot` (the Stadium's oval wall, 320 m by 200 m,
+  with concrete inside it, and the spawn on the pit apron facing the Ramp up) with everything in
+  `roads.json` laid on it (`withRoads`, `pathOf`, `outlineOf`). The spawn is written there, not read
+  from the roads: move the pit apron and move it too. The first road in the file is the main road: it
+  gets the junction dashes.
 - `editor.ts`, `editor.css`: the Map page's editor, filling the window after GibberForge's Terrain
   screen (`brain/references/`): a header (what the map holds, the save's state, undo and redo), the
   plan to every edge with the tools floating at its top (Select, Asphalt road, Concrete road, Grass;
@@ -88,6 +103,9 @@ the HUD or `src/main.ts`.
 
 `npm test`: `test/place.test.ts` (shape and surfaces, on `figureEight`), `test/view.test.ts` (the tyre
 stacks), `test/design.test.ts` (the plan), `test/roads.test.ts` (what is drawn: a road's shape,
-surface and look, joined ends, patches of grass, the file's shape). The editor's clicks have no test;
+surface and look, joined ends, patches of grass, the file's shape), `test/stadium.test.ts` (the
+Stadium itself: the 8's size and heights, its bridge, the Ramps, the floor with no grass, the pit apron
+and the start line, the plan's banks and bridge, and a car driven from the pit up the Ramp, round the 8
+over and under the bridge and down the other Ramp). The editor's clicks have no test;
 try them on `/map.html`. `npm run e2e` checks the Map page and the Style guide draw every road in
 `roads.json` (`e2e/parts.spec.ts`, `e2e/roads.ts`).

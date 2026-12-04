@@ -1,7 +1,7 @@
 # Drift Sim
 
 A 3D drift sim for the phone: one car with real physics (drivetrain, clutch, tyre model, weight
-transfer) to be held sideways round a drift pad. Being remastered from Car_game, a 2D top-down
+transfer) to be held sideways round a drift stadium. Being remastered from Car_game, a 2D top-down
 game in plain JavaScript (tag `v1-2d`), into TypeScript, three.js and Vite. The repo is
 `Gibber-codes/Car_game`; the folder was `Drift_Game` until 2026-11-30.
 
@@ -40,8 +40,8 @@ it is built and tried alone.
 
 - `src/parts/map/`: the track: its shape and surfaces (`place.ts`), its look (`track.ts`), the
   plan from above for the design page (`plan.ts`), the Map page's full-window editor (`editor.ts`),
-  and the map drawn there, every road and patch of grass (`roads.json`,
-  laid on the track by `drawn.ts`'s `theTrack`, which the game drives). `mapRoads.ts` (beside
+  and the map itself, the Stadium's roads (`roads.json`,
+  laid inside the Stadium's wall by `drawn.ts`'s `theTrack`, which the game drives). `mapRoads.ts` (beside
   `vite.config.ts`) is the dev server's save for them: PUT `/api/map/roads` writes that one file.
 - `src/parts/car/`: the car: the simulation (`sim/`, pure, no three.js), its model (`model.ts`),
   its tyre smoke and tyre marks (`effects.ts`, `effectsView.ts`)
@@ -91,7 +91,7 @@ Shared by every part, in `src/`:
   live from the hub's design system, which `designSystem.ts` (a Vite plugin) serves at
   `/design-system/` from `gibber-hub/design-system` beside a parent folder, read in place, never
   copied; without it the page is plain.
-- `test/`: Vitest, through `sim`, `view`, `sound`, `voice` and the HUD's pure parts (`thumb.ts`, `screenLayout.ts`, `pedals.ts`) only. `e2e/`: Playwright on a phone-sized
+- `test/`: Vitest, through `sim`, `view`, `sound`, `voice`, the map (`stadium.test.ts` drives the Stadium) and the HUD's pure parts (`thumb.ts`, `screenLayout.ts`, `pedals.ts`) only. `e2e/`: Playwright on a phone-sized
   screen.
 
 ## Rules

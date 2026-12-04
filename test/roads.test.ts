@@ -105,14 +105,19 @@ describe("the roads kept in roads.json", () => {
     expect(nextName([lawn], "grass")).toBe("grass patch 2");
   });
 
-  it("make the game's track: the empty lot, concrete inside the tyre wall, with everything drawn laid on it", () => {
+  it("make the game's track: the empty lot, the Stadium's concrete floor inside its wall, with everything drawn laid on it", () => {
     expect(emptyLot.paths).toEqual([]);
     expect(emptyLot.ground).toBe("concrete");
-    expect(emptyLot.wall).toEqual(figureEight.wall);
+    expect(emptyLot.wall).toEqual({ x: 0, y: 0, rx: 160, ry: 100 });
+    expect(theTrack.wall).toEqual(emptyLot.wall);
     expect(theTrack.paths.map((p) => p.name)).toEqual(drawnRoads.filter((r) => r.kind !== "grass").map((r) => r.name));
+    expect(theTrack.paths.map((p) => p.name)).toEqual(["the 8", "ramp up", "ramp down", "pit apron"]);
     expect(theTrack.grass!.length).toBe(drawnRoads.filter((r) => r.kind === "grass").length);
-    expect(theTrack.spawn).toEqual(figureEight.spawn);
+    expect(theTrack.spawn).toEqual(emptyLot.spawn);
     expect(surfaceAt(withRoads(emptyLot, []), 0, 0)).toBe("concrete");
+    // The old flat figure 8 is still there for the tests that drive it, with its own wall and spawn.
+    expect(figureEight.wall).toEqual({ x: 0, y: 0, rx: 104, ry: 60 });
+    expect(figureEight.paths[0]!.heights).toBeUndefined();
   });
 });
 
@@ -303,26 +308,6 @@ describe("a road with heights (DSM-39)", () => {
     expect(heightAt(place, 0, 6.5)).toBeCloseTo(2, 1);
     expect(heightAt(place, 0, 12)).toBe(0);
     expect(heightAt(withRoads(field, [lane]), 0, 0)).toBe(0);
-  });
-});
-
-describe("the Track's test hump (DSM-39, until the Stadium's 8 replaces the Track)", () => {
-  it("stands 1.5 m high on the straight ahead of the spawn, and the car starts on the ground before it", () => {
-    expect(heightAt(theTrack, 9.5, -11.6)).toBeCloseTo(1.5, 1);
-    expect(heightAt(theTrack, theTrack.spawn.x, theTrack.spawn.y)).toBe(0);
-    expect(surfaceAt(theTrack, 9.5, -11.6)).toBe("tarmac");
-  });
-});
-
-describe("the Track's test flyover (DSM-40, until the Stadium's 8 replaces the Track)", () => {
-  it("passes 4.5 m over the 8's crossing: a car on the 8 goes under it, a car on it goes over", () => {
-    expect(heightAt(theTrack, 0, 0, 0)).toBe(0);
-    // The top there is the flyover, and a car put down at about its height is on it.
-    expect(heightAt(theTrack, 0, 0)).toBeCloseTo(4.5, 1);
-    expect(groundFor(theTrack, 0, 0, 4)).toBeCloseTo(4.5, 1);
-    expect(groundFor(theTrack, 0, 0)).toBe(0);
-    expect(heightAt(theTrack, -50, 0)).toBe(0);
-    expect(surfaceAt(theTrack, 0, 0, 0)).toBe("tarmac");
   });
 });
 
@@ -538,35 +523,5 @@ describe("a road with widths (DSM-41)", () => {
     // By the wide end that is 39.8 m from the middle; a road 8 m wide throughout would have kept it at 36.8 m.
     expect(Math.max(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeGreaterThan(39);
     expect(Math.min(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeLessThan(37.5);
-  });
-});
-
-describe("the Track's test widening (DSM-41, until the Stadium's 8 replaces the Track)", () => {
-  it("opens from 4 m to 9 m and pinches back, on the open concrete by the wall", () => {
-    const path = theTrack.paths.find((p) => p.name === "test widening")!;
-    expect(Math.min(...path.widths!)).toBe(4);
-    expect(Math.max(...path.widths!)).toBeCloseTo(9, 1);
-    expect(widthAt(path, 0)).toBe(4);
-    expect(widthAt(path, path.points.length - 1)).toBe(4);
-    // At its widest the tarmac runs 4.5 m either side of the middle, and its half-metre curb past that; 3 m out at its ends is the lot's concrete.
-    const mid = path.widths!.indexOf(Math.max(...path.widths!));
-    /** The spot `off` metres to the left of the road at its point i. */
-    const beside = (i: number, off: number): Point => {
-      const [ax, ay] = path.points[Math.max(0, i - 1)]!, [bx, by] = path.points[Math.min(path.points.length - 1, i + 1)]!;
-      const len = Math.hypot(bx - ax, by - ay);
-      return [path.points[i]![0] - ((by - ay) / len) * off, path.points[i]![1] + ((bx - ax) / len) * off];
-    };
-    for (const side of [1, -1]) {
-      expect(surfaceAt(theTrack, ...beside(mid, side * 4.4))).toBe("tarmac");
-      expect(surfaceAt(theTrack, ...beside(mid, side * 5.2))).toBe("concrete");
-      expect(surfaceAt(theTrack, ...beside(0, side * 1.9))).toBe("tarmac");
-      expect(surfaceAt(theTrack, ...beside(0, side * 3))).toBe("concrete");
-    }
-    // Clear of the tyre wall and of the 8, curb and all.
-    path.points.forEach(([x, y], i) => {
-      const out = widthAt(path, i) / 2 + path.curb + 0.5;
-      expect((x / theTrack.wall!.rx) ** 2 + ((y + out) / theTrack.wall!.ry) ** 2).toBeLessThan(1);
-      expect(Math.hypot(x + 45, y) - out).toBeGreaterThan(44);
-    });
   });
 });

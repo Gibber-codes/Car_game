@@ -92,7 +92,7 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
 };
 // `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
 // much further all three go by b, on a road that widens (less, on one that narrows).
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; path: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; path: number; stretch: number; of: number }[]>;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
 const grids = new WeakMap<Place, Grid>();
@@ -110,7 +110,7 @@ const gridOf = (place: Place): Grid => {
       const za = path.heights?.[i] ?? 0, zb = path.heights?.[(i + 1) % n] ?? 0;
       // Filed by its wider end; a raised stretch reaches as far as the foot of its bank.
       const most = Math.max(grow, 0);
-      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * Math.max(za, zb)), { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, path: index });
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * Math.max(za, zb)), { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, path: index, stretch: i, of: n });
     });
   });
   grids.set(place, grid);
@@ -196,8 +196,10 @@ export const SAME_LEVEL = 1;
 /** The most the ground under a car steps up or down from where the car was, metres: past it, it is another level, not the car's ground. */
 export const MOST_STEP = 1.5;
 
-// Each path's nearest stretch to the point being asked about, kept between the two passes of heightAt.
-const nearestOf = new Map<number, { past: number; z: number }>();
+// Each pass of a road by the point being asked about, by its nearest stretch, kept between the two passes of heightAt.
+const nearestOf: { path: number; stretch: number; past: number; z: number }[] = [];
+/** Stretches of one road this many apart or fewer, counted along it, are one pass of it by a point; further, the road has come round again, as the 8 does at its bridge. */
+const ONE_PASS = 40;
 
 /**
  * How high the ground at (x, y) is, metres. The lie of the land: on a raised road (its curb included)
@@ -207,28 +209,29 @@ const nearestOf = new Map<number, { past: number; z: number }>();
  *
  * With `near`, the height a car there was at, it is the ground nearest that height (DSM-40): the lie
  * of the land, or any road the point is on, a road on the ground cutting through a bank and a road
- * passing under another. A car is never lifted or dropped more than MOST_STEP: with no ground that near
- * its height (under a road, off the one beneath), it stays as high as it was.
+ * passing under another, or under itself. A car is never lifted or dropped more than MOST_STEP: with
+ * no ground that near its height (under a road, off the one beneath), it stays as high as it was.
  */
 export const heightAt = (place: Place, x: number, y: number, near?: number): number => {
   if (!isRaised(place)) return 0;
-  nearestOf.clear();
+  nearestOf.length = 0;
   for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
     const [d, t] = offStretch(x, y, s.a, s.b);
     const past = d - s.reach - s.grow * t, z = s.za + (s.zb - s.za) * t;
-    // Each road by its own nearest stretch: one further along a slope would give the wrong height.
-    const best = nearestOf.get(s.path);
-    if (!best || past < best.past) nearestOf.set(s.path, { past, z });
+    // Each pass by its own nearest stretch: one further along a slope would give the wrong height.
+    const best = nearestOf.find((o) => o.path === s.path && Math.min(Math.abs(o.stretch - s.stretch), s.of - Math.abs(o.stretch - s.stretch)) <= ONE_PASS);
+    if (!best) nearestOf.push({ path: s.path, stretch: s.stretch, past, z });
+    else if (past < best.past) (best.stretch = s.stretch), (best.past = past), (best.z = z);
   }
   let land = 0;
-  for (const { past, z } of nearestOf.values()) land = Math.max(land, past <= 0 ? z : z - past / BANK_RUN);
+  for (const { past, z } of nearestOf) land = Math.max(land, past <= 0 ? z : z - past / BANK_RUN);
   if (near === undefined) return land;
   let ground = near, gap = MOST_STEP;
   const offer = (z: number) => {
     if (Math.abs(z - near) <= gap) (gap = Math.abs(z - near)), (ground = z);
   };
   offer(land);
-  for (const { past, z } of nearestOf.values()) if (past <= 0) offer(z);
+  for (const { past, z } of nearestOf) if (past <= 0) offer(z);
   return ground;
 };
 
@@ -238,7 +241,7 @@ export const heightAt = (place: Place, x: number, y: number, near?: number): num
  */
 export const groundFor = (place: Place, x: number, y: number, about?: number): number => {
   const all = [heightAt(place, x, y)];
-  for (const { past, z } of nearestOf.values()) if (past <= 0) all.push(z);
+  for (const { past, z } of nearestOf) if (past <= 0) all.push(z);
   return all.reduce((best, z) => (about === undefined ? Math.min(best, z) : Math.abs(z - about) < Math.abs(best - about) ? z : best));
 };
 
@@ -248,10 +251,9 @@ const halfAt = (path: Path, j: number, t: number) => {
   return (a + (widthAt(path, (j + 1) % path.points.length) - a) * t) / 2;
 };
 
-/** Whether a road other than `path` lies at (x, y) more than SAME_LEVEL below `z`: one that passes under it, or cuts through its bank. */
+/** Whether a road lies at (x, y) more than SAME_LEVEL below `z`, another or `path` itself come round again: one that passes under it, or cuts through its bank. */
 export const roadBelow = (place: Place, path: Path, x: number, y: number, z: number) =>
   place.paths.some((o) => {
-    if (o === path) return false;
     const n = o.points.length;
     return stretches(o).some(([a, b], j) => {
       const [d, t] = offStretch(x, y, a, b);

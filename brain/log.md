@@ -734,3 +734,16 @@ design system hooked up first so he can edit the phone screen himself. Later the
 control session made the cards: DSM-26 to DSM-31, with DSM-5 changed to Settings-only camera views;
 the design is merged into `main`, not pushed. DSM-7's Clutch kick button clashes with DSM-27 and is
 still to settle.
+
+DSM-43, 2026-12-04, test-first on `ccr-e18ab3ea-u9fwni` (a cloud session; Gabriel said to start without
+DSM-42, which is still only on his PC): the Stadium replaces the drawn Track. `roads.json` is now "the
+8", "ramp up", "ramp down" and "pit apron", laid out as dots with heights (decision 0016); `emptyLot` is
+the Stadium's wall (320 m by 200 m), floor and spawn. The 8 is one closed road crossing over itself, so
+`heightAt` now answers each pass of a road by a point on its own and `roadBelow` counts the road itself
+come round again (the bridge's bank is cut open for the dive). The start line lies across the road the
+car starts on. The plan shades each raised road's bank and draws a bridge over the road beneath it;
+`pathFacts` gives `highest`. Two things learnt laying it out: roads that lie on each other must be the
+same height there (the Ramp is level for its top 22 m, the apron stops short of the Ramp's foot), and
+the Ramps had to curl to fit inside the wall. New `test/stadium.test.ts` (17 tests, the drive among
+them); the tests of the throwaway hump, flyover and widening went with those roads. 395 tests and
+typecheck pass. Owed: the barrier checks, once DSM-42 is joined.
