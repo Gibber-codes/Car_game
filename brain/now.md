@@ -7,20 +7,33 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**Brakes that steer, 2026-12-03 (no card, `main`, not committed):** from Gabriel's first Voice Recordings
+**The 8 is a bridge, 2026-12-03 (DSM-49, `main`, not pushed; card in review):** Gabriel wants to build a
+smaller track under the 8 himself, entered at the crossing. The 8 now says `"bridge": true`
+([decision 0020](decisions/0020-the-8-is-a-bridge.md)): no bank anywhere, its loops up to 5 m (was 2.5 m),
+the outer half of each on columns with open floor beneath, the low climb on a straight wall, the crossing
+still flat on the floor. Columns stop a car on the floor and none stands where a floor road is drawn. Both
+edges of each loop have the barrier now. 438 unit tests pass; the phone test passed before the bank was
+taken off and was not run again; seen on the plan, not driven. A dot of the 8 near the left of the crossing
+was moved on the Map page before this (to -30.5, 12) and is kept as it was found. Next: Gabriel draws the
+smaller track on the Map page and drives both.
+
+**Brakes that steer, 2026-12-03 (no card, `main`, committed, not pushed):** from Gabriel's first Voice Recordings
 on the phone ([decision 0018](decisions/0018-brakes-that-steer-and-concrete-that-grips.md)). The front
 brakes have Anti-lock (`car.absSlip`), the Brake shuts the Throttle while driving on grip (Brake override),
 and concrete grips as road does (`concreteGrip` 1, was 0.9). 425 tests pass; the phone test not run, none
 of it driven. The Voice works on the phone at `https://<the PC>.ts.net` (`tailscale serve --bg 5211` is
 on), and `tools/hear.py` turns the Voice files into words with times (faster-whisper, installed with pip).
 Committed as 636e793.
-Then, from the second Recordings (not committed): on Low in first the Driver hands the throttle back little by
+Then, from the second Recordings (committed as 299a1c3 with the slopes): on Low in first the Driver hands the throttle back little by
 little after the launch (it fell from 0.59 g to 0.14 g at once), and the clutch comes back in slower on Low
 and Mid (`clutchInPerSecond` 4, the snap by the Throttle squared). 427 tests pass. Open: "drifting feels too
 loose, not turning enough" in second on the limiter is the grip limit at 65 km/h; Gabriel is thinking of
 physics for the slope, which decision 0017 left as looks only. Then **slopes pull on the car**
-([decision 0019](decisions/0019-slopes-pull-on-the-car.md), `car.slopePull`, not committed): a climb slows it, a
+([decision 0019](decisions/0019-slopes-pull-on-the-car.md), `car.slopePull`, 299a1c3): a climb slows it, a
 descent hurries it, and the loops' 10° lean adds about 0.17 g of cornering. 431 tests pass; not driven.
+Shift is now the Clutch kick on the keys (2d2b864; `e2e/keys.spec.ts` tests the keys). Still to do: more tyre
+grip everywhere if turns feel wide (it also makes the rears harder to break loose), banking pressing the
+tyres harder (about 13% more grip in the loops), and `/code-review` of the three physics changes.
 Next: Gabriel drives it.
 
 **The Stadium re-laid, 2026-12-03 (DSM-48, `main`, not pushed; card in review):** Gabriel saw DSM-43's

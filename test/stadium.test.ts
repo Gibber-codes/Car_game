@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls, type Snapshot, type Tuning } from "../src/parts/car/sim";
 import { emptyLot, theTrack } from "../src/parts/map/drawn";
-import { barriers, BARRIER_FROM, distanceTo, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path } from "../src/parts/map/place";
+import { barriers, BARRIER_FROM, CLEAR, columns, distanceTo, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { makeTrack } from "../src/parts/map/track";
 import tuningJson from "../src/tuning.json";
 
 // The Stadium as re-laid (DSM-48, decision 0017): what the game drives. The 8 at the first figure 8's
 // size, flat on the floor where it crosses itself, each loop rising to its far end and leaning inward
-// like a race track's banking. No bridge, no Ramps.
+// like a race track's banking. No Ramps. Since DSM-49 it is a bridge: its loops stand on columns, 5 m up
+// at their far ends, with the floor open beneath them for a smaller track.
 const tuning = tuningJson as Tuning;
 const road = (name: string): Path => {
   const path = theTrack.paths.find((p) => p.name === name);
@@ -62,22 +63,22 @@ describe("the Stadium's 8", () => {
     }
   });
 
-  it("rises to about 2.5 m at each loop's far end, and leans inward there: the outside edge about 3 m over the inside", () => {
+  it("rises to about 5 m at each loop's far end, and leans inward there: the outside edge about 3 m over the inside", () => {
     for (const side of [1, -1]) {
-      expect(heightAt(theTrack, side * 80, 0)).toBeCloseTo(2.5, 1);
+      expect(heightAt(theTrack, side * 80, 0)).toBeCloseTo(5, 1);
       const outer = heightAt(theTrack, side * 88.5, 0), inner = heightAt(theTrack, side * 71.5, 0);
-      expect(outer).toBeCloseTo(2.5 + 8.5 * TAN10, 1);
-      expect(inner).toBeCloseTo(2.5 - 8.5 * TAN10, 1);
+      expect(outer).toBeCloseTo(5 + 8.5 * TAN10, 1);
+      expect(inner).toBeCloseTo(5 - 8.5 * TAN10, 1);
       expect(outer - inner).toBeGreaterThan(2.8);
     }
   });
 
-  it("leans no more than 10 degrees, climbs no faster than 1 in 15, and no edge is under the floor", () => {
+  it("leans no more than 10 degrees, climbs no faster than 1 in 10, and no edge is under the floor", () => {
     const all = spots(road("the 8"));
     all.forEach(({ z, tilt, half }, i) => {
       expect(Math.abs(tilt)).toBeLessThan(TAN10 + 0.002);
       expect(z - half * Math.abs(tilt)).toBeGreaterThanOrEqual(0);
-      expect(Math.abs(all[(i + 1) % all.length]!.z - z)).toBeLessThan(0.067);
+      expect(Math.abs(all[(i + 1) % all.length]!.z - z)).toBeLessThan(0.1);
     });
     // The right loop turns right, so its left edge is up; the left loop the other way.
     expect(all.filter((s) => s.x > 45).every((s) => s.tilt > 0)).toBe(true);
@@ -113,25 +114,53 @@ describe("the Stadium's barriers", () => {
       }
   });
 
-  it("the inside of each loop is open: its edge is under a metre up, and a car can roll off it onto the infield", () => {
-    for (const side of [1, -1]) {
-      const z = heightAt(theTrack, side * 71, 0);
-      expect(z).toBeLessThan(BARRIER_FROM);
-      expect(pastBarrier(theTrack, side * 70.5, 0, z).depth).toBeLessThan(0);
+  it("are drawn round the outside and the inside of each loop, at the edge's own height", () => {
+    const drawn = barriers(theTrack);
+    expect(drawn).toHaveLength(4);
+    for (const b of drawn) {
+      expect(b.line.length).toBeGreaterThan(60);
+      b.heights.forEach((z) => expect(z).toBeGreaterThanOrEqual(BARRIER_FROM));
+    }
+    // Two outside, two inside: the inside ones are the shorter.
+    expect(drawn.filter((b) => b.line.every(([x, y]) => Math.hypot(Math.abs(x) - 45, y) < 30))).toHaveLength(2);
+  });
+});
+
+describe("the Stadium's bridge (DSM-49)", () => {
+  it("stands on columns round the far half of each loop, clear of the floor by 2.5 m or more", () => {
+    const posts = columns(theTrack);
+    expect(posts.length).toBeGreaterThanOrEqual(10);
+    for (const side of [1, -1]) expect(posts.filter((c) => c.x * side > 0).length).toBeGreaterThanOrEqual(5);
+    for (const c of posts) {
+      expect(Math.abs(c.x)).toBeGreaterThan(45);
+      expect(c.top).toBeGreaterThan(CLEAR + 1.5);
+      expect(offLine(road("the 8"), c.x, c.y)).toBeLessThan(0.01);
     }
   });
 
-  it("are drawn only round the outside of each loop, at the edge's own height", () => {
-    const drawn = barriers(theTrack);
-    expect(drawn).toHaveLength(2);
-    for (const b of drawn) {
-      expect(b.line.length).toBeGreaterThan(60);
-      b.line.forEach(([x, y], i) => {
-        expect(b.heights[i]).toBeGreaterThanOrEqual(BARRIER_FROM);
-        expect(Math.hypot(Math.abs(x) - 45, y)).toBeGreaterThan(43.5);
-        expect(heightAt(theTrack, x - Math.sign(x) * 0.1, y * 0.998)).toBeCloseTo(b.heights[i]!, 0);
-      });
-    }
+  it("has open floor beneath each loop's far end: a car down there is on concrete, at 0, held by nothing", () => {
+    for (const side of [1, -1])
+      for (const x of [71, 76, 84, 89, 93]) {
+        expect(heightAt(theTrack, side * x, 3, 0)).toBe(0);
+        expect(surfaceAt(theTrack, side * x, 3, 0)).toBe("concrete");
+        expect(pastBarrier(theTrack, side * x, 3, 0, [side * x, 3]).depth).toBeLessThan(0);
+      }
+    // And no bank beside it: just outside the road's edge the ground is the floor.
+    expect(heightAt(theTrack, 91, 0)).toBe(0);
+  });
+
+  it("has no bank anywhere: the floor runs to the foot of its wall, which holds a car on the floor out", () => {
+    for (const { x, y, ax, ay, half } of spots(road("the 8")))
+      for (const side of [1, -1]) {
+        if (Math.hypot(x, y) < 30) continue;
+        expect(heightAt(theTrack, x + side * (half + 0.5) * ax, y + side * (half + 0.5) * ay)).toBe(0);
+      }
+    // Beside the 8 where it is about 2.4 m up, on its climb: half a metre in under its high edge.
+    const at = spots(road("the 8")).find((s) => s.x > 30 && s.y > 0 && s.z > 2.2 && s.z < 2.6)!;
+    const [px, py] = [at.x + (at.half - 0.5) * at.ax, at.y + (at.half - 0.5) * at.ay];
+    const hit = pastBarrier(theTrack, px, py, 0, [px + 3 * at.ax, py + 3 * at.ay]);
+    expect(hit.depth).toBeCloseTo(0.5, 1);
+    expect(hit.nx * at.ax + hit.ny * at.ay).toBeGreaterThan(0.9);
   });
 });
 
@@ -192,15 +221,16 @@ describe("where the car starts", () => {
 describe("the Stadium from above (the Map page and the Style guide)", () => {
   const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 
-  it("draws the 8 once, on its bank, with no bridge: it crosses itself on one level", () => {
+  it("draws the 8 once, on its columns with no bank: it crosses itself on one level", () => {
     const svg = planOf(theTrack);
     expect(count(svg, 'data-road="the 8"')).toBe(1);
-    expect(count(svg, 'data-bank="the 8"')).toBe(1);
+    expect(count(svg, 'data-bank="the 8" d=""')).toBe(1);
     expect(count(svg, "data-bridge=")).toBe(0);
+    expect(count(svg, "data-column")).toBe(columns(theTrack).length);
   });
 
   it("the 8's facts say how high it climbs", () => {
-    expect(pathFacts(theTrack).find((f) => f.name === "the 8")!.highest).toBeCloseTo(2.5, 1);
+    expect(pathFacts(theTrack).find((f) => f.name === "the 8")!.highest).toBeCloseTo(5, 1);
   });
 });
 
@@ -265,8 +295,8 @@ describe("driving the Stadium", () => {
       expect(snap.wall.touching).toBe(false);
       expect(snap.wall.impact).toBe(0);
     });
-    expect(highest).toBeGreaterThan(2);
-    expect(highest).toBeLessThan(4.2);
+    expect(highest).toBeGreaterThan(4.5);
+    expect(highest).toBeLessThan(6.7);
     // The left loop turns left: its right edge is up, so the car's right wheels are. The right loop the other way.
     expect(leftLean).toBeLessThan(-0.2);
     expect(rightLean).toBeGreaterThan(0.2);
@@ -296,23 +326,41 @@ describe("driving the Stadium", () => {
 
   it("a car driven at the outside of a loop is stopped by the barrier: it stays up on the road", () => {
     for (const side of [1, -1]) {
-      const shots = charge({ x: side * 80, y: 0, yaw: side > 0 ? 0 : Math.PI, z: 2.5 }, 5);
-      expect(shots[0]!.height).toBeCloseTo(2.5, 1);
+      const shots = charge({ x: side * 80, y: 0, yaw: side > 0 ? 0 : Math.PI, z: 5 }, 5);
+      expect(shots[0]!.height).toBeCloseTo(5, 1);
       expect(Math.max(...shots.map((s) => s.wall.impact))).toBeGreaterThan(1);
       shots.forEach((s, i) => {
         expect(offLine(road("the 8"), s.position.x, s.position.y)).toBeLessThan(9);
         if (i > 0) expect(Math.abs(s.height - shots[i - 1]!.height)).toBeLessThan(0.15);
-        expect(s.height).toBeGreaterThan(2);
+        expect(s.height).toBeGreaterThan(4.5);
       });
     }
   });
 
-  it("a car driven off the inside of a loop rolls down the bank onto the infield floor", () => {
-    const shots = charge({ x: 80, y: 0, yaw: Math.PI, z: 2.5 }, 3);
-    expect(shots.at(-1)!.height).toBeLessThan(0.1);
-    expect(shots.at(-1)!.position.x).toBeLessThan(65);
-    shots.forEach((s, i) => {
-      if (i > 0) expect(Math.abs(s.height - shots[i - 1]!.height)).toBeLessThan(0.2);
-    });
+  it("a car driven at the inside of a loop is stopped too: it does not fall off the bridge", () => {
+    const shots = charge({ x: 80, y: 0, yaw: Math.PI, z: 5 }, 4);
+    expect(Math.max(...shots.map((s) => s.wall.impact))).toBeGreaterThan(1);
+    for (const s of shots) {
+      expect(s.position.x).toBeGreaterThan(70);
+      expect(s.height).toBeGreaterThan(3);
+    }
+  });
+
+  it("a car on the floor drives under the bridge and out the far side, at 0 all the way, and a column stops it", () => {
+    // From the infield of the right loop out under its far end, between two columns.
+    const posts = columns(theTrack).filter((c) => c.x > 0).sort((a, b) => Math.abs(a.y) - Math.abs(b.y));
+    const gapY = (posts[0]!.y + posts[1]!.y) / 2;
+    const through = charge({ x: 60, y: gapY, yaw: 0, z: 0 }, 5);
+    expect(through.at(-1)!.position.x).toBeGreaterThan(92);
+    for (const s of through) {
+      expect(s.height).toBe(0);
+      if (s.position.x < 92) expect(s.wall.touching).toBe(false);
+    }
+    // Straight at a column: it goes no further than the column's face.
+    const post = posts[0]!;
+    const yaw = Math.atan2(post.y, post.x - 45);
+    const into = charge({ x: post.x - 15 * Math.cos(yaw), y: post.y - 15 * Math.sin(yaw), yaw, z: 0 }, 4);
+    expect(Math.max(...into.map((s) => s.wall.impact))).toBeGreaterThan(1);
+    for (const s of into) expect(Math.hypot(s.position.x - post.x, s.position.y - post.y)).toBeGreaterThan(1.5);
   });
 });

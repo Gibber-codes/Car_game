@@ -21,7 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
-import { barriers, BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, EDGE_LINE_IN, roadBelow, SAME_LEVEL, widthAt } from "./place";
+import { barriers, BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, COLUMN_RADIUS, columns, EDGE_LINE_IN, isOpen, roadBelow, SAME_LEVEL, widthAt } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
 // tyre wall, the sky and the sun. Built from three.js geometry and small shaders, no images, so it is light for a phone.
@@ -125,28 +125,43 @@ const ribbon = (path: Path, band: Band, lift: number) => {
 /**
  * The banks of a raised road: from each edge (its curb included) down to the ground, BANK_RUN out for
  * each metre down, as the map's `heightAt` has the ground there. Nothing where the road is on the ground,
- * and cut open where another road passes under it or through the bank.
+ * and cut open where another road passes under it or through the bank. A bridge has none along its open
+ * stretches, and where its bank stops for them a wall closes the bank's end.
  */
 const banks = (place: Place, path: Path) => {
   const left = lefts(path);
   const n = path.points.length;
   const out = (k: number) => widthAt(path, k) / 2 + path.curb;
   const pos: number[] = [];
+  // A bridge has no bank: a wall straight down from each edge.
+  const run = path.bridge ? 0 : BANK_RUN;
   for (let i = 0; i < (path.closed ? n : n - 1); i++) {
     const j = (i + 1) % n;
+    if (path.bridge && isOpen(path, i) !== isOpen(path, (i - 1 + n) % n) && (path.closed || i > 0)) {
+      // The bank's end, across under the road: foot, edge, edge, foot, seen from either side.
+      const [x, y] = path.points[i]!, [ax, ay] = left[i]!;
+      const at = (side: number, foot: boolean) => {
+        const z = Math.max(0, (path.heights?.[i] ?? 0) + side * out(i) * (path.tilts?.[i] ?? 0));
+        const off = side * (out(i) + (foot ? run * z : 0));
+        return [x + ax * off, foot ? 0 : z, -(y + ay * off)];
+      };
+      const a = at(-1, true), b = at(-1, false), c = at(1, false), d = at(1, true);
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d, ...a, ...c, ...b, ...a, ...d, ...c);
+    }
+    if (isOpen(path, i)) continue;
     for (const side of [1, -1]) {
       // The edge's own height: on a road that leans, its high side's bank is the taller.
       const z = (k: number) => Math.max(0, (path.heights?.[k] ?? 0) + side * out(k) * (path.tilts?.[k] ?? 0));
       if (z(i) <= 0 && z(j) <= 0) continue;
       // The piece's middle, at its top, half way down and at its foot: a road beneath any of them cuts it out.
       const mid = (share: number) => {
-        const off = side * ((out(i) + out(j)) / 2 + (share * BANK_RUN * (z(i) + z(j))) / 2);
+        const off = side * ((out(i) + out(j)) / 2 + (share * run * (z(i) + z(j))) / 2);
         return [(path.points[i]![0] + path.points[j]![0]) / 2 + ((left[i]![0] + left[j]![0]) / 2) * off, (path.points[i]![1] + path.points[j]![1]) / 2 + ((left[i]![1] + left[j]![1]) / 2) * off] as const;
       };
       if ([0.02, 0.5, 1].some((share) => roadBelow(place, path, ...mid(share), (z(i) + z(j)) / 2))) continue;
       const corner = (k: number, foot: boolean) => {
         const [x, y] = path.points[k]!, [ax, ay] = left[k]!;
-        const off = side * (out(k) + (foot ? BANK_RUN * z(k) : 0));
+        const off = side * (out(k) + (foot ? run * z(k) : 0));
         return [x + ax * off, foot ? 0 : z(k), -(y + ay * off)];
       };
       // As the ribbon is wound, so the face looks up: on the left the foot is the further left, on the right the top is.
@@ -158,6 +173,43 @@ const banks = (place: Place, path: Path) => {
   geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geometry.computeVertexNormals();
   return geometry;
+};
+
+/** How thick a bridge's deck is drawn, metres. */
+const DECK_THICK = 0.9;
+
+/**
+ * A bridge's open stretches, drawn (the mesh named "columns"): the deck's sides and its underside, and
+ * the round columns the map's `columns` gives, from the floor to the deck.
+ */
+const makeBridges = (place: Place) => {
+  const pos: number[] = [];
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const path of place.paths) {
+    if (!path.bridge) continue;
+    const left = lefts(path), n = path.points.length;
+    const corner = (k: number, side: number, down: number) => {
+      const off = side * (widthAt(path, k) / 2 + path.curb);
+      return [path.points[k]![0] + left[k]![0] * off, (path.heights?.[k] ?? 0) + off * (path.tilts?.[k] ?? 0) - down, -(path.points[k]![1] + left[k]![1] * off)];
+    };
+    for (let i = 0; i < (path.closed ? n : n - 1); i++) {
+      if (!isOpen(path, i)) continue;
+      const j = (i + 1) % n;
+      for (const side of [1, -1]) quad(corner(i, side, 0), corner(j, side, 0), corner(j, side, DECK_THICK), corner(i, side, DECK_THICK));
+      quad(corner(i, 1, DECK_THICK), corner(j, 1, DECK_THICK), corner(j, -1, DECK_THICK), corner(i, -1, DECK_THICK));
+    }
+  }
+  const SIDES = 14;
+  for (const { x, y, top } of columns(place)) {
+    const ring = (k: number, h: number) => [x + COLUMN_RADIUS * Math.cos((k / SIDES) * 2 * Math.PI), h, -(y + COLUMN_RADIUS * Math.sin((k / SIDES) * 2 * Math.PI))];
+    for (let k = 0; k < SIDES; k++) quad(ring(k, 0), ring(k + 1, 0), ring(k + 1, top - DECK_THICK / 2), ring(k, top - DECK_THICK / 2));
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geometry.computeVertexNormals();
+  const mesh = new Mesh(geometry, new MeshLambertMaterial({ color: "#a9a7a0", side: DoubleSide }));
+  mesh.name = "columns";
+  return mesh;
 };
 
 /** How high a raised road's barrier stands over the road, and how thick it is drawn, metres. */
@@ -538,6 +590,7 @@ export const makeTrack = (place: Place) => {
   const raised = place.paths.filter((p) => p.heights?.some((z) => z > 0) || p.tilts).map((p) => banks(place, p));
   if (raised.length) group.add(new Mesh(merge(raised), concrete()));
   if (barriers(place).length) group.add(makeBarriers(place));
+  if (place.paths.some((p) => p.bridge && p.points.some((_, i) => isOpen(p, i)))) group.add(makeBridges(place));
 
   const clear = (path: Path) => (i: number, x: number, y: number) => !underAnotherRoad(place, path, i, x, y);
   const edges = place.paths

@@ -226,6 +226,15 @@ the inside is open onto the infield. The car starts on the 8. To come: a **Drift
 crossing the 8 flat, tyres on the outside of the bends, the **Banks**' look, grandstands and a concrete wall.
 _Avoid_: arena, map, level
 
+**Bridge**:
+A road that says `"bridge": true`: it has no Bank. Where it is 2.5 m clear of the floor it stands on
+**Columns** and the floor beneath is open to drive on; lower, on a wall straight down from each edge. The 8
+is one (decision 0020).
+
+**Column**:
+A round post holding a Bridge up, under the road's middle. It stops a car on the floor. None stands where a
+road lies on the floor.
+
 **Tilt**:
 How far a road leans across itself at a dot, degrees, its left edge up (`{ "t": 10 }` in the roads
 file; a minus lifts the right). The road's middle keeps the dot's height. Looks only: the car and the

@@ -25,6 +25,7 @@ export const pathOf = (road: Road): Path => {
     ...(road.curb !== undefined ? { curb: road.curb } : {}),
     ...(road.bumpers !== undefined ? { bumpers: road.bumpers } : {}),
     ...(road.lines ? { lines: road.lines } : {}),
+    ...(road.bridge ? { bridge: true } : {}),
   };
   paths.set(road, path);
   return path;

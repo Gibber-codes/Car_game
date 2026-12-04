@@ -3,6 +3,7 @@
 The track the car drives on: where it is, what each patch of ground is, and how it looks. Since DSM-43
 it is the Stadium (decision 0015, re-laid by 0017, DSM-48): the 8 at the first figure 8's size, flat
 where it crosses itself, each loop rising and tilting inward, on a concrete floor inside an oval wall.
+Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with open floor beneath.
 
 - `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
   outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
@@ -15,6 +16,7 @@ where it crosses itself, each loop rising and tilting inward, on a concrete floo
   its own, a road on the ground cuts through a bank, and nothing lifts or drops it more than `MOST_STEP`:
   DSM-39, DSM-40). A road that leans (`tilts`, DSM-48) is higher on one side: every answer here that speaks of a road's height means the height it has at that spot across it (`byStretch`, `byPath`, `leant`), and a bank falls from the edge's own height. A road may pass over itself, as DSM-43's 8 did at its bridge: each pass of a road by a
   point is answered on its own (stretches more than `ONE_PASS` apart along it are another pass, DSM-43).
+  A path that says `bridge` (DSM-49, decision 0020) has no bank: where its low edge is `CLEAR` up or more (`isOpen`) it stands on `columns` (one under its middle every `COLUMN_GAP` points, none where a road lies on the floor, each solid to a car beneath in `pastBarrier`) and the floor beneath is the floor, to `heightAt`, `groundFor` and `pastBarrier`; lower, its side is a wall at its edge that holds a floor car out. `track.ts` draws the deck's sides and underside and the columns (the mesh named `columns`) and the walls; `plan.ts` a dot for each column (`data-column`). In `roads.json` it is `"bridge": true` on the road; the Map page keeps it but cannot set it.
   No road stores a level. `surfaceAt` takes the car's height the same way, counting
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
   the nearest to a height); `roadBelow` says a road passes under a spot, the road asked about included where it has come round again. `pastBarrier` takes the car's

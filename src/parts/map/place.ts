@@ -7,6 +7,8 @@
 export type Point = readonly [x: number, y: number];
 
 export interface Path {
+  /** A bridge: it has no bank. Where it is high enough (CLEAR) it stands on columns and the floor runs on beneath it; lower, on a wall straight down from each edge. */
+  bridge?: boolean;
   name: string;
   /** The centreline, about a metre apart. */
   points: Point[];
@@ -35,6 +37,20 @@ export interface Path {
 }
 
 /** The oval wall of stacked tyres: an ellipse about (x, y) with half-widths rx along x and ry along y. Its inner face is the ellipse. */
+/** A bridge's road stands on columns, with no bank and the floor open beneath it, where its low edge is this high, metres, or higher. */
+export const CLEAR = 2.5;
+/** How far apart a bridge's columns stand, counted in its points (about a metre each). */
+const COLUMN_GAP = 14;
+/** A column's radius, metres. */
+export const COLUMN_RADIUS = 1;
+
+/** Whether a path's stretch from its point i is a bridge's open one: on columns, no bank, the floor running on beneath. */
+export const isOpen = (path: Path, i: number) => {
+  if (!path.bridge) return false;
+  const low = (k: number) => (path.heights?.[k] ?? 0) - (widthAt(path, k) / 2 + path.curb) * Math.abs(path.tilts?.[k] ?? 0);
+  return low(i) >= CLEAR && low((i + 1) % path.points.length) >= CLEAR;
+};
+
 export interface Wall {
   x: number;
   y: number;
@@ -94,7 +110,7 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
 };
 // `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
 // much further all three go by b, on a road that widens (less, on one that narrows).
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number; open: boolean; run: number }[]>;
 type Stretch = Grid extends Map<string, (infer S)[]> ? S : never;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
@@ -125,7 +141,7 @@ const gridOf = (place: Place): Grid => {
       // Filed by its wider end; a raised stretch reaches as far as the foot of its bank, which a tilt's high edge puts further out.
       const most = Math.max(grow, 0);
       const top = Math.max(za, zb) + (reach + most) * Math.max(Math.abs(ka), Math.abs(kb));
-      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n });
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n, open: isOpen(path, i), run: path.bridge ? 0 : BANK_RUN });
     });
   });
   grids.set(place, grid);
@@ -231,7 +247,9 @@ export const SAME_LEVEL = 1;
 export const MOST_STEP = 1.5;
 
 // Each pass of a road by the point being asked about, by its nearest stretch, kept between the two passes of heightAt.
-const nearestOf: { path: number; stretch: number; past: number; z: number }[] = [];
+const nearestOf: { path: number; stretch: number; past: number; z: number; open: boolean; run: number }[] = [];
+// The lie of the land at that point with every bridge's open stretch taken away: the floor beneath them.
+let beneath = 0;
 /** Stretches of one road this many apart or fewer, counted along it, are one pass of it by a point; further, the road has come round again, as the 8 does at its bridge. */
 const ONE_PASS = 40;
 
@@ -254,17 +272,24 @@ export const heightAt = (place: Place, x: number, y: number, near?: number): num
     const past = d - s.reach - s.grow * t;
     // Each pass by its own nearest stretch: one further along a slope would give the wrong height.
     const best = nearestOf.find((o) => o.path === s.path && Math.min(Math.abs(o.stretch - s.stretch), s.of - Math.abs(o.stretch - s.stretch)) <= ONE_PASS);
-    if (!best) nearestOf.push({ path: s.path, stretch: s.stretch, past, z });
-    else if (past < best.past) (best.stretch = s.stretch), (best.past = past), (best.z = z);
+    if (!best) nearestOf.push({ path: s.path, stretch: s.stretch, past, z, open: s.open, run: s.run });
+    else if (past < best.past) (best.stretch = s.stretch), (best.past = past), (best.z = z), (best.open = s.open), (best.run = s.run);
   }
   let land = 0;
-  for (const { past, z } of nearestOf) land = Math.max(land, past <= 0 ? z : z - past / BANK_RUN);
+  beneath = 0;
+  for (const { past, z, open, run } of nearestOf) {
+    // A bridge has no bank (its side is a wall), and under its open stretches the floor runs on.
+    const here = past <= 0 ? z : run ? z - past / run : 0;
+    land = Math.max(land, here);
+    if (!open) beneath = Math.max(beneath, here);
+  }
   if (near === undefined) return land;
   let ground = near, gap = MOST_STEP;
   const offer = (z: number) => {
     if (Math.abs(z - near) <= gap) (gap = Math.abs(z - near)), (ground = z);
   };
   offer(land);
+  offer(beneath);
   for (const { past, z } of nearestOf) if (past <= 0) offer(z);
   return ground;
 };
@@ -274,7 +299,7 @@ export const heightAt = (place: Place, x: number, y: number, near?: number): num
  * far; without, the lowest there is, so under a road it is the one beneath.
  */
 export const groundFor = (place: Place, x: number, y: number, about?: number): number => {
-  const all = [heightAt(place, x, y)];
+  const all = [heightAt(place, x, y), beneath];
   for (const { past, z } of nearestOf) if (past <= 0) all.push(z);
   return all.reduce((best, z) => (about === undefined ? Math.min(best, z) : Math.abs(z - about) < Math.abs(best - about) ? z : best));
 };
@@ -795,6 +820,12 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     if (depth > best.depth) best = { depth, nx: d > 1e-9 ? px / d : 0, ny: d > 1e-9 ? py / d : 0 };
   }
   if (z === undefined || !isRaised(place)) return best;
+  // A bridge's columns, to a car beneath it.
+  for (const c of columns(place)) {
+    if (z > c.top - SAME_LEVEL) continue;
+    const d = Math.hypot(x - c.x, y - c.y);
+    if (COLUMN_RADIUS - d > best.depth) best = { depth: COLUMN_RADIUS - d, nx: d > 1e-9 ? (x - c.x) / d : 1, ny: d > 1e-9 ? (y - c.y) / d : 0 };
+  }
 
   // Each pass of a road by the point, by its nearest stretch (as heightAt has them): a stretch further
   // along a slope is higher, and would be taken for a bank standing over the car's own road, yet a road
@@ -808,17 +839,17 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     const d = Math.hypot(px, py), past = d - s.reach - s.grow * t;
     const pass = passes.find((o) => o.path === s.path && Math.min(Math.abs(o.stretch - s.stretch), s.of - Math.abs(o.stretch - s.stretch)) <= ONE_PASS);
     if (pass && past >= pass.past) continue;
-    const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0 };
+    const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0, open: false, run: BANK_RUN };
     if (!pass) passes.push(to);
-    (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / (Math.hypot(dx, dy) || 1), s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
+    (to.open = s.open), (to.run = s.run), (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / (Math.hypot(dx, dy) || 1), s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
   }
   // The nearest road at the car's own height, and the bank it is deepest in of the roads higher than it.
   let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;
   let solid = { depth: -Infinity, nx: 0, ny: 0, z: 0 };
-  for (const { past, z: zs, ux, uy } of passes) {
+  for (const { past, z: zs, ux, uy, open, run } of passes) {
     if (Math.abs(zs - z) <= SAME_LEVEL) {
       if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ox = -ux), (oy = -uy);
-    } else if (zs > z && zs >= BARRIER_FROM && zs * BANK_RUN - past > solid.depth) solid = { depth: zs * BANK_RUN - past, nx: ux, ny: uy, z: zs };
+    } else if (!open && zs > z && zs >= BARRIER_FROM && zs * run - past > solid.depth) solid = { depth: zs * run - past, nx: ux, ny: uy, z: zs };
   }
   if (own <= 0) return best;
   const edge = { depth: own, nx: ox, ny: oy, z: ownZ };
@@ -838,7 +869,36 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
   }
   return solid.depth > best.depth ? { depth: solid.depth, nx: solid.nx, ny: solid.ny } : best;
 };
-const passes: { path: number; stretch: number; past: number; z: number; ux: number; uy: number }[] = [];
+const passes: { path: number; stretch: number; past: number; z: number; ux: number; uy: number; open: boolean; run: number }[] = [];
+
+/** A column holding a bridge up: where it stands and how high the road's middle is over it, metres. */
+export interface Column {
+  x: number;
+  y: number;
+  top: number;
+}
+const columnsOf = new WeakMap<Place, Column[]>();
+/**
+ * The columns under every bridge's open stretches: one under the road's middle every COLUMN_GAP points,
+ * and none where a road lies on the floor there, so a road drawn beneath a bridge clears its own way.
+ */
+export const columns = (place: Place): Column[] => {
+  let all = columnsOf.get(place);
+  if (all) return all;
+  all = [];
+  columnsOf.set(place, all);
+  const room = COLUMN_RADIUS + 1.5;
+  for (const path of place.paths) {
+    if (!path.bridge) continue;
+    const n = path.points.length;
+    path.points.forEach(([x, y], i) => {
+      if (i % COLUMN_GAP || !isOpen(path, i) || !isOpen(path, (i - 1 + n) % n)) return;
+      if ([[0, 0], [room, 0], [-room, 0], [0, room], [0, -room]].some(([ox, oy]) => onRoadAt(place, x + ox!, y + oy!, 0))) return;
+      all!.push({ x, y, top: path.heights![i]! });
+    });
+  }
+  return all;
+};
 /** Whether (x, y) is on a road, any of them, where it is within SAME_LEVEL of `z`. */
 const onRoadAt = (place: Place, x: number, y: number, z: number) =>
   (gridOf(place).get(cellOf(x, y)) ?? []).some((s) => {

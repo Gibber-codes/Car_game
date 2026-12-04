@@ -1,5 +1,12 @@
 # Log
 
+## 2026-12-03 (DSM-49: the 8 is a bridge)
+
+Gabriel asked for the 8 raised so he can build a smaller track under it, entered at the crossing; then for
+a freeway bridge on columns, and for the side slope to go. `bridge` on a road and a path; `isOpen`,
+`CLEAR`, `columns` in `place.ts`; the deck, columns and walls in `track.ts`; column dots on the plan.
+The 8's loops go to 5 m. Decision 0020.
+
 ## 2026-12-03 (no card: Shift is the Clutch kick on the keys)
 
 Gabriel asked for W A S D, Q and E for the gears, Shift for the clutch and Space for the Handbrake. All but

@@ -28,6 +28,8 @@ export interface Road {
   bumpers?: number;
   /** An asphalt road outlined in yellow: its two edge lines painted yellow, not white. */
   lines?: "yellow";
+  /** A bridge: where the road is high enough it stands on columns, with the floor open beneath it, not on a bank. */
+  bridge?: true;
   through: Dot[];
 }
 
@@ -63,7 +65,7 @@ export const parseRoads = (value: unknown): Road[] => {
   if (value.length > MOST_ROADS) throw new Error(`more than ${MOST_ROADS} roads`);
   const names = new Set<string>();
   return value.map((road, i) => {
-    const { name, kind, closed, width, curb, bumpers, lines, through } = (road ?? {}) as Partial<Record<keyof Road, unknown>>;
+    const { name, kind, closed, width, curb, bumpers, lines, bridge, through } = (road ?? {}) as Partial<Record<keyof Road, unknown>>;
     if (typeof name !== "string" || !/^[a-z0-9 ]{1,40}$/.test(name)) throw new Error(`road ${i + 1} has no plain name`);
     if (names.has(name)) throw new Error(`two roads are named "${name}"`);
     names.add(name);
@@ -78,6 +80,7 @@ export const parseRoads = (value: unknown): Road[] => {
     const sizes = { width: size(width, "width", NARROWEST, WIDEST), curb: size(curb, "curb", 0, 3), bumpers: size(bumpers, "bumper gap", 0, 20) };
     // Only asphalt is outlined: a concrete road's paint is its own yellow dashes.
     if (lines !== undefined && (lines !== "yellow" || kind !== "asphalt")) throw new Error(`"${name}" can only have yellow lines, on asphalt`);
+    if (bridge !== undefined && (bridge !== true || kind === "grass")) throw new Error(`"${name}" can only be a bridge as a road, with "bridge": true`);
     const round = kind !== "grass" && closed === true;
     const least = fewest({ kind, closed: round });
     if (!Array.isArray(through) || through.length < least || through.length > MOST_POINTS) throw new Error(`"${name}" needs ${least} to ${MOST_POINTS} points`);
@@ -122,6 +125,7 @@ export const parseRoads = (value: unknown): Road[] => {
       ...(sizes.curb ? { curb: sizes.curb } : {}),
       ...(sizes.bumpers ? { bumpers: sizes.bumpers } : {}),
       ...(lines === "yellow" ? { lines } : {}),
+      ...(bridge ? { bridge } : {}),
       through: points,
     };
   });

@@ -1,4 +1,4 @@
-import { BANK_RUN, BUMPER_DEPTH, bumpers, edgeLine, edgeLines, junctionMarks, offsetLine, roadBelow, stretches, widthAt, type Path, type Place, type Point } from "./place";
+import { BANK_RUN, BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, isOpen, edgeLine, edgeLines, junctionMarks, offsetLine, roadBelow, stretches, widthAt, type Path, type Place, type Point } from "./place";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, its patches of grass, every path's apron, grass
@@ -79,7 +79,7 @@ const up = (path: Path, k: number) => path.heights?.[k] ?? 0;
 /** A raised path's bank from above: from each edge out to its foot, BANK_RUN for each metre it stands, along every stretch that is off the ground. */
 const bank = (path: Path) => {
   const count = path.points.length;
-  const d = pieces(path, (k) => path.curb + BANK_RUN * up(path, k), (i) => up(path, i) > 0 || up(path, (i + 1) % count) > 0);
+  const d = pieces(path, (k) => path.curb + BANK_RUN * up(path, k), (i) => !path.bridge && (up(path, i) > 0 || up(path, (i + 1) % count) > 0));
   return `<path data-bank="${path.name}" d="${d}" fill="${BANK}" stroke="${BANK}" stroke-width="0.1" stroke-linejoin="round"/>`;
 };
 
@@ -181,6 +181,8 @@ export const planOf = (place: Place, frame: Place = place) => {
 
   // The bank beside each raised road, on the ground and under every road.
   for (const p of place.paths) if (p.heights?.some((z) => z > 0)) parts.push(bank(p));
+  // A bridge's columns, on the floor: under the road that stands on them, and seen through it.
+  const posts = columns(place).map((c) => `<circle data-column cx="${n(c.x)}" cy="${n(-c.y)}" r="${COLUMN_RADIUS}" fill="${BANK}" stroke="#fff" stroke-width="0.25"/>`);
 
   // Layer by layer across all the paths, so a road crossing another's edge is drawn over it.
   for (const p of place.paths) if (p.grass > 0) parts.push(across(p, "data-grass", p.curb + p.grass, GRASS));
@@ -242,5 +244,6 @@ export const planOf = (place: Place, frame: Place = place) => {
   const [bx, by] = [b.x1 - 20, -b.y0 + 9];
   parts.push(dimension(bx, by, bx + 20, by, "20 m"));
 
+  parts.push(...posts);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(vx)} ${n(vy)} ${n(vw)} ${n(vh)}" font-size="${TEXT}" font-family="var(--font, system-ui, sans-serif)" role="img" aria-label="The track from above, in metres">${parts.join("")}</svg>`;
 };

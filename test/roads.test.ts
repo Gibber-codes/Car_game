@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, type BufferGeometry } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { barriers, BUMPER_DEPTH, bumpers, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
+import { barriers, BUMPER_DEPTH, bumpers, columns, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -699,5 +699,52 @@ describe("a road with widths (DSM-41)", () => {
     // By the wide end that is 39.8 m from the middle; a road 8 m wide throughout would have kept it at 36.8 m.
     expect(Math.max(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeGreaterThan(39);
     expect(Math.min(...line!.map(([x, y]) => Math.hypot(x, y)))).toBeLessThan(37.5);
+  });
+});
+
+describe("a bridge (DSM-49)", () => {
+  const flat: Place = { paths: [], grassGrip: 0.55, cones: [], wall: { x: 0, y: 0, rx: 150, ry: 100 }, ground: "concrete", spawn: { x: 0, y: 0, yaw: 0 } };
+  const deck: Road = { name: "deck", kind: "asphalt", bridge: true, through: [[-60, 0, { z: 5 }], [0, 0, { z: 5 }], [60, 0, { z: 5 }]] };
+
+  it("is kept by the roads file, and refused on grass or as anything but true", () => {
+    expect(parseRoads([deck])[0]!.bridge).toBe(true);
+    expect(parseRoads([{ ...deck, bridge: undefined }])[0]).not.toHaveProperty("bridge");
+    expect(() => parseRoads([{ ...deck, bridge: "yes" }])).toThrow('"deck" can only be a bridge as a road');
+    expect(() => parseRoads([{ name: "lawn", kind: "grass", bridge: true, through: [[0, 0], [10, 0], [10, 10]] }])).toThrow("can only be a bridge");
+  });
+
+  it("has no bank and open floor beneath, where the same road without it stands on a bank", () => {
+    const bridge = withRoads(flat, parseRoads([deck])), banked = withRoads(flat, parseRoads([{ ...deck, bridge: undefined }]));
+    expect(heightAt(bridge, 3, 0)).toBe(5);
+    expect(heightAt(bridge, 3, 0, 0)).toBe(0);
+    expect(heightAt(bridge, 3, 10)).toBe(0);
+    expect(heightAt(banked, 3, 10)).toBeGreaterThan(4);
+    expect(heightAt(banked, 3, 0, 0)).toBe(0);
+    expect(pastBarrier(bridge, 3, 4, 0, [3, 4]).depth).toBeLessThan(0);
+    expect(pastBarrier(banked, 3, 14, 0, [3, 15]).depth).toBeGreaterThan(0);
+    // Up on it, its edges still hold a car.
+    expect(pastBarrier(bridge, 3, 9.4, 5, [3, 7]).depth).toBeCloseTo(0.4, 1);
+  });
+
+  it("stands on columns under its middle, which stop a car on the floor and not one on the road; a road beneath clears its own way", () => {
+    const bridge = withRoads(flat, parseRoads([deck]));
+    const posts = columns(bridge);
+    expect(posts.length).toBeGreaterThanOrEqual(6);
+    const post = posts[0]!;
+    expect(post.y).toBeCloseTo(0, 5);
+    expect(post.top).toBe(5);
+    expect(pastBarrier(bridge, post.x + 0.4, 0, 0).depth).toBeCloseTo(0.6, 5);
+    expect(pastBarrier(bridge, post.x + 0.4, 0, 0).nx).toBeCloseTo(1, 5);
+    expect(pastBarrier(bridge, post.x + 0.4, 0, 5).depth).toBeLessThan(0);
+    const crossed = withRoads(flat, parseRoads([deck, { name: "under", kind: "concrete", through: [[post.x, -40], [post.x, 40]] }]));
+    expect(columns(crossed).some((c) => Math.abs(c.x - post.x) < 3)).toBe(false);
+    expect(columns(crossed).length).toBe(posts.length - 1);
+  });
+
+  it("is drawn with its columns, in the game and on the plan", () => {
+    const bridge = withRoads(flat, parseRoads([deck]));
+    expect(makeTrack(bridge).group.children.some((c) => c.name === "columns")).toBe(true);
+    expect(planOf(bridge).split("data-column").length - 1).toBe(columns(bridge).length);
+    expect(planOf(bridge)).toContain('data-bank="deck" d=""');
   });
 });
