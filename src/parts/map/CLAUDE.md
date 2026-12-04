@@ -21,7 +21,7 @@ the pit apron, a concrete floor inside an oval wall.
   height too (DSM-42): a road `BARRIER_FROM` (1 m) up or more holds a car on it at its edges, except
   where another road at that height carries on, and one that came up the bank from outside is pushed back
   out, at most `BARRIER_BACK` short of the edge (told apart by the car's middle, `pastBarrier`'s last
-  argument: off that road, it came from outside; never by height, which a climb confuses); a car below it is held out of its bank at the bank's
+  argument: on no road up there, it came from outside, so a car at a join is never taken for one; never by height, which a climb confuses); a car below it is held out of its bank at the bank's
   foot, and at the edges of its own road where that runs through the bank or under the road (a Tunnel's
   walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads, each pass of a road by
   its nearest stretch as `heightAt` has it (a stretch further up a slope is not a bank over the car's

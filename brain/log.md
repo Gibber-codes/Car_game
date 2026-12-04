@@ -1,5 +1,14 @@
 # Log
 
+## 2026-12-03 (a review of the DSM-43 merge: the Ramp join, fixed)
+
+`/code-review` on the merge. Confirmed and fixed, test first: where a Ramp joins the 8, a corner off the
+Ramp's edge was nearest the 8, the car's middle was not on the 8, so `pastBarrier` took it for a car from
+outside and pushed it out. `onRoadAt` now asks whether the middle is on any road at that height. Left, not
+confirmed: the passes wrap round an open road's ends (`s.of - |d|`), a road doubling back within
+`ONE_PASS` has no bank over its own lower leg, pass grouping can depend on grid order, and the spawn is a
+fixed point apart from the pit apron. 421 tests pass. Not pushed.
+
 ## 2026-12-03 (DSM-43 merged into `main`)
 
 The cloud branch `ccr-e18ab3ea-u9fwni` (the Stadium's 8, two Ramps, the pit apron) merged into `main`,

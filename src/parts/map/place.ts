@@ -740,8 +740,8 @@ const barrierGridOf = (place: Place) => {
  *
  * With `z`, the height the car is at, the raised roads' barriers count too (DSM-42), each only for a car
  * at its height. A car up on a road BARRIER_FROM high or more is held at the road's edge, except where
- * another road at its height carries on. With `middle`, the car's own middle, a car whose middle is not on
- * that road came up the bank from outside, and is pushed back out, away from the road, BARRIER_BACK short
+ * another road at its height carries on. With `middle`, the car's own middle, a car whose middle is on
+ * no road at that height came up the bank from outside, and is pushed back out, away from the road, BARRIER_BACK short
  * of its edge; without it every car is taken to be on the road. A car below such a road is held out of its bank, at the bank's
  * foot, and where a road at the car's own height runs through the bank or under the road, at that
  * road's edges (a Tunnel's walls). A car on a road at its own height is clear of them all.
@@ -782,11 +782,11 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     (to.stretch = s.stretch), (to.past = past), (to.z = s.za + (s.zb - s.za) * t), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
   }
   // The nearest road at the car's own height, and the bank it is deepest in of the roads higher than it.
-  let own = Infinity, ownHigh = false, ownZ = 0, ownPath = -1, ox = 0, oy = 0;
+  let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;
   let solid = { depth: -Infinity, nx: 0, ny: 0, z: 0 };
-  for (const { path, past, z: zs, ux, uy } of passes) {
+  for (const { past, z: zs, ux, uy } of passes) {
     if (Math.abs(zs - z) <= SAME_LEVEL) {
-      if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ownPath = path), (ox = -ux), (oy = -uy);
+      if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ox = -ux), (oy = -uy);
     } else if (zs > z && zs >= BARRIER_FROM && zs * BANK_RUN - past > solid.depth) solid = { depth: zs * BANK_RUN - past, nx: ux, ny: uy, z: zs };
   }
   if (own <= 0) return best;
@@ -797,20 +797,20 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     if (own < solid.depth && solid.z - ownZ > SAME_LEVEL) solid = edge;
     if (solid.depth > BARRIER_DEPTH) return best;
   } else if (ownHigh && own <= BARRIER_DEPTH) {
-    // A car whose middle is not on this road came from outside, and the barrier's back pushes it away. One
-    // whose middle is on it came off the road, however far its corner was thrown. (Not told by its height:
+    // A car whose middle is on no road up here came from outside, and the barrier's back pushes it away. One
+    // whose middle is on one came off the road, however far its corner was thrown, and at a join the road
+    // nearest its corner may not be the one it is on. (Not told by its height:
     // on a climb a corner up the road is higher than the car.)
-    const outside = middle !== undefined && !onPath(place, ownPath, middle[0], middle[1], z);
+    const outside = middle !== undefined && !onRoadAt(place, middle[0], middle[1], z);
     const back = Math.min(BARRIER_BACK, BARRIER_FACE + (ownZ - BARRIER_FROM) * BANK_RUN);
     solid = outside ? { depth: back - own, nx: -ox, ny: -oy, z: ownZ } : edge;
   }
   return solid.depth > best.depth ? { depth: solid.depth, nx: solid.nx, ny: solid.ny } : best;
 };
 const passes: { path: number; stretch: number; past: number; z: number; ux: number; uy: number }[] = [];
-/** Whether (x, y) is on the road `path` (its number among the place's paths) where it is within SAME_LEVEL of `z`. */
-const onPath = (place: Place, path: number, x: number, y: number, z: number) =>
+/** Whether (x, y) is on a road, any of them, where it is within SAME_LEVEL of `z`. */
+const onRoadAt = (place: Place, x: number, y: number, z: number) =>
   (gridOf(place).get(cellOf(x, y)) ?? []).some((s) => {
-    if (s.path !== path) return false;
     const [d, t] = offStretch(x, y, s.a, s.b);
     return d <= s.reach + s.grow * t && Math.abs(s.za + (s.zb - s.za) * t - z) <= SAME_LEVEL;
   });

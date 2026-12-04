@@ -26,8 +26,11 @@ done: tyres on the outside of the raised bends (the 8 has no bumpers), and about
 side of the crossing, under a metre up, have no barrier outside the bridge's bank. Seen in stills only,
 never driven by a person. **In the merge** `pastBarrier` keeps both: the branch's passes, and the two reviews' fixes from `main` (a
 car from outside pushed away, told by its middle; the way out of a bank only a level below; the drawn
-barrier closed round a closed road). 420 tests pass; the phone test not run. Next: Gabriel drives it on
-:5211; then DSM-44.
+barrier closed round a closed road). A review of the merge then found a car on a Ramp at
+its join with the 8 taken for one from outside, its corner pushed out: now outside means the middle is on
+no road up there. 421 tests pass; the phone test not run. Open from that review, not confirmed: an open
+road's ends count as neighbours in the passes, and a road doubling back within 40 m has no bank over its
+lower leg (matters for DSM-44). Next: Gabriel drives it on :5211; then DSM-44.
 
 **A width on each dot, 2026-12-03 (DSM-41, from a cloud session, after the Voice; merged into `main` as bbd47bf, pushed 2026-12-03; card in review):**
 a dot may say `{ "w": 11 }`, the road's width there, and the road widens and narrows smoothly between

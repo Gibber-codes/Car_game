@@ -190,6 +190,23 @@ describe("the Stadium's barriers (DSM-42 on the Stadium)", () => {
     expect(held).toBeGreaterThan(2500);
   });
 
+  it("a car whose middle is on any road up there is never taken for one from outside, at the joins too: its corner is put back, not pushed out", () => {
+    for (const name of RAISED) {
+      const path = road(name);
+      for (const { x, y, ax, ay, z, half } of spots(path)) {
+        if (z < BARRIER_FROM + 0.2) continue;
+        for (const side of [1, -1])
+          for (const past of [0.3, 0.8]) {
+            const [cx, cy] = [x + side * (half + past) * ax, y + side * (half + past) * ay];
+            // The car's middle is on this road's line; the corner's nearest road may be the other one at a join.
+            const hit = pastBarrier(theTrack, cx, cy, z, [x, y]), plain = pastBarrier(theTrack, cx, cy, z);
+            expect(hit.depth, `${name} at ${x.toFixed(0)}, ${y.toFixed(0)}, ${past} m past`).toBeCloseTo(plain.depth, 6);
+            if (plain.depth > 0) expect(hit.nx * plain.nx + hit.ny * plain.ny, `${name} at ${x.toFixed(0)}, ${y.toFixed(0)}, ${past} m past`).toBeGreaterThan(0.99);
+          }
+      }
+    }
+  });
+
   it("nothing stands on a road: along each one, edge to edge, a car at its height is clear, through the joins and under the bridge", () => {
     for (const path of theTrack.paths)
       for (const { x, y, ax, ay, z, half } of spots(path))
