@@ -30,10 +30,7 @@ test("on the HUD page each frame sits on its button, inside the iPhone's safe ar
   // A built page can only press, which hides the frames; they are still placed, so show them to measure.
   await page.addStyleTag({ content: ".hud-editor .hud-frames { display: block !important; }" });
   await page.locator("select[data-phone]").selectOption({ label: "iPhone 14 · 844 × 390" });
-  // The hands' and feet's places hold the Brake or the Handbrake, as Brake with the steering says.
-  const hands = (await page.getByTestId("brake").getAttribute("class"))!.includes("slot-hands") ? "brake" : "handbrake";
-  const feet = hands === "brake" ? "handbrake" : "brake";
-  const parts = { steerLeft: "steer-left", steerRight: "steer-right", hands, feet, throttle: "throttle", kick: "clutch-kick", pause: "pause" };
+  const parts = { steerLeft: "steer-left", steerRight: "steer-right", brake: "brake", kick: "clutch-kick", throttle: "throttle", handbrake: "handbrake", pause: "pause" };
   const stage = (await page.getByTestId("hud-stage").boundingBox())!;
   const k = stage.width / 844;
   for (const [part, id] of Object.entries(parts)) {
@@ -67,4 +64,19 @@ test("the HUD page shows faked gauges and what each button sends", async ({ page
   await page.mouse.up();
   await expect(page.getByTestId("sends")).toHaveText("nothing pressed");
   expect(errors).toEqual([]);
+});
+
+test("the Test drives page plays the Launch, and a heavier car is measured slower beside the saved one", async ({ page }) => {
+  await page.goto("/drives.html");
+  await expect(page.getByTestId("readout")).toContainText("km/h");
+  const before = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);
+  await expect(page.getByTestId("measures")).not.toContainText("This car");
+  const mass = page.locator('input[type="number"][data-knob="car.mass"]');
+  await mass.fill("1800");
+  await expect(page.getByTestId("measures")).toContainText("This car");
+  const after = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);
+  expect(after).toBeGreaterThan(before);
+  await expect(page.getByTestId("save")).toBeEnabled();
+  await page.getByTestId("put-back").click();
+  await expect(page.getByTestId("measures")).not.toContainText("This car");
 });

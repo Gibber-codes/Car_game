@@ -1,5 +1,40 @@
 # Log
 
+## 2026-12-04 (no card: curbs that end a Drift)
+
+Gabriel asked to set a concrete road's width and each dot's own on the Map page, and for small curbs that end
+the scoring when hit. A dot's width input in the side pane, a curb choice for concrete (0.5 m), `onCurb` in
+the map and a curb end in `stepMeter` (disarmed, as a spin). `test/curb.test.ts`. Then a curb on concrete
+road 1, and the 3 Stadium tests that wanted the 8 alone on the map made to allow roads beneath it.
+
+## 2026-12-04 (no card: Test drives)
+
+Gabriel asked to see the car under an automated test and change it as he watches. He picked Launch and
+shifts first, try-then-Save, its own page. `testDrive.ts` in the car part (drag strip, `launch`,
+`measureLaunch`), `src/drives/` the page, `tuningSave.ts` and `src/tuningText.ts` the Save (only numbers;
+`rearGrip` now written `1`, not `1.0`, so the file round-trips). The Launch on the saved car: 0–100 in 6.3 s,
+170 km/h at 15 s, but only 13 km/h after one second (the clutch slips long off the line).
+
+## 2026-12-04 (no card: the Tests page)
+
+Gabriel asked to run the tests himself from the hub's rail. `tests.html` and `src/tests/page.ts`, run by
+`testRunner.ts` on the dev server (Vitest's and Playwright's JSON reports, files checked against the test
+folders, this computer only); a Tests entry in the hub's `workspaces.json`.
+
+## 2026-12-04 (no card: four columns on the right pad)
+
+Gabriel asked for the Brake moved to the right pad: Brake, Clutch kick, Throttle, Handbrake. The steering
+fills the left pad and the "Brake with the steering" setting went (his picks). The Screen layout's `hands`
+and `feet` places became `brake` and `handbrake`; `steerAt` and `bandSlot` went. Decision 0021.
+
+## 2026-12-03 (GWS-195, in the hub: the hub at the https address)
+
+Gabriel asked for the Tailscale https address to open the hub on the phone. Built in the hub's kit on branch
+`GWS-195-https-tailnet` (`HUB_HTTPS`, not merged). Until it is, `https://<the PC>.ts.net` is the branch's hub
+on port 5998, and Drift Sim's own https page, the one that records the Voice outside the hub, is at
+`https://<the PC>.ts.net:15211` (`tailscale serve --bg --https=15211 5211`; https on 5211 itself took the plain
+http address the phone uses, so a page's https is its port plus 10000).
+
 ## 2026-12-03 (DSM-49: the 8 is a bridge)
 
 Gabriel asked for the 8 raised so he can build a smaller track under it, entered at the crossing; then for

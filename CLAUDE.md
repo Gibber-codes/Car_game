@@ -26,7 +26,9 @@ the board), `/to-tickets` (its cards), each card built with `/tdd` on its own br
 
 `npm install` once. The page is started from This hub (Drift Sim, port **5211**), never from Bash.
 `npm test` runs the simulation and view tests (Vitest); `npm run e2e` runs the phone test
-(Playwright, on its own port 5212); `npm run typecheck`.
+(Playwright, on its own port 5212); `npm run typecheck`. Both can also be run from the **Tests** page on
+Drift Sim's rail (`tests.html`, `src/tests/page.ts`), which the dev server runs through `testRunner.ts`
+(this computer only, one run at a time, never built).
 
 ## Where things are
 
@@ -86,6 +88,11 @@ Shared by every part, in `src/`:
   (`tailscale serve 5211`), not at the plain http address; without it the drive is saved with no Voice
   and the Record button says why. Claude reads a Voice with `py tools/hear.py recordings`, which prints
   each remark with its seconds from `voice.fromFrame` (faster-whisper, installed with pip on this computer).
+- `drives.html` and `src/drives/`: the Test drives page, on the hub's rail: the car's Launch (`testDrive.ts`)
+  played back in 3D in the game's own scene, what it measured beside the saved car, a speed chart, and the
+  car's numbers (`knobs.ts`) to change, which runs it again. Save writes them to `src/tuning.json` through
+  `tuningSave.ts` (beside `vite.config.ts`, on `savedJson.ts`), only numbers changed (`src/tuningText.ts`,
+  written as the file is); the game reloads with them.
 - `design.html` and `src/design/main.ts`: the Style guide at `/design.html`, every part's section on
   one page (the HUD's new layout, the map's plan and the car's turntable, from their parts). `src/design/styles.ts`
   and `pages.css` are what the design pages share. Styled

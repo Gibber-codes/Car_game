@@ -15,10 +15,11 @@ import { createSound, type Store } from "./sound";
 import { browserMic, createVoice } from "./voice";
 import { createScene } from "./view/scene";
 
-// On the dev server, a road saved on the Map page (mapRoads.ts), or a Screen layout saved on the HUD page
-// (hudLayout.ts), loads the game again with it.
+// On the dev server, a road saved on the Map page (mapRoads.ts), a Screen layout saved on the HUD page
+// (hudLayout.ts), or the car's numbers saved on the Test drives page (tuningSave.ts), loads the game again with it.
 import.meta.hot?.on("map:roads", () => location.reload());
 import.meta.hot?.on("hud:layout", () => location.reload());
+import.meta.hot?.on("tuning:saved", () => location.reload());
 
 stopZoom();
 lockLandscapeOnFirstTouch();

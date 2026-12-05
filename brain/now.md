@@ -7,6 +7,41 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Curbs and dot widths on the Map page, 2026-12-04 (no card, `main`, not committed):** Gabriel asked for a
+concrete road's width overall and each dot's own, and small curbs on its edges that end the scoring. The
+side pane's Width was already the road's; a picked dot's width is now typed there too (emptied, it follows
+the road). A concrete road's Edges can be "yellow dashes and a curb" (0.5 m). Any wheel on a curb ends the
+Drift and loses its score (`onCurb` in `place.ts`, `stepMeter`'s `kerbed`). Concrete road 1 has the curb.
+The Stadium tests now take the 8 as the first road, not the only one, and check its bridge and columns on
+the 8 alone (a road beneath it is drawn under a bridge and takes away the columns over it). All 454 unit
+tests pass; not tried on the Map page, the phone test not run, not driven.
+
+**Test drives, 2026-12-04 (no card, `main`, not committed):** Gabriel wants to watch the car drive itself
+while he changes it. A **Test drives** page on the rail: the Launch (full Throttle, shifts near the redline,
+15 s on a flat strip) played in 3D, chase or side camera, ¼ to real speed, scrubbed; what it measured against
+the saved car and a speed chart; sliders for the car's weight, tyres, clutch, gearing and the Driver's shifts.
+Save writes `src/tuning.json` and the game reloads. Tried in the browser pane, Save not pressed. Next drives he
+might want: donut and handbrake turn, drifting the 8, replaying his Recordings.
+
+**The Voice over https, 2026-12-03 (GWS-195, in the hub's kit, not merged):** the Voice works on the phone
+and the computer at the game's own https page, `https://gabesgalleria.tail391988.ts.net:15211`
+(`tailscale serve --bg --https=15211 5211`; a game's https is its port plus 10000, since https on 5211
+itself broke the plain http address). The hub at that name needs branch `GWS-195-https-tailnet`
+([hub-kit#59](https://github.com/Gibber-codes/hub-kit/pull/59)); until it is merged the name opens the
+branch's hub on port 5998. The phone launcher's Dev build opens plain http, so Record there saves no Voice;
+the hub's other session is changing the launcher.
+
+**The Tests page, 2026-12-04 (no card, `main`, not committed):** Tests is on Drift Sim's rail in the hub
+(`gibber-hub/server/workspaces.json`): Gabriel runs the unit tests or the phone tests, all or one file, and
+reads each one, failures in full, to tell Claude what to change. Tried in the browser pane: the unit tests
+ran (3 failures, the Map's new road in `roads.json`). The phone tests have not been run from it yet.
+
+**Four columns on the right pad, 2026-12-04 (no card, `main`, not committed):** Gabriel asked for the Brake
+in the right column: the right pad is now Brake, Clutch kick, Throttle, Handbrake, and ◀ and ▶ fill the
+left pad ([decision 0021](decisions/0021-four-columns-on-the-right-pad.md)). The "Brake with the steering"
+setting and the Brake that steered are gone. Unit tests for the HUD and all 45 phone tests pass; not tried on
+the phone. The column widths are first guesses (Throttle a little wider), to be set on the HUD page.
+
 **The 8 is a bridge, 2026-12-03 (DSM-49, `main`, not pushed; card in review):** Gabriel wants to build a
 smaller track under the 8 himself, entered at the crossing. The 8 now says `"bridge": true`
 ([decision 0020](decisions/0020-the-8-is-a-bridge.md)): no bank anywhere, its loops up to 5 m (was 2.5 m),

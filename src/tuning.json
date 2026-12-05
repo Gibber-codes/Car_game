@@ -34,7 +34,7 @@
     "crawlSpeed": 0.3,
     "tyre": {
       "grip": 1.05,
-      "rearGrip": 1.0,
+      "rearGrip": 1,
       "peakSlipDeg": 8,
       "slideGrip": 0.86,
       "clampSpeed": 3,

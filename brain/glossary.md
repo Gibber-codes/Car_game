@@ -56,8 +56,8 @@ loose, so the **Player** can brake against the Throttle in a **Drift** (decision
 
 **Thumb sides**:
 The screen's two halves, one thumb each ([decision 0011](decisions/0011-one-thumb-per-side.md)): the
-**hands' side** on the left (the **Steer buttons** and the Handbrake) and the **feet's side** on the right
-(Throttle, Brake and the **Clutch kick button**). A thumb holds whichever of its side's buttons it is
+**left side** (the **Steer buttons**) and the **right side** (Brake, Clutch kick, Throttle and Handbrake,
+four columns, [decision 0021](decisions/0021-four-columns-on-the-right-pad.md)). A thumb holds whichever of its side's buttons it is
 on, so it slides from one to the next without lifting; it never presses the other side's.
 _Avoid_: zone
 
@@ -76,11 +76,10 @@ shrinks the other.
 _Avoid_: barrier (that is the tyre wall and the **Bumpers**), separator, border
 
 **Steer buttons**:
-The ◀ and ▶ buttons under the left thumb, with the Brake across both just above them. On and off,
-like A and D on a keyboard, split at a line locked in their middle (2026-12-03): holding one winds the
+The ◀ and ▶ buttons filling the left pad (decision 0021). On and off,
+like A and D on a keyboard: holding one winds the
 wheel toward full lock; letting go springs it back to centre, or hands it to **Drift hold** during a
-**Drift**. On the Brake above, the thumb's side of that line steers the same way, a narrow strip on it
-straight. The only way to steer for now; a **Steering choice** comes later.
+**Drift**. The only way to steer for now; a **Steering choice** comes later.
 _Avoid_: steering pad, slider, wheel
 
 **Steering choice**:
@@ -89,7 +88,7 @@ is the wheel's angle) or tilting the phone.
 _Avoid_: control scheme, input mode
 
 **Pedals**:
-The Throttle and Brake buttons under the right thumb, with the **Clutch kick button** above Throttle.
+The Brake, **Clutch kick button**, Throttle and Handbrake under the right thumb, left to right.
 Throttle and Brake ease in rather than slamming on; held Brake at a standstill drives backwards.
 _Avoid_: triggers
 
@@ -267,7 +266,8 @@ yet (its raised edges have plain concrete barriers; facing the bends' with tyres
 _Avoid_: kerbs (those are **curbs**)
 
 **Curb**:
-The red-and-white edge of an inner track, 1 m wide and flat; it grips like road.
+The red-and-white edge beyond a road's own: 1 m on asphalt, 0.5 m on concrete, flat; it grips like road.
+A wheel on one ends the Drift at once and its score is lost (`onCurb`, 2026-12-04).
 
 **Cone**:
 A marker to drift round; one that is hit tips over. None on the figure-8 for now (DSM-20 took them
@@ -307,3 +307,9 @@ _Avoid_: audio, commentary, narration, mic recording
 Feeding a **Recording**'s inputs through the simulation again, perhaps with changed **Tuning**, to
 see what would have happened.
 _Avoid_: replay, playback
+
+**Test drive**:
+A scripted drive the car does by itself, the same every time, played back in 3D on the Test drives page
+beside what it measured, so a change to the **Tuning** can be watched and compared with the saved car.
+The first is the **Launch**: full Throttle from a standstill on the drag strip, shifting near the redline.
+_Avoid_: test (that is a Vitest or Playwright test), demo

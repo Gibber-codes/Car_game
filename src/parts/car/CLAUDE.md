@@ -6,7 +6,7 @@ The one car: how it drives and how it looks.
   Pure: it knows nothing of three.js or the page. Inside: `car.ts` (loads, tyres and the body each
   substep, and `pushOff`, the push of the tyre wall and the bumpers, from the map's `pastBarrier`, asked at the car's height and with its middle, so a raised road's barriers hold only a car up on it and push away one that came up the bank; `onGround` stands the car and each wheel at the map's `heightAt` for the height it was at, DSM-39 to DSM-42; and `slopePull`, the weight pulling the car down a climb or a bank, from the four wheels' heights, decision 0019), `tyre.ts` (Drift Lab's tyre: one curve on the
   combined slip, decision 0005), `wheel.ts` (each wheel's spin solved with its brake; the fronts' Anti-lock, `car.absSlip`, is in `car.ts`, and the Driver's Brake override in `driver.ts`, decision 0018), `engine.ts`
-  (torque curves, gear ratios), `meter.ts` (the Drift meter's rules), `driver.ts` (the Driver:
+  (torque curves, gear ratios), `meter.ts` (the Drift meter's rules; a wheel on a curb, the map's `onCurb`, ends a Drift), `driver.ts` (the Driver:
   steering, pedals, clutch and the Player's Clutch kick, gears, reverse, Line lock, the Low band's pull-away (the
   clutch slipped at `launchRpm`, the throttle opened to `lowThrottle`, first held under `lowRevCap` in Manual
   gears, decision 0011's addendum), the free engine revved to a ceiling by the band while the kick or the Handbrake holds the clutch out, and its helps: self-aligning steer, the spin guard, the wheelspin limit, on
@@ -28,6 +28,10 @@ The one car: how it drives and how it looks.
   paint) and one for the smoke (soft round puffs turned to the camera, not drawn while none is in the air), so
   two draw calls at most. Each tyre is placed by the sim's `wheelPlaces`. The scene adds them
   to the world, not to the car.
+- `testDrive.ts`: the Test drives (glossary), pure: the drag strip (`dragStrip`, a flat kilometre with no wall)
+  and the Launch (`launch`: full Throttle from a standstill with Manual gears, a flick up near the redline, 15 s,
+  a frame each 60th of a second), and what it measured (`measureLaunch`: 0–60, 0–100, end speed, distance, the
+  launch's wheel spin, each shift). `test/testDrive.test.ts`. The Test drives page is `src/drives/`.
 - `carView.ts`: the car on a turntable, steered and rolled.
 - `page.ts`: `showCar`, the car's section: the turntable, its Steer and roll knobs, and its sizes.
   The Car page (`/car.html`) and the Style guide both use it.
