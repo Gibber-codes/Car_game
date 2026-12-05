@@ -8,7 +8,8 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
 - `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
   outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
   has one, a patch of grass, the place's ground inside the wall, grass beyond), `junctionMarks` (the
-  yellow dashes where another road crosses or joins the first road), `bumpers` (the tyre barriers off
+  yellow dashes where another road crosses or joins the first road), `onCurb` (a spot on a road's curb and on no road's own surface: a wheel there ends a Drift),
+  `bumpers` (the tyre barriers off
   the outside of a road's bends) and `pastBarrier` (how far a point is into the wall or a bumper,
   which the car's sim pushes back from) and `heightAt` (how high the ground is: the lie of the land, a raised
   road's height on it and its bank falling away beside it at `BANK_RUN`, else 0; and, given the height
@@ -81,7 +82,9 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   no dot is picked. A picked dot shows its blue curve handle, a knob each side: turning it changes the
   curve through the dot and pulling it longer strengthens it; Reset the dot's curve gives the dot back
   to the line. A picked road's width is typed in the side pane, its edges chosen there (white lines,
-  yellow lines or a red and white curb), and its ends joined or opened. A new thing is laid point by point and finished with Enter or a second click on its last
+  yellow lines or a red and white curb on asphalt, 1 m; yellow dashes with or without a small curb on
+  concrete, 0.5 m), and its ends joined or opened. A picked dot's own width is typed there too (`w`);
+  emptied, the dot is as wide as the road again. A new thing is laid point by point and finished with Enter or a second click on its last
   point; a click on a road's first dot joins its ends. A thing is found by where the pointer is on
   the ground (`roadAt`), never by what the SVG put on top. A road is never changed in place: each
   change makes a new one, which Undo's copies and `drawn.ts`'s kept paths rely on. Each finished
@@ -89,7 +92,7 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   `roads.json`; the game then reloads with it. Only the computer the game runs on can save (a phone
   on the Wi-Fi is refused), another open editor reloads when the file changes under it, and a built
   page can only look round. The plan is framed on the empty lot, so it holds still, and points stay
-  inside it. The tyre wall and the spawn are not editable there yet, nor a dot's height or its own width: the side pane shows
+  inside it. The tyre wall and the spawn are not editable there yet, nor a dot's height or tilt: the side pane shows
   them, and a dot keeps them when it is moved or its curve changed. A dot added to a road that widens
   is given the width the road has there, so adding it leaves the road as it was; the width typed in the
   side pane is the road's, for the dots that say none.
@@ -117,7 +120,7 @@ the HUD or `src/main.ts`.
 stacks), `test/design.test.ts` (the plan), `test/roads.test.ts` (what is drawn: a road's shape,
 surface and look, joined ends, patches of grass, the file's shape), `test/stadium.test.ts` (the
 Stadium itself: the 8's size, its flat crossing, its loops' heights and tilt, the floor with no grass, the
-spawn and the start line, the plan with a bank and no bridge, the barriers (the outside of each loop holds a
+spawn and the start line, the plan of the 8 alone with a bank and no bridge (other roads may lie beneath it), the barriers (the outside of each loop holds a
 car, the road and the inside are clear), a car driven a lap leaning into each loop and touching nothing, one
 driven at the outside and stopped, and one rolled off the inside onto the infield), `test/tilt.test.ts` (a
 tilt on each dot: the file, the ground, the bank, the barriers, the look and the car's lean). The editor's clicks have no test;

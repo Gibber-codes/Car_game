@@ -1,5 +1,5 @@
-import type { Place } from "../../map/place";
-import { advance, putDown, spawnBody, type Body, type Wheel, type WheelName } from "./car";
+import { onCurb, type Place } from "../../map/place";
+import { advance, putDown, spawnBody, wheelPlaces, WHEELS, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
 import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
@@ -320,6 +320,15 @@ const see = (b: Body, car: Tuning["car"]): Seen => {
   };
 };
 
+/** Whether any wheel stands on a curb, at its own ground's height: that ends a Drift. */
+const kerbed = (b: Body, car: Tuning["car"], place: Place) => {
+  const cos = Math.cos(b.yaw), sin = Math.sin(b.yaw), at = wheelPlaces(car);
+  return WHEELS.some((name) => {
+    const [px, py] = at[name];
+    return onCurb(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, b.wheels[name].z);
+  });
+};
+
 export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
   let { body, previous, driven, meter } = sim;
   // Only whole substeps run; what is left of the frame waits for the next one.
@@ -333,7 +342,7 @@ export const stepSim = (sim: Sim, controls: Controls, dt: number): Sim => {
     body = advance(body, sim.tuning.car, engine, sim.place, driven, SUBSTEP, sim.tuning.wall);
     impact = Math.max(impact, body.wall.hit);
     const c = Math.cos(body.yaw), s = Math.sin(body.yaw);
-    meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP);
+    meter = stepMeter(meter, body.vx * c + body.vy * s, -body.vx * s + body.vy * c, sim.tuning.meter, SUBSTEP, kerbed(body, sim.tuning.car, sim.place));
     carry -= SUBSTEP;
   }
   return { ...sim, body, previous, driven, meter, carry: Math.max(0, carry), impact };

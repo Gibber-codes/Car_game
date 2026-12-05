@@ -29,9 +29,11 @@ const DEG = Math.PI / 180;
  * scores). It carries on while it stays past the lower carry-on angle and speed, or for the grace time
  * below them (a wobble, or swinging from a left Drift to a right one); ends then, at once on a spin past
  * the limit, or when the car is too slow for a Drift angle. While it lasts the score grows with the
- * angle (degrees) times the speed (m/s), grace included; it goes back to 0 at the end.
+ * angle (degrees) times the speed (m/s), grace included; it goes back to 0 at the end. A wheel on a
+ * curb (`kerbed`) ends it at once, its score lost, and disarms the meter as a spin does.
  */
-export const stepMeter = (was: MeterState, forward: number, left: number, m: Tuning["meter"], h: number): MeterState => {
+export const stepMeter = (was: MeterState, forward: number, left: number, m: Tuning["meter"], h: number, kerbed = false): MeterState => {
+  if (kerbed) return { ...meterAtRest, armed: false };
   const speed = Math.hypot(forward, left);
   const angle = Math.abs(driftAngle(forward, left, m)) / DEG;
   if (speed < m.minSpeed) return meterAtRest;

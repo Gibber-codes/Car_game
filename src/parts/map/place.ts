@@ -110,7 +110,7 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
 };
 // `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
 // much further all three go by b, on a road that widens (less, on one that narrows).
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number; open: boolean; run: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; curb: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number; open: boolean; run: number }[]>;
 type Stretch = Grid extends Map<string, (infer S)[]> ? S : never;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
@@ -141,7 +141,7 @@ const gridOf = (place: Place): Grid => {
       // Filed by its wider end; a raised stretch reaches as far as the foot of its bank, which a tilt's high edge puts further out.
       const most = Math.max(grow, 0);
       const top = Math.max(za, zb) + (reach + most) * Math.max(Math.abs(ka), Math.abs(kb));
-      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n, open: isOpen(path, i), run: path.bridge ? 0 : BANK_RUN });
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, curb: path.curb, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n, open: isOpen(path, i), run: path.bridge ? 0 : BANK_RUN });
     });
   });
   grids.set(place, grid);
@@ -206,6 +206,24 @@ export const surfaceAt = (place: Place, x: number, y: number, z?: number): Surfa
   return !place.wall || !insideWall(place, x, y) ? "grass" : (place.ground ?? "concrete");
 };
 
+
+/**
+ * Whether (x, y) is on a road's red-and-white curb, at about the height `z` when given: past the road's
+ * edge but within its curb, and on no road's own tarmac or concrete there (where two roads meet, one's
+ * curb under the other's road is road). A wheel on one ends a Drift.
+ */
+export const onCurb = (place: Place, x: number, y: number, z?: number) => {
+  let curb = false;
+  const level = z !== undefined && isRaised(place);
+  for (const s of gridOf(place).get(cellOf(x, y)) ?? []) {
+    const [d, t, zs] = byStretch(x, y, s);
+    if (level && Math.abs(zs - z!) > SAME_LEVEL) continue;
+    const out = d - s.grow * t;
+    if (out <= s.reach - s.curb) return false;
+    if (s.curb > 0 && out <= s.reach) curb = true;
+  }
+  return curb;
+};
 
 // Whether any of a place's roads is raised: most are not, and then the ground is 0 everywhere.
 const raised = new WeakMap<Place, boolean>();

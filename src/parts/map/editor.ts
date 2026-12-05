@@ -84,10 +84,12 @@ const handleSides = (road: Road, i: number): (1 | -1)[] => (joins(road) ? [1, -1
 const hasHandle = (dot: Dot | undefined) => !!dot && !!ownHandle(dot);
 /** What can run along an asphalt road's edges. */
 const EDGES = { white: "white lines", yellow: "yellow lines", curb: "red and white curb" };
+/** What can run along a concrete road's edges: its yellow dashes always, and a small curb beyond them if chosen. */
+const CONCRETE_EDGES = { yellow: "yellow dashes", curb: "yellow dashes and a curb" };
 type Edges = keyof typeof EDGES;
-const edgesOf = (road: Road): Edges => (road.curb ? "curb" : road.lines === "yellow" ? "yellow" : "white");
-/** A curb's width when one is chosen, metres. */
-const CURB = 1;
+const edgesOf = (road: Road): Edges => (road.curb ? "curb" : road.lines === "yellow" || road.kind === "concrete" ? "yellow" : "white");
+/** A curb's width when one is chosen, metres: a small one on concrete. A wheel on a curb ends a Drift. */
+const curbFor = (road: Road) => (road.kind === "concrete" ? 0.5 : 1);
 const svgLine = (points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"}${+x.toFixed(2)},${+(-y).toFixed(2)}`).join("");
 
 const stat = (k: string, v: string, id = "") => `<div class="side-stat"><span class="side-stat-k">${k}</span><span class="side-stat-v"${id ? ` data-at="${id}"` : ""}>${v}</span></div>`;
@@ -289,9 +291,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
         : [
             stat("Width", `<input class="map-field" type="number" data-field="width" aria-label="Width in metres" min="${NARROWEST}" max="${WIDEST}" step="0.5" value="${widthOf(road)}"> m`),
             // What runs along an asphalt road's edges; a concrete road's are always its yellow dashes.
-            road.kind === "asphalt"
-              ? stat("Edges", `<select class="map-field" data-field="edges" aria-label="Edges">${Object.entries(EDGES).map(([k, text]) => `<option value="${k}"${k === edgesOf(road) ? " selected" : ""}>${text}</option>`).join("")}</select>`)
-              : stat("Edges", "yellow dashes"),
+            stat("Edges", `<select class="map-field" data-field="edges" aria-label="Edges">${Object.entries(road.kind === "asphalt" ? EDGES : CONCRETE_EDGES).map(([k, text]) => `<option value="${k}"${k === edgesOf(road) ? " selected" : ""}>${text}</option>`).join("")}</select>`),
             stat("Length", fact ? `${fact.length} m` : "–"),
             stat("Ends", joins(road) ? "joined" : "open"),
           ];
@@ -303,7 +303,10 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
         ...sizes,
         stat("Picked dot", picked?.dot === undefined ? "none" : `${picked.dot + 1} of ${road.through.length}`),
         ...(picked?.dot === undefined || !heightOf(road.through[picked.dot]!) ? [] : [stat("Its height", m(heightOf(road.through[picked.dot]!)))]),
-        ...(picked?.dot === undefined || ownWidth(road.through[picked.dot]!) === undefined ? [] : [stat("Its width", m(ownWidth(road.through[picked.dot]!)!))]),
+        // The picked dot's own width: left empty, it is as wide as the road.
+        ...(picked?.dot === undefined || isGrass(road)
+          ? []
+          : [stat("Its width", `<input class="map-field" type="number" data-field="dot-width" aria-label="The dot's width in metres" min="${NARROWEST}" max="${WIDEST}" step="0.5" placeholder="${widthOf(road)}" value="${ownWidth(road.through[picked.dot]!) ?? ""}"> m`)]),
         ...(picked?.dot === undefined || !tiltOf(road.through[picked.dot]!) ? [] : [stat("Its tilt", `${tiltOf(road.through[picked.dot]!)}°`)]),
         ...(picked?.dot === undefined ? [] : [stat("Its curve", hasHandle(road.through[picked.dot]) ? `handle ${m(Math.hypot(...handleAt(road.through, picked.dot, joins(road))))}` : "automatic")]),
         `<div class="side-actions">${act("dot", "remove", "Remove the dot", "Del", "ghost", picked?.dot === undefined)}${act("curve", "sync", "Reset the dot's curve", "", "ghost", !hasHandle(road.through[picked?.dot ?? -1]))}${ends}${act("delete", "delete", `Delete the ${what}`, picked?.dot === undefined ? "Del" : "", "ghost danger")}</div>`,
@@ -615,7 +618,7 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
     else if (b.dataset.view === "whole") (view = { ...frame }), look();
     else if (b.dataset.view) zoom(b.dataset.view === "in" ? 0.7 : 1 / 0.7);
   });
-  // The picked road's width and its edges, set in the side pane.
+  // The picked road's width and its edges, and the picked dot's own width, set in the side pane.
   root.addEventListener("change", (e) => {
     const input = (e.target as Element).closest<HTMLInputElement | HTMLSelectElement>("[data-field]");
     const road = roads[mine()];
@@ -624,7 +627,19 @@ export const mapEditor = (root: HTMLElement, base: Place, saved: Road[], canSave
       const { curb, lines, ...plain } = road;
       const to = input.value as Edges;
       if (!Object.hasOwn(EDGES, to) || to === edgesOf(road)) return;
-      return swap({ ...plain, ...(to === "curb" ? { curb: CURB } : to === "yellow" ? { lines: "yellow" as const } : {}) });
+      return swap({ ...plain, ...(to === "curb" ? { curb: curbFor(road) } : to === "yellow" && road.kind === "asphalt" ? { lines: "yellow" as const } : {}) });
+    }
+    if (input.dataset.field === "dot-width") {
+      const i = picked?.dot;
+      if (i === undefined) return;
+      const p = road.through[i]!;
+      const { w, ...rest } = moreOf(p) ?? {};
+      // Empty gives the dot back the road's width; else its own, within the road's limits.
+      const want = input.value.trim() ? clamp(snap(Number(input.value)), NARROWEST, WIDEST) : undefined;
+      if (want !== undefined && !Number.isFinite(want)) return chrome();
+      if (want === w) return chrome();
+      const more = { ...rest, ...(want !== undefined ? { w: want } : {}) };
+      return swap({ ...road, through: road.through.map((q, k): Dot => (k === i ? dotOf(q[0], q[1], ownHandle(q), Object.keys(more).length ? more : undefined) : q)) });
     }
     const width = clamp(snap(Number(input.value)), NARROWEST, WIDEST);
     if (!input.value.trim() || !Number.isFinite(width) || width === widthOf(road)) return chrome();

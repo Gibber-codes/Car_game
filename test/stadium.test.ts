@@ -30,8 +30,9 @@ const spots = (path: Path) => {
 };
 
 describe("the Stadium's 8", () => {
-  it("is the only road, 18 m wide and about 160 m end to end", () => {
-    expect(theTrack.paths.map((p) => p.name)).toEqual(["the 8"]);
+  // Roads drawn on the Map page may run beside it or under it (decision 0020); the 8 stays the first, the main road.
+  it("is the first road, 18 m wide and about 160 m end to end", () => {
+    expect(theTrack.paths[0]!.name).toBe("the 8");
     const eight = road("the 8");
     expect(eight.closed).toBe(true);
     expect(eight.width).toBe(18);
@@ -128,8 +129,10 @@ describe("the Stadium's barriers", () => {
 
 describe("the Stadium's bridge (DSM-49)", () => {
   it("stands on columns round the far half of each loop, clear of the floor by 2.5 m or more", () => {
-    const posts = columns(theTrack);
+    // Counted on the 8 alone: a road drawn on the floor beneath takes away the columns that would stand on it.
+    const posts = columns({ ...theTrack, paths: [road("the 8")] });
     expect(posts.length).toBeGreaterThanOrEqual(10);
+    expect(columns(theTrack).length).toBeLessThanOrEqual(posts.length);
     for (const side of [1, -1]) expect(posts.filter((c) => c.x * side > 0).length).toBeGreaterThanOrEqual(5);
     for (const c of posts) {
       expect(Math.abs(c.x)).toBeGreaterThan(45);
@@ -222,11 +225,13 @@ describe("the Stadium from above (the Map page and the Style guide)", () => {
   const count = (hay: string, needle: string) => hay.split(needle).length - 1;
 
   it("draws the 8 once, on its columns with no bank: it crosses itself on one level", () => {
-    const svg = planOf(theTrack);
+    // The 8 alone: where it passes over a road drawn under it, that is a bridge, and rightly drawn as one.
+    const alone = { ...theTrack, paths: [road("the 8")] };
+    const svg = planOf(alone);
     expect(count(svg, 'data-road="the 8"')).toBe(1);
     expect(count(svg, 'data-bank="the 8" d=""')).toBe(1);
     expect(count(svg, "data-bridge=")).toBe(0);
-    expect(count(svg, "data-column")).toBe(columns(theTrack).length);
+    expect(count(svg, "data-column")).toBe(columns(alone).length);
   });
 
   it("the 8's facts say how high it climbs", () => {
