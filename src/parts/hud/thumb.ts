@@ -80,8 +80,8 @@ export const bandAt = (b: Pick<Box, "top" | "bottom">, y: number, lines: Bands =
 export const gasAt = (b: Pick<Box, "top" | "bottom">, y: number, lines: Bands = THIRDS) => GAS[bandAt(b, y, lines)];
 
 /**
- * How hard the Brake presses in each of its three bands, as the Throttle's: Light at the bottom, where a
- * thumb slid up from the steering lands, Firm in the middle, Hard on top. Firm and Hard are past the
+ * How hard the Brake presses in each of its three bands, as the Throttle's: Light at the bottom, Firm in
+ * the middle, Hard on top. Firm and Hard are past the
  * half the Driver needs to reverse at a standstill or hold a Line lock. First guesses.
  */
 export const BRAKE = { low: 0.3, mid: 0.6, high: 1 };
@@ -91,24 +91,3 @@ export const brakeAt = (b: Pick<Box, "top" | "bottom">, y: number, lines: Bands 
 /** How far up a banded button is lit for `band`: to its top line. */
 export const fillAt = (band: Band, lines: Bands = THIRDS) => (band === "high" ? "100%" : `${lines[band]}%`);
 
-/**
- * Steering as a slider: how far across ◀ and ▶ the thumb is. `straight` is the share of each half,
- * from the middle, that keeps the wheels straight; `full` is how far out full lock comes, so it is
- * reached before the pad's edge. First guesses.
- */
-export const STEER = { straight: 0.1 };
-
-/**
- * How a thumb at `x` on the Brake above ◀ and ▶ steers: full left (+1) anywhere left of the steering's
- * middle line, full right (-1) anywhere right of it, like the buttons below, and straight in a narrow
- * strip on the line (`STEER.straight` of each half), so the Brake can stop the car straight.
- */
-export const steerAt = (left: Pick<Box, "left" | "right">, right: Pick<Box, "left" | "right">, x: number) => {
-  const [l, r] = [Math.min(left.left, right.left), Math.max(left.right, right.right)];
-  const half = Math.max((r - l) / 2, 1);
-  const off = ((l + r) / 2 - x) / half;
-  if (Math.abs(off) <= STEER.straight) return 0;
-  // Which way is by which of the two buttons is on the left, so Mirror's swap never turns it round.
-  const leftward = left.left <= right.left ? 1 : -1;
-  return Math.sign(off) * leftward;
-};

@@ -1,6 +1,6 @@
 import "./editor.css";
 import type { mountHud } from "./hud";
-import { BANDED, bandLines, bandMoved, bandsFitted, bandSlot, DEFAULT_LAYOUT, dividerMoved, dragged, filled, fit, overlaps, padDividers, padMoved, padOf, padSideOf, padSized, PART_IDS, PARTS, putBack, shown, SIDES, sizedInPad, stick, type Banded, type Divider, type Grip, type PartId, type Place, type ScreenLayout, type Side } from "./screenLayout";
+import { BANDED, bandLines, bandMoved, bandsFitted, DEFAULT_LAYOUT, dividerMoved, dragged, filled, fit, overlaps, padDividers, padMoved, padOf, padSideOf, padSized, PART_IDS, PARTS, putBack, shown, SIDES, sizedInPad, stick, type Banded, type Divider, type Grip, type PartId, type Place, type ScreenLayout, type Side } from "./screenLayout";
 
 // The HUD page's editor, shaped after the Map page's: the HUD fills the view on a phone-shaped screen,
 // the tools float at the top of it and the phone's choices at its foot, the header keeps the save state
@@ -95,7 +95,6 @@ const chromeOf = (canSave: boolean, phoneList: Phone[]) => `
         <select class="hud-field" data-phone aria-label="Phone">${phoneList.map((p, i) => `<option value="${i}">${phoneText(p)}</option>`).join("")}</select>
         <span class="sep-v" aria-hidden="true"></span>
         <label><input type="checkbox" data-preview="mirror" /> Mirror</label>
-        <label><input type="checkbox" data-preview="brakeHands" /> Brake with the steering</label>
       </div></div>
     </div>
     <aside class="screen-side hud-side">
@@ -152,9 +151,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     for (const el of within.querySelectorAll<HTMLElement>("[data-icon]")) if (!el.firstChild) el.append(icon(el.dataset.icon!));
   };
   const mirrored = () => hud?.buttons.mirror.checked ?? false;
-  const brakeHands = () => hud?.buttons.brakeHands.checked ?? false;
   /** A part's name as the screen shows it: the hands' and feet's places hold the Brake or the Handbrake. */
-  const nameOf = (id: PartId) => (id === "hands" ? (brakeHands() ? "Brake" : "Handbrake") : id === "feet" ? (brakeHands() ? "Handbrake" : "Brake") : PARTS[id].name);
+  const nameOf = (id: PartId) => PARTS[id].name;
   /** Puts `place`, as seen on the screen now (mirrored or not), as part `id`'s. */
   const withPlace = (id: PartId, place: Place) => {
     const seen = { ...shown(layout, mirrored()), [id]: place };
@@ -205,7 +203,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
         return `<div class="hud-divider axis-${d.axis}" data-divider="${side}:${i}" style="${at}" title="Drag to size the buttons either side"></div>`;
       }),
     );
-    const bands = bandLines(seen, brakeHands()).map(
+    const bands = bandLines(seen).map(
       (b) =>
         `<div class="hud-divider hud-band-line axis-y" data-band-line="${b.button}:${b.line}" style="top:${b.y}%;left:${b.from}%;width:${b.to - b.from}%" title="Drag to size the bands either side"></div>`,
     );
@@ -255,8 +253,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
             field("w", "Width", p.w),
             field("h", "Height", p.h),
             stat("On this phone", `${Math.round((p.w * (phone.w - phone.safe.l - phone.safe.r)) / 100)} × ${Math.round((p.h * (phone.h - phone.safe.t - phone.safe.b)) / 100)} px`),
-            ...BANDED.filter((b) => bandSlot(b, brakeHands()) === picked).map((b) => stat("Bands", `Low to ${pct(layout.bands[b].low)}, Mid to ${pct(layout.bands[b].mid)} up`)),
-            `<div class="side-actions">${act("one", "undo", padSideOf(picked) ? "Put its pad back where it started" : "Put it back where it started", unchanged(putBack(layout, picked, brakeHands()), layout))}</div>`,
+            ...BANDED.filter((b) => b === picked).map((b) => stat("Bands", `Low to ${pct(layout.bands[b].low)}, Mid to ${pct(layout.bands[b].mid)} up`)),
+            `<div class="side-actions">${act("one", "undo", padSideOf(picked) ? "Put its pad back where it started" : "Put it back where it started", unchanged(putBack(layout, picked), layout))}</div>`,
           ].join("")
         : "";
     fill(root);
@@ -281,7 +279,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
   /** Makes `next` the layout, keeping `was` for Undo, and saves it. */
   const change = (wanted: ScreenLayout, was = layout) => {
     // A Pad keeps no gaps, and a button made smaller keeps its bands a thumb tall.
-    const next = bandsFitted(filled(wanted), brakeHands());
+    const next = bandsFitted(filled(wanted));
     if (unchanged(next, was)) return (layout = next), draw(), chrome();
     past.push(was);
     if (past.length > UNDOS) past.shift();
@@ -327,7 +325,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     const grip = (target.closest<HTMLElement>("[data-grip]")?.dataset.grip ?? "move") as Grip;
     if (band) {
       const [button, which] = band.split(":") as [Banded, "low" | "mid"];
-      drag = { ...start, kind: "band", button, line: which, h: seen[bandSlot(button, brakeHands())].h, up: layout.bands[button][which] };
+      drag = { ...start, kind: "band", button, line: which, h: seen[button].h, up: layout.bands[button][which] };
     } else if (line) {
       const [side, i] = line.split(":") as [Side, string];
       const divider = padDividers(seen, side)[Number(i)];
@@ -354,12 +352,12 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     const before = shown(drag.before, mirrored());
     // A band line moves as far up its button as the pointer does; Mirror never moves it.
     if (drag.kind === "band") {
-      layout = bandMoved(drag.before, drag.button, drag.line, drag.up - (dy / drag.h) * 100, brakeHands());
+      layout = bandMoved(drag.before, drag.button, drag.line, drag.up - (dy / drag.h) * 100);
       return draw();
     }
     if (drag.kind === "divider") {
       const d = drag.divider;
-      layout = bandsFitted(shown(dividerMoved(before, d, d.at + (d.axis === "x" ? dx : dy)), mirrored()), brakeHands());
+      layout = bandsFitted(shown(dividerMoved(before, d, d.at + (d.axis === "x" ? dx : dy)), mirrored()));
       return draw();
     }
     const mine = drag.kind === "pad" ? (SIDES[drag.side] as readonly PartId[]) : [drag.id];
@@ -372,7 +370,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
       const sized = padSized(before, drag.side, next);
       if (sized !== before) layout = shown(sized, mirrored());
     }
-    layout = bandsFitted(layout, brakeHands());
+    layout = bandsFitted(layout);
     draw();
   });
   const letGo = () => {
@@ -389,7 +387,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     redo: () => step(future, past),
     all: () => change(DEFAULT_LAYOUT),
     // A Section is put back with its whole Pad and the bands in it, so the Pad stays whole.
-    one: () => picked && change(putBack(layout, picked, brakeHands())),
+    one: () => picked && change(putBack(layout, picked)),
   };
   root.addEventListener("click", (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("button");
@@ -405,8 +403,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
       fitStage();
       return chrome();
     }
-    // Mirror and the Brake with the steering are the HUD's own Settings, set from here.
-    const preview = el.dataset.preview as "mirror" | "brakeHands" | undefined;
+    // Mirror is the HUD's own Setting, set from here.
+    const preview = el.dataset.preview as "mirror" | undefined;
     if (preview && hud) {
       hud.buttons[preview].checked = (el as HTMLInputElement).checked;
       return void hud.buttons[preview].dispatchEvent(new Event("change"));
@@ -458,7 +456,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     /** Hands the editor the HUD mounted in `stage`, to place and to frame. */
     use: (mounted: Hud) => {
       hud = mounted;
-      for (const k of ["mirror", "brakeHands"] as const) {
+      for (const k of ["mirror"] as const) {
         $<HTMLInputElement>(`[data-preview="${k}"]`).checked = hud.buttons[k].checked;
         // Set here or in the HUD's own Settings sheet, the frames and names follow.
         hud.buttons[k].addEventListener("change", () => {

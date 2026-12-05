@@ -11,16 +11,14 @@ What is drawn over the game and what the player presses.
   the buttons straight. The buttons themselves are invisible (decision 0011, 2026-12-03): a light under
   each finger shows only on the Section (or band) it holds, and the clutch's bar is gone.
 - `controls.ts`: the thumbs on the buttons into the Player's controls, plain on and off: one thumb
-  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears and Brake with the steering (both on by default: the right pad is Handbrake, Clutch kick, Throttle)
+  per side (decision 0011), slid between its buttons; the Gear flick; Manual gears (on by default); the right pad is Brake, Clutch kick, Throttle, Handbrake, ◀ and ▶ the whole left pad (decision 0021)
   and Mirror, kept on the phone; keys (W A S D or the arrows, E and Q the gears, Space the Handbrake, Shift or C the Clutch kick, R Reset car; `e2e/keys.spec.ts`). The Throttle's bands run across the right pad: on the Clutch kick and the Handbrake beside it, the thumb's band is sent as Throttle and lit alone (`lit-band`). The car's `sim/driver.ts`
   eases them and works the clutch.
 - `thumb.ts`: pure: which button a thumb is on (`pick`, `REACH`), whether its swipe was a Gear
   flick (`flickOf`, `FLICK`), how far the Throttle opens by the band the thumb is in (`bandAt`, `gasAt`,
   `GAS`: Low, Mid and High, for driving, drifting and burnouts, split at the lines placed on the HUD page,
   `Bands`, thirds by default, `THIRDS`), how hard the Brake presses by its band the same way (`brakeAt`,
-  `BRAKE`: Light, Firm, Hard; `fillAt` lights both up to the band's line), and
-  on the Brake above ◀ and ▶, which way it steers by the thumb's side of their middle line (`steerAt`,
-  `STEER`: a narrow straight strip on the line; ◀ and ▶ themselves are plain on and off);
+  `BRAKE`: Light, Firm, Hard; `fillAt` lights both up to the band's line);
   `test/thumb.test.ts` holds it.
 - `pause.ts`: the pause menu (DSM-38): the pause button, or Esc, opens it and the game freezes
   (`main.ts` stops stepping, recording, the Voice and sound while `paused()`); Resume, Reset car and Record go back
@@ -31,8 +29,7 @@ What is drawn over the game and what the player presses.
   it on a page, places its buttons from the Screen layout and hands back its parts and `place`; the game
   (`src/main.ts`) and the HUD page both mount it, so they draw the same. `hud.css` holds only the look.
 - `screenLayout.ts`, `screenLayout.json`: the Screen layout (decision 0013): where each button sits and
-  how big it is, as shares of the screen inside its safe area; the six areas (`hands` and `feet` are the
-  Handbrake's and Brake's places, which Brake with the steering trades) and the pause button (`pause`; a
+  how big it is, as shares of the screen inside its safe area; the six areas and the pause button (`pause`; a
   file saved before it gets it in Reset car's corner, and its Reset car, Settings and Record are dropped).
   Each thumb's sections are one pad (`SIDES`, `padOf`), split by dotted lines where they meet (`dividers`)
   and rounded at the pad's corners (`corners`). A Pad is one object in the editor (glossary: Pad, Section,
@@ -41,7 +38,7 @@ What is drawn over the game and what the player presses.
   `sizedInPad` sizes a Section from the side pane's numbers; `filled` grows Sections to close any gap in their Pad, on every load and every change. `bands` holds the Throttle's and the
   Brake's two lines (`BANDED`), shares of the button's height from its bottom, thirds when the file has
   none; `bandMoved` drags one (each band at least a thumb's `SMALLEST.h`), `bandLines` places their
-  handles, `bandSlot` says which place holds the Brake. `hud.ts` puts them on the buttons as `data-low`
+  handles. `hud.ts` puts them on the buttons as `data-low`
   and `data-mid`, which `controls.ts` reads. The file keeps each Pad's place and its
   Sections as shares of it (`pads`), the other parts flat; the line between ◀ and ▶ is locked in their middle (`steerCentred`, in `filled`; `padDividers` leaves it out); `rulers` gives the marks for the rulers at the screen's edges, which `hud.ts` draws (a bar along the bottom under each Pad and up the side beside it, a mark at each of its lines and up the side at the Throttle's and the Brake's band lines, since the buttons are invisible); `parseLayout` reads that and the flat form the
   editor sends. Pure: `parseLayout`, `layoutText`, `layoutCss` (its CSS, pads and lines

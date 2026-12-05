@@ -12,8 +12,8 @@ const MARKUP = `
   <div class="pad pad-feet" aria-hidden="true"></div>
   <div class="btn area steer left" data-testid="steer-left" aria-label="Steer left">◀</div>
   <div class="btn area steer right" data-testid="steer-right" aria-label="Steer right">▶</div>
-  <div class="btn area handbrake slot-feet" data-testid="handbrake">Handbrake</div>
-  <div class="btn area brake slot-hands" data-testid="brake" aria-label="Brake">
+  <div class="btn area handbrake" data-testid="handbrake">Handbrake</div>
+  <div class="btn area brake" data-testid="brake" aria-label="Brake">
     <span class="band" data-band="high">Hard<small>brake</small></span>
     <span class="band" data-band="mid">Firm<small>brake</small></span>
     <span class="band" data-band="low">Light<small>brake</small></span>
@@ -57,7 +57,6 @@ const MARKUP = `
   <div class="sheet" data-testid="settings-sheet" hidden>
     <div>
       <label><input type="checkbox" data-testid="manual-gears" /> Manual gears (flick up or down on the steering to shift)</label>
-      <label><input type="checkbox" data-testid="brake-hands" /> Brake with the steering, Handbrake with the pedals</label>
       <label><input type="checkbox" data-testid="mirror" /> Mirror: steer with the right thumb, pedals with the left</label>
       <label><input type="checkbox" data-testid="sound" /> Sound</label>
       <div class="install" data-testid="install" hidden>
@@ -75,11 +74,11 @@ const ACROSS = "(100% - var(--safe-l) - var(--safe-r))", DOWN = "(100% - var(--s
 const at = (v: number) => +(v / 100).toFixed(4);
 /**
  * The rulers at the screen's edges (`rulers`), as marks placed in the safe area: along the bottom for
- * each Pad, and up the side nearest it with the band lines too; one set for each way Mirror and Brake
- * with the steering can be, hud.css showing the one that is.
+ * each Pad, and up the side nearest it with the band lines too; one set for each way Mirror can be,
+ * hud.css showing the one that is.
  */
-const rulersHtml = (l: ScreenLayout, mirrored: boolean, brakeHands: boolean) =>
-  rulers(l, brakeHands)
+const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
+  rulers(l)
     .map((r) => {
       const x = (v: number) => `left: calc(var(--safe-l) + ${ACROSS} * ${at(v)})`;
       const y = (v: number) => `top: calc(var(--safe-t) + ${DOWN} * ${at(v)})`;
@@ -90,7 +89,7 @@ const rulersHtml = (l: ScreenLayout, mirrored: boolean, brakeHands: boolean) =>
         ...r.across.map((v) => `<div class="ruler-tick across" data-at="${v}" style="${x(v)}"></div>`),
         ...[...r.down, ...r.bands].map((v) => `<div class="ruler-tick down ${r.edge}" data-at="${v}" style="${y(v)}"></div>`),
       ];
-      return `<div class="ruler ${mirrored ? "mirrored" : "plain"} ${brakeHands ? "bh-on" : "bh-off"}" data-side="${r.side}">${along}${up}${ticks.join("")}</div>`;
+      return `<div class="ruler ${mirrored ? "mirrored" : "plain"}" data-side="${r.side}">${along}${up}${ticks.join("")}</div>`;
     })
     .join("");
 
@@ -107,7 +106,7 @@ export const mountHud = (root: HTMLElement) => {
   // The band lines go on their buttons too, where controls.ts reads them to tell which band a thumb is in.
   const place = (layout: ScreenLayout) => {
     sheet.textContent = layoutCss(layout);
-    el("rulers").innerHTML = [false, true].flatMap((m) => [false, true].map((bh) => rulersHtml(m ? shown(layout, true) : layout, m, bh))).join("");
+    el("rulers").innerHTML = [false, true].map((m) => rulersHtml(m ? shown(layout, true) : layout, m)).join("");
     for (const b of BANDED) Object.assign(el(b).dataset, { low: String(layout.bands[b].low), mid: String(layout.bands[b].mid) });
   };
   place(savedLayout());
@@ -119,7 +118,6 @@ export const mountHud = (root: HTMLElement) => {
     brake: el("brake"),
     handbrake: el("handbrake"),
     manualGears: el<HTMLInputElement>("manual-gears"),
-    brakeHands: el<HTMLInputElement>("brake-hands"),
     mirror: el<HTMLInputElement>("mirror"),
   };
   const pause: PauseParts = {

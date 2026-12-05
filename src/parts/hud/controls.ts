@@ -1,5 +1,5 @@
 import type { Controls } from "../car/sim";
-import { bandAt, brakeAt, fillAt, FLICK, flickOf, gasAt, pick, steerAt, THIRDS, type Bands, type Sample } from "./thumb";
+import { bandAt, brakeAt, fillAt, FLICK, flickOf, gasAt, pick, THIRDS, type Bands, type Sample } from "./thumb";
 
 /** The band a thumb at height `y` is in on a box cut at `lines`, as its top and bottom on the screen, px. */
 const bandSpan = (r: Pick<DOMRect, "top" | "bottom" | "height">, y: number, lines: Bands) => {
@@ -12,8 +12,8 @@ const bandSpan = (r: Pick<DOMRect, "top" | "bottom" | "height">, y: number, line
 const linesOf = (el: HTMLElement): Bands => ({ low: Number(el.dataset.low ?? THIRDS.low), mid: Number(el.dataset.mid ?? THIRDS.mid) });
 
 /**
- * The thumbs on the buttons, one side each (decision 0011): the hands' side (the Steer buttons and the
- * Handbrake) and the feet's (the Pedals and the Clutch kick button). A finger belongs to the side it
+ * The thumbs on the buttons, one side each (decision 0011): the hands' side (the Steer buttons) and the
+ * feet's (Brake, Clutch kick, Throttle and Handbrake). A finger belongs to the side it
  * touched first and holds whichever of that side's buttons it is on, so a thumb slides from one to the
  * next without lifting; slid well off the side's buttons, it holds nothing. Each finger counts until it
  * lifts, so a second never cancels the first. `onFlick` hears each Gear flick (a swipe up or down
@@ -117,7 +117,7 @@ const thumbs = (
   return {
     /**
      * Whether a finger holds `el`; one slid onto it counts only after `settle` ms there, so a thumb
-     * that only crosses it (a Gear flick up across the Handbrake) never pulls it.
+     * that only crosses it never pulls it.
      */
     holds: (el: HTMLElement, settle = 0) =>
       [...fingers.values()].some((f) => f.on === el && (!f.slid || performance.now() - f.since >= settle)) ? 1 : 0,
@@ -138,12 +138,10 @@ export interface Buttons {
   brake: HTMLElement;
   handbrake: HTMLElement;
   manualGears: HTMLInputElement;
-  brakeHands: HTMLInputElement;
   mirror: HTMLInputElement;
 }
 
 const MANUAL_KEY = "drift-sim.manualGears";
-const BRAKE_HANDS_KEY = "drift-sim.brakeHands";
 const MIRROR_KEY = "drift-sim.mirror";
 
 /** A setting kept on this phone; one never set, or on a phone that blocks saved settings, is `fresh`. */
@@ -165,8 +163,8 @@ const kept = (key: string, fresh = false) => ({
 
 /**
  * The Player's controls from the thumbs and the keys, as plain on and off but for the Throttle, which
- * opens by the band the thumb is in (`gasAt`), the Brake, the same (`brakeAt`), and the steering, on
- * and off by the button, or the Brake's side of the middle line (`steerAt`): the Driver, inside the
+ * opens by the band the thumb is in (`gasAt`), and the Brake, the same (`brakeAt`); the steering is on
+ * and off by the button: the Driver, inside the
  * simulation, winds the wheel and eases the pedals. Steering is +1 left. With Manual gears on, a Gear
  * flick on the hands' side (or E and Q) shifts. On the keys: W A S D or the arrows, Space the Handbrake,
  * and Shift (or C) the Clutch kick: held, it kicks; let go with W held, that is the slide onto Throttle,
@@ -190,25 +188,6 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     manual = b.manualGears.checked;
     manualKept.write(manual);
   });
-  // Brake with the hands: the Brake and the Handbrake trade sides, and places.
-  // On by default: the right pad's three columns are Handbrake, Clutch kick and Throttle, the Brake above the steering (decision 0011, 2026-12-03).
-  const brakeKept = kept(BRAKE_HANDS_KEY, true);
-  let brakeHands = brakeKept.read();
-  const showBrakes = () => {
-    b.brakeHands.checked = brakeHands;
-    // The rulers' band marks follow the Brake (hud.css).
-    document.body.classList.toggle("brake-hands", brakeHands);
-    b.handbrake.classList.toggle("slot-hands", !brakeHands);
-    b.handbrake.classList.toggle("slot-feet", brakeHands);
-    b.brake.classList.toggle("slot-hands", brakeHands);
-    b.brake.classList.toggle("slot-feet", !brakeHands);
-  };
-  showBrakes();
-  b.brakeHands.addEventListener("change", () => {
-    brakeHands = b.brakeHands.checked;
-    brakeKept.write(brakeHands);
-    showBrakes();
-  });
   // Mirror: the hands' side and the feet's trade halves of the screen, so the right thumb steers.
   const mirrorKept = kept(MIRROR_KEY);
   const showSides = (on: boolean) => {
@@ -223,7 +202,8 @@ export const createControls = (b: Buttons, onReset: () => void) => {
 
   // The Throttle's bands run across the whole right pad (Gabriel, 2026-12-03): on the Clutch kick, and the
   // Handbrake beside it, the band the thumb is in sets how hard the engine revs, as on the Throttle.
-  const banded = () => (brakeHands ? [b.throttle, b.clutchKick, b.handbrake] : [b.throttle, b.clutchKick]);
+  // The right pad is Brake, Clutch kick, Throttle, Handbrake (Gabriel, 2026-12-04); ◀ and ▶ the whole left.
+  const banded = () => [b.throttle, b.clutchKick, b.handbrake];
   const HANDS = 0;
   // Each Gear flick is owed to the game as one read with the shift on, then one with it off, so the
   // Driver sees a fresh press for every flick, however long the frames.
@@ -231,22 +211,18 @@ export const createControls = (b: Buttons, onReset: () => void) => {
   const gave = { up: false, down: false };
   const touch = thumbs(
     () => [
-      [b.steerLeft, b.steerRight, brakeHands ? b.brake : b.handbrake],
-      [b.throttle, b.clutchKick, brakeHands ? b.handbrake : b.brake],
+      [b.steerLeft, b.steerRight],
+      [b.brake, b.clutchKick, b.throttle, b.handbrake],
     ],
     (side, way) => {
       if (side === HANDS && manual) owed[way]++;
     },
     (el) => (banded().includes(el) && el !== b.throttle ? linesOf(b.throttle) : null),
   );
-  // Steering is two buttons, on and off like A and D on a keyboard: ◀ full left, ▶ full right. On the
-  // Brake above them (Brake with the steering), by which side of their middle line the thumb is.
+  // Steering is two buttons, on and off like A and D on a keyboard: ◀ full left, ▶ full right.
   const steering = () => {
-    const on = touch.latest(brakeHands ? [b.steerLeft, b.steerRight, b.brake] : [b.steerLeft, b.steerRight]);
-    if (on === b.steerLeft) return 1;
-    if (on === b.steerRight) return -1;
-    const x = on ? touch.acrossOn(on) : null;
-    return x === null ? 0 : steerAt(b.steerLeft.getBoundingClientRect(), b.steerRight.getBoundingClientRect(), x);
+    const on = touch.latest([b.steerLeft, b.steerRight]);
+    return on === b.steerLeft ? 1 : on === b.steerRight ? -1 : 0;
   };
   const flicked = (way: "up" | "down", take: boolean) => {
     if (!take) return gave[way];
@@ -254,9 +230,6 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     if (gave[way]) owed[way]--;
     return gave[way];
   };
-  // The button above the steering: a thumb crossing it on a flick up must not pull it.
-  const above = () => (brakeHands ? b.brake : b.handbrake);
-  const settle = (el: HTMLElement) => (el === above() ? FLICK.ms : 0);
   const key = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
   // How far the thumb opens the Throttle by the band it is in, shown as the button's fill up to that band.
   const gas = () => {
@@ -275,14 +248,14 @@ export const createControls = (b: Buttons, onReset: () => void) => {
     const lines = linesOf(b.brake);
     const band = y === null ? null : bandAt(b.brake.getBoundingClientRect(), y, lines);
     b.brake.style.setProperty("--press", band === null ? "0%" : fillAt(band, lines));
-    return touch.holds(b.brake, settle(b.brake)) && y !== null ? brakeAt(b.brake.getBoundingClientRect(), y, lines) : 0;
+    return touch.holds(b.brake) && y !== null ? brakeAt(b.brake.getBoundingClientRect(), y, lines) : 0;
   };
 
   const controls = (take: boolean): Controls => ({
     steer: steering() || key("a", "arrowleft") - key("d", "arrowright"),
     throttle: Math.max(gas(), key("w", "arrowup")),
     brake: Math.max(braking(), key("s", "arrowdown")),
-    handbrake: Math.max(touch.holds(b.handbrake, settle(b.handbrake)), key(" ")),
+    handbrake: Math.max(touch.holds(b.handbrake), key(" ")),
     clutchKick: touch.holds(b.clutchKick) === 1 || key("shift", "c") === 1,
     manualGears: manual,
     shiftUp: manual && (flicked("up", take) || key("e") === 1),

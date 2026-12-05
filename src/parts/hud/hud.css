@@ -98,13 +98,12 @@
 .btn.area { border-color: transparent; color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px #000; background: none; overflow: hidden; }
 .btn.area.down { box-shadow: none; }
 .band + .band { border-top-color: transparent; }
-/* The names down by the screen's edge, clear of the road ahead: at each button's foot, by the bottom ruler,
-   and at the top for the button above the steering, which meets the top edge; each band's at its foot. */
+/* The names down by the screen's edge, clear of the road ahead: at each button's foot, by the bottom ruler;
+   each band's at its foot. */
 .btn.area { align-content: end; padding-bottom: 16px; box-sizing: border-box; }
-.btn.area.slot-hands { align-content: start; padding: 10px 0 0; }
 .btn.area .band { place-content: end center; padding-bottom: 6px; }
 .btn.area.throttle, .btn.area.brake { padding: 0; }
-.btn.area.throttle .band[data-band="low"], .btn.area.brake.slot-feet .band[data-band="low"] { padding-bottom: 16px; }
+.btn.area.throttle .band[data-band="low"], .btn.area.brake .band[data-band="low"] { padding-bottom: 16px; }
 .btn.area.lit, .band.lit { background: radial-gradient(70px circle at var(--fx) var(--fy), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
 /* The Clutch kick and the Handbrake beside the Throttle take its bands: lit only on the band the finger is in,
    behind the button's name (a fixed .btn is its own stacking context). */
@@ -117,8 +116,7 @@
  * the Throttle's and the Brake's band lines too.
  */
 .ruler { display: none; pointer-events: none; }
-body:not(.mirror):not(.brake-hands) .ruler.plain.bh-off, body:not(.mirror).brake-hands .ruler.plain.bh-on,
-body.mirror:not(.brake-hands) .ruler.mirrored.bh-off, body.mirror.brake-hands .ruler.mirrored.bh-on { display: contents; }
+body:not(.mirror) .ruler.plain, body.mirror .ruler.mirrored { display: contents; }
 .ruler-bar, .ruler-tick { position: fixed; pointer-events: none; background: rgba(255, 255, 255, .35); box-shadow: 0 0 2px rgba(0, 0, 0, .6); }
 .ruler-bar.across { bottom: var(--safe-b); height: 2px; }
 .ruler-bar.down { width: 2px; }

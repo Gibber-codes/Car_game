@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandAt, BRAKE, brakeAt, fillAt, FLICK, flickOf, GAS, gasAt, pick, REACH, STEER, steerAt, THIRDS, type Box, type Sample } from "../src/parts/hud/thumb";
+import { bandAt, BRAKE, brakeAt, fillAt, FLICK, flickOf, GAS, gasAt, pick, REACH, THIRDS, type Box, type Sample } from "../src/parts/hud/thumb";
 
 // The hands' side on a phone held sideways: ◀ and ▶ at the bottom, the Handbrake across both above.
 const hands: Box[] = [
@@ -96,30 +96,6 @@ describe("how far the Throttle opens", () => {
     expect(gasAt(throttle, 200, lines)).toBe(GAS.mid);
     expect(fillAt("mid", lines)).toBe("90%");
     expect(fillAt("low", THIRDS)).toBe("33.33%");
-  });
-});
-
-describe("steering on the Brake, by which side of the steering's middle line the thumb is", () => {
-  const [left, right] = [hands[0]!, hands[1]!];
-  // ◀'s outer edge to ▶'s: 14 to 278, the middle at 146, each half 132 px.
-  const at = (share: number) => 146 - share * 132;
-
-  it("is full left anywhere left of the line and full right anywhere right of it, like the buttons below", () => {
-    expect(steerAt(left, right, 14)).toBe(1);
-    expect(steerAt(left, right, at(0.3))).toBe(1);
-    expect(steerAt(left, right, 278)).toBe(-1);
-    expect(steerAt(left, right, 146 + 0.3 * 132)).toBe(-1);
-  });
-
-  it("is straight in a narrow strip on the line, so the Brake can stop straight", () => {
-    expect(steerAt(left, right, 146)).toBe(0);
-    expect(steerAt(left, right, at(STEER.straight * 0.9))).toBe(0);
-    expect(steerAt(left, right, 146 + STEER.straight * 0.9 * 132)).toBe(0);
-  });
-
-  it("follows the buttons wherever they are", () => {
-    expect(steerAt({ left: 700, right: 760 }, { left: 760, right: 820 }, 700)).toBe(1);
-    expect(steerAt({ left: 700, right: 760 }, { left: 760, right: 820 }, 820)).toBe(-1);
   });
 });
 

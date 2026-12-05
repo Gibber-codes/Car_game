@@ -7,7 +7,7 @@
 
 import { THIRDS, type Bands } from "./thumb";
 
-export const PART_IDS = ["steerLeft", "steerRight", "hands", "feet", "throttle", "kick", "pause"] as const;
+export const PART_IDS = ["steerLeft", "steerRight", "brake", "kick", "throttle", "handbrake", "pause"] as const;
 export type PartId = (typeof PART_IDS)[number];
 
 /** x and y from the screen's top left, w and h: every one a share of the screen, 0 to 100. */
@@ -24,27 +24,30 @@ export type ScreenLayout = Record<PartId, Place> & { bands: Record<Banded, Bands
 
 /**
  * Each part's name in the editor, the HUD's element it places, and whether Mirror moves it to the other
- * half. `hands` and `feet` are places, not buttons: the Handbrake and the Brake trade them when the
- * Brake is with the steering.
+ * half.
  */
 export const PARTS: Record<PartId, { name: string; css: string; mirrors: boolean }> = {
   steerLeft: { name: "Steer ◀", css: ".steer.left", mirrors: true },
   steerRight: { name: "Steer ▶", css: ".steer.right", mirrors: true },
-  hands: { name: "Handbrake", css: ".slot-hands", mirrors: true },
-  feet: { name: "Brake", css: ".slot-feet", mirrors: true },
-  throttle: { name: "Throttle", css: ".throttle", mirrors: true },
+  brake: { name: "Brake", css: ".brake", mirrors: true },
   kick: { name: "Clutch kick", css: ".kick", mirrors: true },
+  throttle: { name: "Throttle", css: ".throttle", mirrors: true },
+  handbrake: { name: "Handbrake", css: ".handbrake", mirrors: true },
   pause: { name: "Pause", css: ".pause-btn", mirrors: false },
 };
 
-/** Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured on an 844 × 390 phone. */
+/**
+ * Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured
+ * on an 844 × 390 phone: ◀ and ▶ the whole left pad, the right four columns, Brake, Clutch kick, Throttle
+ * and Handbrake (Gabriel, 2026-12-04).
+ */
 export const DEFAULT_LAYOUT: ScreenLayout = {
-  steerLeft: { x: 1.66, y: 64.87, w: 17.17, h: 31.54 },
-  steerRight: { x: 18.83, y: 64.87, w: 17.17, h: 31.54 },
-  hands: { x: 1.66, y: 14.36, w: 34.34, h: 50.51 },
-  feet: { x: 64, y: 14.36, w: 16.82, h: 82.05 },
-  throttle: { x: 80.82, y: 32.36, w: 17.53, h: 64.05 },
-  kick: { x: 80.82, y: 14.36, w: 17.53, h: 18 },
+  steerLeft: { x: 1.66, y: 14.36, w: 17.17, h: 82.05 },
+  steerRight: { x: 18.83, y: 14.36, w: 17.17, h: 82.05 },
+  brake: { x: 64, y: 14.36, w: 8.2, h: 82.05 },
+  kick: { x: 72.2, y: 14.36, w: 8.2, h: 82.05 },
+  throttle: { x: 80.4, y: 14.36, w: 9.75, h: 82.05 },
+  handbrake: { x: 90.15, y: 14.36, w: 8.2, h: 82.05 },
   pause: { x: 1.66, y: 3.08, w: 7, h: 10.77 },
   bands: { throttle: THIRDS, brake: THIRDS },
 };
@@ -181,7 +184,7 @@ const rule = (sel: string, p: Place) => {
 };
 
 /** Each thumb's pad: the sections one thumb slides between, drawn as one pad. */
-export const SIDES = { hands: ["steerLeft", "steerRight", "hands"], feet: ["feet", "throttle", "kick"] } as const satisfies Record<string, readonly PartId[]>;
+export const SIDES = { hands: ["steerLeft", "steerRight"], feet: ["brake", "kick", "throttle", "handbrake"] } as const satisfies Record<string, readonly PartId[]>;
 
 /** How close two sections of a pad must be, as a share of the screen, for a dotted line to divide them. */
 export const TOUCHING = 2;
@@ -264,10 +267,10 @@ const underPause = (p: Place): string[] => {
  * `across`, a mark along the bottom at each upright line of the Pad (its rim and every line between its
  * Sections, ◀ and ▶'s middle too), and `down`, a mark at each level line up the screen's side nearest
  * the Pad (`edge`), and `bands`, a mark up that side at each line between the Throttle's or the Brake's
- * bands in the Pad, the Brake's wherever `brakeHands` puts it. Shares of the screen inside the safe area;
+ * bands in the Pad. Shares of the screen inside the safe area;
  * a line two Sections share is marked once.
  */
-export const rulers = (l: ScreenLayout, brakeHands = false) =>
+export const rulers = (l: ScreenLayout) =>
   (Object.keys(SIDES) as Side[]).map((side) => {
     const ids = SIDES[side];
     const pad = padOf(l, ids);
@@ -278,8 +281,8 @@ export const rulers = (l: ScreenLayout, brakeHands = false) =>
       edge: pad.x + pad.w / 2 < 50 ? ("left" as const) : ("right" as const),
       across: marks(ids.flatMap((id) => [l[id].x, l[id].x + l[id].w])),
       down: marks(ids.flatMap((id) => [l[id].y, l[id].y + l[id].h])),
-      bands: bandLines(l, brakeHands)
-        .filter((b) => (ids as readonly PartId[]).includes(bandSlot(b.button, brakeHands)))
+      bands: bandLines(l)
+        .filter((b) => (ids as readonly PartId[]).includes(b.button))
         .map((b) => b.y),
     };
   });
@@ -436,11 +439,8 @@ export const dividerMoved = (l: ScreenLayout, d: Divider, to: number): ScreenLay
   return out;
 };
 
-/** The place that holds banded button `b`: the Brake sits in the hands' place with Brake with the steering on, else the feet's. */
-export const bandSlot = (b: Banded, brakeHands: boolean): PartId => (b === "throttle" ? "throttle" : brakeHands ? "hands" : "feet");
-
 /** The least a band of `b` may be, a share of its button: a thumb's `SMALLEST.h`, or a third on a short button. */
-const leastOf = (l: ScreenLayout, b: Banded, brakeHands: boolean) => Math.min((SMALLEST.h / l[bandSlot(b, brakeHands)].h) * 100, 100 / 3);
+const leastOf = (l: ScreenLayout, b: Banded) => Math.min((SMALLEST.h / l[b].h) * 100, 100 / 3);
 
 /** `lines` made whole: every band at least `least`, Low's line below Mid's, both inside the button. */
 const fitted = (lines: Bands, least: number): Bands => {
@@ -452,8 +452,8 @@ const fitted = (lines: Bands, least: number): Bands => {
  * Banded button `b`'s line `which` dragged to `up` (a share of its height from its bottom), stopping
  * where a band either side would be smaller than a thumb's `SMALLEST.h` (or a third, on a short button).
  */
-export const bandMoved = (l: ScreenLayout, b: Banded, which: "low" | "mid", up: number, brakeHands: boolean): ScreenLayout => {
-  const least = leastOf(l, b, brakeHands);
+export const bandMoved = (l: ScreenLayout, b: Banded, which: "low" | "mid", up: number): ScreenLayout => {
+  const least = leastOf(l, b);
   const { low, mid } = l.bands[b];
   const raw = which === "low" ? { low: clamp(up, least, mid - least), mid } : { low, mid: clamp(up, low + least, 100 - least) };
   return { ...l, bands: { ...l.bands, [b]: fitted(raw, least) } };
@@ -463,25 +463,25 @@ export const bandMoved = (l: ScreenLayout, b: Banded, which: "low" | "mid", up: 
  * `l` with every band at least a thumb tall again, after its button was made smaller (a Divider, a Pad's
  * rim, the side pane): the lines are pushed apart. `l` itself when nothing needed moving.
  */
-export const bandsFitted = (l: ScreenLayout, brakeHands: boolean): ScreenLayout => {
-  const bands = Object.fromEntries(BANDED.map((b) => [b, fitted(l.bands[b], leastOf(l, b, brakeHands))])) as Record<Banded, Bands>;
+export const bandsFitted = (l: ScreenLayout): ScreenLayout => {
+  const bands = Object.fromEntries(BANDED.map((b) => [b, fitted(l.bands[b], leastOf(l, b))])) as Record<Banded, Bands>;
   return BANDED.every((b) => bands[b].low === l.bands[b].low && bands[b].mid === l.bands[b].mid) ? l : { ...l, bands };
 };
 
 /** `id` put back where it started: a Section with its whole Pad and the bands of the buttons in it, else the button alone. */
-export const putBack = (l: ScreenLayout, id: PartId, brakeHands: boolean): ScreenLayout => {
+export const putBack = (l: ScreenLayout, id: PartId): ScreenLayout => {
   const side = padSideOf(id);
   const ids: readonly PartId[] = side ? SIDES[side] : [id];
   const out = { ...l, bands: { ...l.bands } };
   for (const i of ids) out[i] = DEFAULT_LAYOUT[i];
-  for (const b of BANDED) if (ids.includes(bandSlot(b, brakeHands))) out.bands[b] = DEFAULT_LAYOUT.bands[b];
+  for (const b of BANDED) if (ids.includes(b)) out.bands[b] = DEFAULT_LAYOUT.bands[b];
   return out;
 };
 
 /** The bands' lines on the screen, where the editor grabs them: at height `y`, running `from` to `to` across. */
-export const bandLines = (l: ScreenLayout, brakeHands: boolean) =>
+export const bandLines = (l: ScreenLayout) =>
   BANDED.flatMap((b) => {
-    const p = l[bandSlot(b, brakeHands)];
+    const p = l[b];
     return (["low", "mid"] as const).map((which) => ({ button: b, line: which, y: round(p.y + p.h * (1 - l.bands[b][which] / 100)), from: p.x, to: round(p.x + p.w) }));
   });
 
