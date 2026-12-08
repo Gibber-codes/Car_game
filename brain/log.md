@@ -5,7 +5,7 @@
 Gabriel had to scroll down past the drive to change a number. Now, on a screen wider than 900 px, the drive,
 its measures and the chart are on the left and the car's numbers on the right, each scrolling on its own, with
 Save and Put them back held at the top of the numbers. Stacked as before on a narrow screen. Its phone test
-passes; not committed.
+passes; committed by another session in `07dcf3e`.
 
 Then `/code-review` of everything uncommitted found seven faults, all fixed at his word. Each Test drives tab
 signs its Saves with its own id, so another tab hears of them (all tabs sent "drives" and ignored each other).
@@ -13,7 +13,8 @@ Save waits while a field holds a refused number, and a paired field's refusal is
 after the file changed outside the page reloads, so the saved car is the file's. A slider's range takes a saved
 number past its limits at the nearest one. The page stacks on a short screen too (a phone held sideways). On the
 Tests page each run keeps its own record, so a child that failed to start can't end the next run. 469 unit tests
-and the five parts phone tests pass; the two-tab Save not tried by hand.
+and the five parts phone tests pass; the two-tab Save not tried by hand. Committed as `9397de9` (and the
+notes' commit references as `4aa77c0`); not pushed, and Netlify not redeployed.
 
 ## 2026-12-08 (no card: the Handbrake, the pull-away and the lean, from three recordings)
 
