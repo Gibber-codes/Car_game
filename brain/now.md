@@ -7,11 +7,11 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**Test drives side by side, 2026-12-08 (no card, `main`, committed with the 5 December review fixes, not pushed):** the car's numbers sit to the right of
+**Test drives side by side, 2026-12-08 (no card, `main`, committed as `07dcf3e` with the 5 December review fixes, and the seven fixes below as `9397de9`; not pushed):** the car's numbers sit to the right of
 the drive, each side scrolling on its own, so a change is made with the drive in view (stacked under 900 px wide
 or 600 px tall). The `/code-review` of all the uncommitted work found seven faults, all fixed (see the log).
 
-**The Handbrake swings the back out, 2026-12-08 (no card, `main`, not committed):** from three of Gabriel's
+**The Handbrake swings the back out, 2026-12-08 (no card, `main`, committed as `2c3c2b2`, not pushed):** from three of Gabriel's
 recordings. Let go of the wheel while the Handbrake is held, the wheel goes to centre instead of self-aligning
 (it counter-steered 30° against the swing: "it should be spinning out my back end"). Standing on the Handbrake on
 Low, the revs are held at `launchRpm`, not 4,300, so let go it pulls away as from rest ("it's hard to start
@@ -31,7 +31,7 @@ piece over a road on the floor is left out, as the sim lets a car on that road t
 a car, and has its barrier, from 0.3 m up (`BRIDGE_FROM`; a banked road's stays 1 m), so the 8's low climbs
 are no longer stepped off ([decision 0020](decisions/0020-the-8-is-a-bridge.md)'s addendum). Concrete road 1
 is 7 m wide and widens to 9.5 m by the 8's crossing; the right pad's columns were also re-sized in
-`screenLayout.json` (Brake narrower, Handbrake wider). 464 unit tests pass after a `/simplify` pass; all 48 phone tests passed before it (2026-12-08); none of it driven. Next: Gabriel drives under the 8; the live game on Netlify needs a fresh deploy to carry it. Left from the review: `groundFor` reading stale passes on a flat place, an open bridge road's first column, and Shift as Clutch kick tripping Sticky Keys. His `roads.json` and `screenLayout.json` edits are still uncommitted.
+`screenLayout.json` (Brake narrower, Handbrake wider). 464 unit tests pass after a `/simplify` pass; all 48 phone tests passed before it (2026-12-08); none of it driven. Next: Gabriel drives under the 8; the live game on Netlify needs a fresh deploy to carry it. Left from the review: `groundFor` reading stale passes on a flat place, an open bridge road's first column, and Shift as Clutch kick tripping Sticky Keys. His `roads.json` and `screenLayout.json` edits were committed in `07dcf3e`.
 
 **How to play, the ask to install, and live on Netlify, 2026-12-07 (no card, `main`, committed as `728d7cc` and
 pushed 2026-12-08; `main` now matches GitHub, so every "not pushed" below is pushed):** Gabriel asked for instructions and to put the game on Netlify. The pause menu has How to play
@@ -58,7 +58,7 @@ the saved car and a speed chart; sliders for the car's weight, tyres, clutch, ge
 Save writes `src/tuning.json` and the game reloads. Tried in the browser pane, Save not pressed. Next drives he
 might want: donut and handbrake turn, drifting the 8, replaying his Recordings.
 
-**Code review fixes to Test drives, 2026-12-05 (no card, `main`, committed 2026-12-08 with the side-by-side page, not pushed):** `/code-review` found 7 faults and
+**Code review fixes to Test drives, 2026-12-05 (no card, `main`, committed 2026-12-08 as `07dcf3e`, not pushed):** `/code-review` found 7 faults and
 Gabriel said fix all. Save now refuses numbers that break the car (zero weight, negative ratios), takes only the
 Tuning's own keys, and no longer undoes a `tuning.json` changed since the page opened. Also fixed: the quick-Save
 figures, a failed test-run start stopping the dev server, the Wheelspin limit hint and the gear sliders' fixed six
