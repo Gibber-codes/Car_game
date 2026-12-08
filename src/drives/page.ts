@@ -32,6 +32,10 @@ export const showDrives = (root: HTMLElement) => {
   let now = base;
   let baseRun: Run = launch(base);
   let run: Run = baseRun;
+  /** This tab, as its Saves are signed, so another Test drives tab knows the save was not its own. */
+  const me = `drives-${Math.random().toString(36).slice(2, 10)}`;
+  /** The file changed from outside this page while numbers here were unsaved. */
+  let stale = false;
 
   root.innerHTML = `
     <section class="section">
@@ -194,11 +198,14 @@ export const showDrives = (root: HTMLElement) => {
         })
         .join("")}</fieldset>`,
     ).join("");
+  // Save waits while a field holds a number it refused: what it would save is not what the page shows.
+  const buttons = () => {
+    $<HTMLButtonElement>("save").disabled = now === base || !!root.querySelector(".drives-knob.is-invalid");
+    $<HTMLButtonElement>("put-back").disabled = now === base;
+  };
   const drawKnobs = () => {
     $("knobs").innerHTML = knobsHtml();
-    const changed = now !== base;
-    $<HTMLButtonElement>("save").disabled = !changed;
-    $<HTMLButtonElement>("put-back").disabled = !changed;
+    buttons();
   };
   let pending = 0;
   const rerun = () => {
@@ -220,15 +227,17 @@ export const showDrives = (root: HTMLElement) => {
     el.setCustomValidity(ok ? "" : `From ${k.limits[0]} to ${k.limits[1]}`);
     el.closest(".drives-knob")!.classList.toggle("is-invalid", !ok);
     $("save-status").textContent = ok ? "" : `${k.name}: from ${k.limits[0]} to ${k.limits[1]}.`;
-    if (!ok) return;
+    if (!ok) return buttons();
     now = withValue(now, k.path, v);
     // Back to every saved number, it is the saved car again.
     if (!changesOf(base, now).length) now = base;
     // The other control of the pair follows; the one being moved keeps its place.
-    for (const other of root.querySelectorAll<HTMLInputElement>(`[data-knob="${el.dataset.knob}"]`)) if (other !== el) other.value = String(other.type === "number" ? num(v) : v);
+    for (const other of root.querySelectorAll<HTMLInputElement>(`[data-knob="${el.dataset.knob}"]`)) if (other !== el) {
+      other.value = String(other.type === "number" ? num(v) : v);
+      other.setCustomValidity("");
+    }
     el.closest(".drives-knob")!.classList.toggle("is-changed", v !== read(base, k.path));
-    $<HTMLButtonElement>("save").disabled = now === base;
-    $<HTMLButtonElement>("put-back").disabled = now === base;
+    buttons();
     rerun();
   });
   $("put-back").addEventListener("click", () => {
@@ -244,11 +253,13 @@ export const showDrives = (root: HTMLElement) => {
     $("save-status").textContent = "Saving…";
     try {
       // Only the knobs changed: the server puts them into the file as it is now, keeping any other change.
-      const res = await fetch("/api/tuning", { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": "drives" }, body: JSON.stringify({ changes: changesOf(base, now) }) });
+      const res = await fetch("/api/tuning", { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": me }, body: JSON.stringify({ changes: changesOf(base, now) }) });
       const out = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) return void ($("save-status").textContent = `Not saved: ${out.error ?? res.status}`);
       // The drive of these numbers, not the last one shown, which a change still waiting to run may not be.
       clearTimeout(pending);
+      // The file had changes from outside this page, which the Save kept: load it whole, so the saved car is the file's.
+      if (stale) return location.reload();
       base = now;
       baseRun = run = launch(now);
       drawKnobs();
@@ -260,11 +271,13 @@ export const showDrives = (root: HTMLElement) => {
     }
   });
 
-  // The file saved by someone else (a hand edit, a pull, another tab): load it, unless numbers here are unsaved.
+  // The file saved by someone else (a hand edit, a pull, another Test drives tab): load it, unless numbers
+  // here are unsaved; then the Save keeps those changes and loads the file after.
   import.meta.hot?.on("tuning:saved", ({ by }: { by: string }) => {
-    if (by === "drives") return;
-    if (now === base) location.reload();
-    else $("save-status").textContent = "tuning.json changed outside this page: Save keeps those changes, but the drive here uses the numbers it opened with until you reload.";
+    if (by === me) return;
+    if (now === base) return location.reload();
+    stale = true;
+    $("save-status").textContent = "tuning.json changed outside this page: Save keeps those changes and then loads them; until then the drive here uses the numbers it opened with.";
   });
 
   drawKnobs();

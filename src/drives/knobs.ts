@@ -81,7 +81,9 @@ export const allowed = (k: Knob, v: number) => Number.isFinite(v) && v >= k.limi
 
 /** A knob's slider: a share 0 to 1, else half to twice the saved number; inside its limits; a two-hundredth of the way a step. */
 export const rangeOf = (k: Knob, saved: number) => {
-  const [lo, hi] = k.share ? [0, 1] : [saved / 2, saved * 2];
+  // A saved number past the limits (a hand edit) is taken at the nearest limit, so the least stays below the most.
+  const s = Math.min(k.limits[1], Math.max(k.limits[0], saved));
+  const [lo, hi] = k.share ? [0, 1] : [s / 2, s * 2];
   const [min, max] = [Math.max(k.limits[0], Math.min(lo, hi)), Math.min(k.limits[1], Math.max(lo, hi))];
   return { min, max, step: (max - min) / 200 };
 };

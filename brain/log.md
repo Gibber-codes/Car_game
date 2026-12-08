@@ -7,6 +7,14 @@ its measures and the chart are on the left and the car's numbers on the right, e
 Save and Put them back held at the top of the numbers. Stacked as before on a narrow screen. Its phone test
 passes; not committed.
 
+Then `/code-review` of everything uncommitted found seven faults, all fixed at his word. Each Test drives tab
+signs its Saves with its own id, so another tab hears of them (all tabs sent "drives" and ignored each other).
+Save waits while a field holds a refused number, and a paired field's refusal is cleared with it. A Save made
+after the file changed outside the page reloads, so the saved car is the file's. A slider's range takes a saved
+number past its limits at the nearest one. The page stacks on a short screen too (a phone held sideways). On the
+Tests page each run keeps its own record, so a child that failed to start can't end the next run. 469 unit tests
+and the five parts phone tests pass; the two-tab Save not tried by hand.
+
 ## 2026-12-08 (no card: the Handbrake, the pull-away and the lean, from three recordings)
 
 08:47: Gabriel slalomed at 38 km/h in 1st and wanted a wobble; the rears never passed 2.7° of slip, held by road

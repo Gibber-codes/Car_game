@@ -47,7 +47,8 @@
 .drives-right .drives-actions h4 { margin: 0; flex-basis: 100%; }
 .drives-right .drives-knobs { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .drives-left .drives-results { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: var(--space-4, 16px); }
-@media (max-width: 900px) {
+/* A phone held sideways is wide but short: stacked too, so neither side is squeezed into a small box. */
+@media (max-width: 900px), (max-height: 600px) {
   .drives-layout { grid-template-columns: 1fr; }
   .drives-left, .drives-right { position: static; max-height: none; overflow: visible; }
 }

@@ -83,6 +83,12 @@ test("the Test drives page plays the Launch, and a heavier car is measured slowe
   const after = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);
   expect(after).toBeGreaterThan(before);
   await expect(page.getByTestId("save")).toBeEnabled();
+  // A refused number in another field: Save waits, since it would not save what the page shows.
+  const grip = page.locator('input[type="number"][data-knob="car.tyre.grip"]');
+  await grip.fill("99");
+  await expect(page.getByTestId("save")).toBeDisabled();
+  await grip.fill("1.05");
+  await expect(page.getByTestId("save")).toBeEnabled();
   await page.getByTestId("put-back").click();
   await expect(page.getByTestId("measures")).not.toContainText("This car");
 });

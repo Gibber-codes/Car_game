@@ -90,29 +90,34 @@ export const testRunner = (): Plugin => {
       kind === "unit"
         ? [path.join(here, "node_modules/vitest/vitest.mjs"), ["run", "--reporter=json", `--outputFile=${out}`, ...paths], {}]
         : [path.join(here, "node_modules/@playwright/test/cli.js"), ["test", "--reporter=json", ...paths], { PLAYWRIGHT_JSON_OUTPUT_NAME: out }];
-    run = { kind, files, startedAt: Date.now(), results: [] };
+    // This run's own record and whether it has ended: a late event from its child never touches a later run.
+    const mine: Run = { kind, files, startedAt: Date.now(), results: [] };
+    run = mine;
+    let ended = false;
     running = true;
     const child = spawn(process.execPath, [cli, ...args], { cwd: here, env: { ...process.env, ...env, FORCE_COLOR: "0" }, stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
     const done = () => {
-      run!.endedAt = Date.now();
-      running = false;
+      ended = true;
+      mine.endedAt = Date.now();
+      if (run === mine) running = false;
       rmSync(tmp, { recursive: true, force: true });
     };
     // A run that could not start says why, and never takes the dev server down with it.
     child.on("error", (error) => {
-      run!.error = `the run could not start: ${error.message}`;
+      if (ended) return;
+      mine.error = `the run could not start: ${error.message}`;
       done();
     });
     child.on("close", () => {
-      if (!running) return;
+      if (ended) return;
       try {
         const report = JSON.parse(readFileSync(out, "utf8"));
-        run!.results = kind === "unit" ? fromVitest(report) : fromPlaywright(report);
-        if (!run!.results.length) run!.error = plain(stderr) || "no tests ran";
+        mine.results = kind === "unit" ? fromVitest(report) : fromPlaywright(report);
+        if (!mine.results.length) mine.error = plain(stderr) || "no tests ran";
       } catch {
-        run!.error = plain(stderr) || "the run gave no report";
+        mine.error = plain(stderr) || "the run gave no report";
       }
       done();
     });
