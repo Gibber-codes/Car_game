@@ -1,10 +1,33 @@
 # Log
 
+## 2026-12-08 (GWS-198, GWS-195: the Voice from the launcher's Dev build)
+
+Gabriel said Record from the phone launcher's Dev build still saved no Voice ("Saved, no voice: needs https").
+The hub over https had already shipped as GWS-196 (the hub at `https://gabesgalleria.tail391988.ts.net:15175`),
+so GWS-195's pull request (hub-kit#59) was closed unmerged, its worktree removed and the dead plain-name
+`tailscale serve` entry dropped. The launcher itself had never been changed: GWS-198 (android-launcher, merged
+to its `main` as `ae06563`) opens a game's Dev build at the PC's https name, its port plus 10000, when that
+answers, and gives the page the microphone once Android allows it. Nothing in this folder changed but the
+notes. Not yet tried on the phone.
+
+## 2026-12-08 (no card, follows DSM-49: a bridge's low end is walled across)
+
+`/code-review` of DSM-49's bridge found three faults (a floor car driving on inside the walled part, a sheer
+step at the low deck edge, the end wall drawn across a floor road) and Gabriel said fix them.
+A bridge's walled low part is now closed across its end as well as its sides: a car come in under the open
+stretches is turned back (`toOpen`, `ahead` and `behind` in `place.ts`), the wall drawn in metre-wide pieces,
+with a gap where a floor road runs through (`track.ts`). A bridge's edge holds a car from 0.3 m up
+(`BRIDGE_FROM`; a banked road's stays 1 m). Concrete road 1 is 7 m wide, wider by the 8's crossing.
+Three new tests in `test/roads.test.ts`; 464 unit tests pass after a `/simplify` pass (one hold height, `holdsFrom`, for the sim and the drawn barriers); all 48 phone tests passed before it. Nothing committed. Left from the review: `groundFor`'s stale
+passes on a flat place, an open bridge road's first column, Shift as Clutch kick and Sticky Keys.
+
 ## 2026-12-07 (no card: How to play, the ask to install, deployed)
 
 Gabriel asked for instructions in the game, then for them to say more of the gears, Handbrake and Clutch
 kick, and for the game to ask to be installed. How to play in the pause menu; the install ask sheet once on a
-phone's first visit. All tests pass; deployed to Netlify with the folder's uncommitted work.
+phone's first visit. All tests pass; deployed to Netlify with the folder's uncommitted work. Committed as
+`728d7cc` and pushed (2026-12-08), which took every earlier commit on `main` to GitHub with it; the Test drives
+review fixes are still uncommitted.
 
 ## 2026-12-05 (no card: commits and code review of Test drives)
 

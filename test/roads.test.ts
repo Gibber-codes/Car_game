@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, type BufferGeometry } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { barriers, BUMPER_DEPTH, bumpers, columns, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
+import { barriers, BARRIER_FROM, BRIDGE_FROM, BUMPER_DEPTH, bumpers, columns, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, isOpen, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
@@ -739,6 +739,75 @@ describe("a bridge (DSM-49)", () => {
     const crossed = withRoads(flat, parseRoads([deck, { name: "under", kind: "concrete", through: [[post.x, -40], [post.x, 40]] }]));
     expect(columns(crossed).some((c) => Math.abs(c.x - post.x) < 3)).toBe(false);
     expect(columns(crossed).length).toBe(posts.length - 1);
+  });
+
+  // A deck that comes down to the floor: open on its columns, then walled, then low enough to step onto.
+  const ramp: Road = { name: "ramp", kind: "asphalt", bridge: true, through: [[-60, 0, { z: 5 }], [0, 0, { z: 5 }], [60, 0, { z: 0 }]] };
+  /** Where the ramp's open stretches give way to its wall: the point, and the way on along the road. */
+  const wallStart = (place: Place) => {
+    const path = place.paths[0]!;
+    const i = path.points.findIndex((_, k) => k > 0 && isOpen(path, k - 1) && !isOpen(path, k));
+    const [x, y] = path.points[i]!, [bx, by] = path.points[i + 1]!;
+    const len = Math.hypot(bx - x, by - y);
+    return { x, y, ux: (bx - x) / len, uy: (by - y) / len };
+  };
+
+  it("is walled across the end of its low part too: a car come in under the columns is turned back, not let inside", () => {
+    const place = withRoads(flat, parseRoads([ramp]));
+    const { x, y, ux, uy } = wallStart(place);
+    for (const across of [0, 4, -4]) {
+      const [px, py] = [x + 0.5 * ux - across * uy, y + 0.5 * uy + across * ux];
+      const hit = pastBarrier(place, px, py, 0, [px - 3 * ux, py - 3 * uy]);
+      expect(hit.depth).toBeCloseTo(0.5, 1);
+      expect(hit.nx * ux + hit.ny * uy).toBeLessThan(-0.9);
+      // Just short of it, under the open stretches, nothing holds the car.
+      expect(pastBarrier(place, px - ux, py - uy, 0, [px - 3 * ux, py - 3 * uy]).depth).toBeLessThan(0);
+    }
+  });
+
+  it("lets a road on the floor through that wall: a car on it is clear, and the wall is drawn with a gap for it", () => {
+    const place = withRoads(flat, parseRoads([ramp]));
+    const { x, y, ux, uy } = wallStart(place);
+    const under: Road = { name: "under", kind: "concrete", through: [[x - 30 * ux, y - 30 * uy], [x + 12 * ux, y + 12 * uy]] };
+    const crossed = withRoads(flat, parseRoads([ramp, under]));
+    expect(pastBarrier(crossed, x + 0.5 * ux, y + 0.5 * uy, 0, [x - 3 * ux, y - 3 * uy]).depth).toBeLessThan(0);
+    /** The end wall's pieces: triangles standing in the plane across the road at the wall's start, by how far across each is. */
+    const endWall = (of: Place) => {
+      const out: number[] = [];
+      makeTrack(of).group.traverse((o) => {
+        const at = (o as Mesh).geometry?.getAttribute("position");
+        if (!at || (o as Mesh).geometry.index) return;
+        for (let k = 0; k + 2 < at.count; k += 3) {
+          const tri = [0, 1, 2].map((c) => [at.getX(k + c), at.getY(k + c), -at.getZ(k + c)] as const);
+          if (tri.every(([px, , py]) => Math.abs((px - x) * ux + (py - y) * uy) < 1e-3) && tri.some(([, h]) => h > 1)) out.push(tri.reduce((sum, [px, , py]) => sum + (-(px - x) * uy + (py - y) * ux) / 3, 0));
+        }
+      });
+      return out;
+    };
+    expect(endWall(place).some((across) => Math.abs(across) < 2)).toBe(true);
+    expect(endWall(crossed).some((across) => Math.abs(across) < 2)).toBe(false);
+    expect(endWall(crossed).some((across) => Math.abs(across) > 5)).toBe(true);
+  });
+
+  it("holds a car at its edge from a kerb's height up, with no bank to climb: on the floor beside it, and up on it", () => {
+    const place = withRoads(flat, parseRoads([ramp]));
+    const path = place.paths[0]!;
+    const i = path.heights!.findIndex((z) => z > 0.5 && z < 0.8);
+    const [x, y] = path.points[i]!, z = path.heights![i]!;
+    const edge = 9 + path.curb, side = path.points[i + 1]![0] > x ? 1 : -1;
+    // On the floor, a corner come within 0.1 m of the edge: stopped short of it, pushed away from the road.
+    const floor = pastBarrier(place, x, y + side * (edge + 0.1), 0, [x, y + side * (edge + 2)]);
+    expect(floor.depth).toBeCloseTo(0.2, 1);
+    expect(floor.ny * side).toBeGreaterThan(0.9);
+    // Up on it, a corner 0.2 m past the edge: held, pushed back onto the road.
+    const up = pastBarrier(place, x, y + side * (edge + 0.2), z, [x, y + side * (edge - 2)]);
+    expect(up.depth).toBeCloseTo(0.2, 1);
+    expect(up.ny * side).toBeLessThan(-0.9);
+    // Lower than a kerb, the deck is stepped onto: nothing holds.
+    const low = path.heights!.findIndex((h, k) => k > i && h < BRIDGE_FROM - 0.1 && h > 0);
+    expect(pastBarrier(place, path.points[low]![0], side * (edge + 0.2), path.heights![low]!, [path.points[low]![0], side * (edge - 2)]).depth).toBeLessThan(0);
+    expect(barriers(place).every((b) => b.heights.every((h) => h >= BRIDGE_FROM))).toBe(true);
+    expect(barriers(place).some((b) => b.heights.some((h) => h < BARRIER_FROM))).toBe(true);
   });
 
   it("is drawn with its columns, in the game and on the plan", () => {

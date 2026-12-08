@@ -21,5 +21,14 @@ So a road may say `"bridge": true`, and the 8 does:
 Why 5 m and not higher: he asked for a little, and the climb from the flat crossing is already about
 1 in 10 at its steepest. Higher needs a longer 8.
 
+**Addendum, 2026-12-08 (no card; fixes Gabriel asked for after `/code-review` of the bridge):**
+
+- The walled low part is closed **across its end** too, where the open stretches begin: before, a car on
+  the floor could drive in under the columns and on inside the walls. A road on the floor still runs
+  through it, in the sim and in what is drawn.
+- A bridge's edge holds a car from **0.3 m** up (`BRIDGE_FROM`), not the metre a banked road needs: it
+  has no bank to climb, so anything higher than a kerb's step is a drop. Lower than that the deck is
+  stepped onto.
+
 Not done: the Chase cam does not know of the deck over a car beneath it, and the Map page cannot turn
 a road into a bridge (it keeps the setting of one that is).

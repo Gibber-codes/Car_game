@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSim, readSim, stepSim, type Controls, type Snapshot, type Tuning } from "../src/parts/car/sim";
 import { emptyLot, theTrack } from "../src/parts/map/drawn";
-import { barriers, BARRIER_FROM, CLEAR, columns, distanceTo, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path } from "../src/parts/map/place";
+import { barriers, BARRIER_FROM, BRIDGE_FROM, CLEAR, columns, distanceTo, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { makeTrack } from "../src/parts/map/track";
 import tuningJson from "../src/tuning.json";
@@ -120,7 +120,8 @@ describe("the Stadium's barriers", () => {
     expect(drawn).toHaveLength(4);
     for (const b of drawn) {
       expect(b.line.length).toBeGreaterThan(60);
-      b.heights.forEach((z) => expect(z).toBeGreaterThanOrEqual(BARRIER_FROM));
+      // A bridge's barrier starts lower than a banked road's: it has no bank beside it.
+      b.heights.forEach((z) => expect(z).toBeGreaterThanOrEqual(BRIDGE_FROM));
     }
     // Two outside, two inside: the inside ones are the shorter.
     expect(drawn.filter((b) => b.line.every(([x, y]) => Math.hypot(Math.abs(x) - 45, y) < 30))).toHaveLength(2);

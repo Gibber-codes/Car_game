@@ -138,15 +138,18 @@ const banks = (place: Place, path: Path) => {
   for (let i = 0; i < (path.closed ? n : n - 1); i++) {
     const j = (i + 1) % n;
     if (path.bridge && isOpen(path, i) !== isOpen(path, (i - 1 + n) % n) && (path.closed || i > 0)) {
-      // The bank's end, across under the road: foot, edge, edge, foot, seen from either side.
+      // The wall across the walled part's end, under the road, in pieces about a metre wide, seen from either
+      // side: a piece over a road on the floor is left out, as the sim lets a car on that road through.
       const [x, y] = path.points[i]!, [ax, ay] = left[i]!;
-      const at = (side: number, foot: boolean) => {
-        const z = Math.max(0, (path.heights?.[i] ?? 0) + side * out(i) * (path.tilts?.[i] ?? 0));
-        const off = side * (out(i) + (foot ? run * z : 0));
-        return [x + ax * off, foot ? 0 : z, -(y + ay * off)];
-      };
-      const a = at(-1, true), b = at(-1, false), c = at(1, false), d = at(1, true);
-      pos.push(...a, ...b, ...c, ...a, ...c, ...d, ...a, ...c, ...b, ...a, ...d, ...c);
+      const pieces = Math.ceil(2 * out(i));
+      const off = (k: number) => -out(i) + (2 * out(i) * k) / pieces;
+      const high = (k: number) => Math.max(0, (path.heights?.[i] ?? 0) + off(k) * (path.tilts?.[i] ?? 0));
+      const at = (k: number, foot: boolean) => [x + ax * off(k), foot ? 0 : high(k), -(y + ay * off(k))];
+      for (let k = 0; k < pieces; k++) {
+        if (roadBelow(place, path, x + ax * off(k + 0.5), y + ay * off(k + 0.5), high(k + 0.5))) continue;
+        const a = at(k, true), b = at(k, false), c = at(k + 1, false), d = at(k + 1, true);
+        pos.push(...a, ...b, ...c, ...a, ...c, ...d, ...a, ...c, ...b, ...a, ...d, ...c);
+      }
     }
     if (isOpen(path, i)) continue;
     for (const side of [1, -1]) {

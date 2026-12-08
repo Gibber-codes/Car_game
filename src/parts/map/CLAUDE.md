@@ -17,7 +17,7 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   its own, a road on the ground cuts through a bank, and nothing lifts or drops it more than `MOST_STEP`:
   DSM-39, DSM-40). A road that leans (`tilts`, DSM-48) is higher on one side: every answer here that speaks of a road's height means the height it has at that spot across it (`byStretch`, `byPath`, `leant`), and a bank falls from the edge's own height. A road may pass over itself, as DSM-43's 8 did at its bridge: each pass of a road by a
   point is answered on its own (stretches more than `ONE_PASS` apart along it are another pass, DSM-43).
-  A path that says `bridge` (DSM-49, decision 0020) has no bank: where its low edge is `CLEAR` up or more (`isOpen`) it stands on `columns` (one under its middle every `COLUMN_GAP` points, none where a road lies on the floor, each solid to a car beneath in `pastBarrier`) and the floor beneath is the floor, to `heightAt`, `groundFor` and `pastBarrier`; lower, its side is a wall at its edge that holds a floor car out. `track.ts` draws the deck's sides and underside and the columns (the mesh named `columns`) and the walls; `plan.ts` a dot for each column (`data-column`). In `roads.json` it is `"bridge": true` on the road; the Map page keeps it but cannot set it.
+  A path that says `bridge` (DSM-49, decision 0020) has no bank: where its low edge is `CLEAR` up or more (`isOpen`) it stands on `columns` (one under its middle every `COLUMN_GAP` points, none where a road lies on the floor, each solid to a car beneath in `pastBarrier`) and the floor beneath is the floor, to `heightAt`, `groundFor` and `pastBarrier`; lower, its side is a wall at its edge that holds a floor car out, closed across its end where the open stretches begin (`toOpen`; a floor road runs through it), and its edge holds a car from `BRIDGE_FROM` (0.3 m) up, not `BARRIER_FROM`. `track.ts` draws the deck's sides and underside and the columns (the mesh named `columns`) and the walls; `plan.ts` a dot for each column (`data-column`). In `roads.json` it is `"bridge": true` on the road; the Map page keeps it but cannot set it.
   No road stores a level. `surfaceAt` takes the car's height the same way, counting
   only roads within `SAME_LEVEL` of it; `groundFor` is where a car is put down (the lowest ground, or
   the nearest to a height); `roadBelow` says a road passes under a spot, the road asked about included where it has come round again. `pastBarrier` takes the car's
@@ -104,7 +104,7 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
 The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
 (`pushOff` in `../car/sim/car.ts`, which passes the car's height and its middle, so a raised road's barriers hold only a car up on it), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
 at; `putDown` at the spawn, whose `z` picks the road where two cross;
-slopes do not pull on the car). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
+slopes pull on the car, decision 0019). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
 `place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is
 the track, and the phone test (`npm run e2e`) drives the car on it from the spawn.
 

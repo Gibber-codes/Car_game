@@ -110,18 +110,41 @@ const file = <T>(grid: Map<string, T[]>, a: Point, b: Point, reach: number, item
 };
 // `reach`, `edge` and `apron` are how far out the road, its grass edge and its apron go at a; `grow` is how
 // much further all three go by b, on a road that widens (less, on one that narrows).
-type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; curb: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number; open: boolean; run: number }[]>;
+type Grid = Map<string, { a: Point; b: Point; reach: number; edge: number; apron: number; grow: number; curb: number; concrete: boolean; za: number; zb: number; ka: number; kb: number; path: number; stretch: number; of: number; open: boolean; run: number; from: number; ahead: number; behind: number }[]>;
 type Stretch = Grid extends Map<string, (infer S)[]> ? S : never;
 /** How far a bank runs out for each metre it drops, beside a raised road. */
 export const BANK_RUN = 1.5;
 /** A road this high, metres, or higher has a barrier along each edge, and its bank is a wall to a car on the ground. */
 export const BARRIER_FROM = 1;
+/** A bridge has no bank to climb, so its edge holds a car from this high, metres: lower, the step onto it is a kerb's. */
+export const BRIDGE_FROM = 0.3;
+/** How high a path's road must stand, metres, for its edge to hold a car: the sim's barriers and the drawn ones go by it. */
+const holdsFrom = (path: Path) => (path.bridge ? BRIDGE_FROM : BARRIER_FROM);
 /** How deep those barriers are, metres: deep enough that a corner thrown at one never comes out the far side. */
 export const BARRIER_DEPTH = 3;
 /** From outside, a car on the bank is stopped this far short of the road's edge at most, metres: the barrier's back. Less where the road is only just BARRIER_FROM up, growing as the road climbs. */
 export const BARRIER_BACK = 1;
 /** The least that back is, metres, where the road is just BARRIER_FROM up. */
 const BARRIER_FACE = 0.3;
+/**
+ * From a bridge's walled stretch `i`, how far along the road its wall ends and the open stretches begin, metres:
+ * going on from the stretch's far end (`step` 1) or back from its near end (-1). Looked for only a few stretches
+ * off, further than any barrier is deep; beyond that, and on any other stretch, infinity.
+ */
+const toOpen = (path: Path, i: number, step: number) => {
+  if (!path.bridge || isOpen(path, i)) return Infinity;
+  const all = stretches(path);
+  let far = 0;
+  for (let k = 1; k <= 2 * BARRIER_DEPTH + 2; k++) {
+    let j = i + step * k;
+    if (path.closed) j = ((j % all.length) + all.length) % all.length;
+    if (!all[j]) return Infinity;
+    if (isOpen(path, j)) return far;
+    const [a, b] = all[j]!;
+    far += Math.hypot(b[0] - a[0], b[1] - a[1]);
+  }
+  return Infinity;
+};
 const grids = new WeakMap<Place, Grid>();
 const gridOf = (place: Place): Grid => {
   let grid = grids.get(place);
@@ -141,7 +164,7 @@ const gridOf = (place: Place): Grid => {
       // Filed by its wider end; a raised stretch reaches as far as the foot of its bank, which a tilt's high edge puts further out.
       const most = Math.max(grow, 0);
       const top = Math.max(za, zb) + (reach + most) * Math.max(Math.abs(ka), Math.abs(kb));
-      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, curb: path.curb, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n, open: isOpen(path, i), run: path.bridge ? 0 : BANK_RUN });
+      file(grid, a, b, Math.max(apron + most, reach + most + BANK_RUN * top) + more, { a, b, reach, edge, apron, grow, curb: path.curb, concrete: path.surface === "concrete", za, zb, ka, kb, path: index, stretch: i, of: n, open: isOpen(path, i), run: path.bridge ? 0 : BANK_RUN, from: holdsFrom(path), ahead: toOpen(path, i, 1), behind: toOpen(path, i, -1) });
     });
   });
   grids.set(place, grid);
@@ -857,17 +880,29 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     const d = Math.hypot(px, py), past = d - s.reach - s.grow * t;
     const pass = passes.find((o) => o.path === s.path && Math.min(Math.abs(o.stretch - s.stretch), s.of - Math.abs(o.stretch - s.stretch)) <= ONE_PASS);
     if (pass && past >= pass.past) continue;
-    const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0, open: false, run: BANK_RUN };
+    const to = pass ?? { path: s.path, stretch: 0, past: 0, z: 0, ux: 0, uy: 0, open: false, run: BANK_RUN, from: BARRIER_FROM, end: Infinity, ex: 0, ey: 0 };
     if (!pass) passes.push(to);
-    (to.open = s.open), (to.run = s.run), (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / (Math.hypot(dx, dy) || 1), s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
+    // Under a bridge's walled part, how far in from the wall across its end the point is, and the way back out to the open floor.
+    const len = Math.hypot(dx, dy) || 1;
+    to.end = Infinity;
+    if (s.ahead < Infinity || s.behind < Infinity) {
+      const on = s.ahead + (1 - t) * len, back = s.behind + t * len, way = (on <= back ? 1 : -1) / len;
+      (to.end = Math.min(on, back)), (to.ex = dx * way), (to.ey = dy * way);
+    }
+    (to.open = s.open), (to.run = s.run), (to.from = s.from), (to.stretch = s.stretch), (to.past = past), (to.z = leant(s.za + (s.zb - s.za) * t, s.ka + (s.kb - s.ka) * t, (dx * py - dy * px) / len, s.reach + s.grow * t)), (to.ux = d > 1e-9 ? px / d : 0), (to.uy = d > 1e-9 ? py / d : 0);
   }
   // The nearest road at the car's own height, and the bank it is deepest in of the roads higher than it.
   let own = Infinity, ownHigh = false, ownZ = 0, ox = 0, oy = 0;
   let solid = { depth: -Infinity, nx: 0, ny: 0, z: 0 };
-  for (const { past, z: zs, ux, uy, open, run } of passes) {
+  for (const { past, z: zs, ux, uy, open, run, from, end, ex, ey } of passes) {
     if (Math.abs(zs - z) <= SAME_LEVEL) {
-      if (past < own) (own = past), (ownHigh = zs >= BARRIER_FROM), (ownZ = zs), (ox = -ux), (oy = -uy);
-    } else if (!open && zs > z && zs >= BARRIER_FROM && zs * run - past > solid.depth) solid = { depth: zs * run - past, nx: ux, ny: uy, z: zs };
+      if (past < own) (own = past), (ownHigh = zs >= from), (ownZ = zs), (ox = -ux), (oy = -uy);
+    } else if (!open && zs > z && zs >= BARRIER_FROM) {
+      // A bridge's walled part is closed across its end too: a car come in under the open stretches is nearer that wall than a side.
+      const side = zs * run - past, across = end < side;
+      const depth = across ? end : side;
+      if (depth > solid.depth) solid = { depth, nx: across ? ex : ux, ny: across ? ey : uy, z: zs };
+    }
   }
   if (own <= 0) return best;
   const edge = { depth: own, nx: ox, ny: oy, z: ownZ };
@@ -882,12 +917,12 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     // nearest its corner may not be the one it is on. (Not told by its height:
     // on a climb a corner up the road is higher than the car.)
     const outside = middle !== undefined && !onRoadAt(place, middle[0], middle[1], z);
-    const back = Math.min(BARRIER_BACK, BARRIER_FACE + (ownZ - BARRIER_FROM) * BANK_RUN);
+    const back = Math.min(BARRIER_BACK, BARRIER_FACE + Math.max(0, ownZ - BARRIER_FROM) * BANK_RUN);
     solid = outside ? { depth: back - own, nx: -ox, ny: -oy, z: ownZ } : edge;
   }
   return solid.depth > best.depth ? { depth: solid.depth, nx: solid.nx, ny: solid.ny } : best;
 };
-const passes: { path: number; stretch: number; past: number; z: number; ux: number; uy: number; open: boolean; run: number }[] = [];
+const passes: { path: number; stretch: number; past: number; z: number; ux: number; uy: number; open: boolean; run: number; from: number; end: number; ex: number; ey: number }[] = [];
 
 /** A column holding a bridge up: where it stands and how high the road's middle is over it, metres. */
 export interface Column {
@@ -945,11 +980,13 @@ export const barriers = (place: Place): Barrier[] =>
     return [1, -1].flatMap((side) => {
       // Each edge at its own height: on a road that leans, one is higher than the road's middle and one lower.
       const heights = middle.map((z, i) => Math.max(0, z + side * off(i) * (path.tilts?.[i] ?? 0)));
-      if (!heights.some((z) => z >= BARRIER_FROM)) return [];
+      // A bridge's edge has no bank beside it, so its barrier starts lower.
+      const from = holdsFrom(path);
+      if (!heights.some((z) => z >= from)) return [];
       const line = offsetLine(path, (i) => side * off(i));
       const outward = line.map(([px, py], i): Point => [(px - path.points[i]![0]) / off(i), (py - path.points[i]![1]) / off(i)]);
       // Just outside the edge: on another road at this height, there is no barrier.
-      const keep = line.map(([px, py], i) => heights[i]! >= BARRIER_FROM && roadsAt(place, path, px + outward[i]![0] * 0.3, py + outward[i]![1] * 0.3, heights[i]!).length === 0);
+      const keep = line.map(([px, py], i) => heights[i]! >= from && roadsAt(place, path, px + outward[i]![0] * 0.3, py + outward[i]![1] * 0.3, heights[i]!).length === 0);
       // Round a closed road a run through its first point is one piece, and an unbroken one comes back to its start.
       const all = line.map((_, i) => i);
       const pieces = keep.every(Boolean) ? [path.closed ? [...all, 0] : all] : runs(all, path.closed, keep);
