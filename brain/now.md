@@ -1,27 +1,42 @@
 # Now
 
-_Updated 2026-12-04._
+_Updated 2026-12-07._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**Curbs and dot widths on the Map page, 2026-12-04 (no card, `main`, not committed):** Gabriel asked for a
+**How to play, the ask to install, and live on Netlify, 2026-12-07 (no card, `main`, committed and pushed
+with `main`):** Gabriel asked for instructions and to put the game on Netlify. The pause menu has How to play
+(the thumbs, gears, Handbrake, Clutch kick, scoring with the curb, the keys). On a phone's first visit where
+the game can be installed, a sheet asks once (Chrome's Install, or the iPhone's Share steps; `shouldAsk` in
+`install.ts`, remembered in `drift-sim.installAsked`). 461 unit and 48 phone tests pass. Deployed to
+https://drift-sim.netlify.app from this folder as it was, so it carries the curbs, the four columns on the right
+pad and the Test drives page, and the Test drives review fixes, still uncommitted below. `npx netlify-cli` failed to install
+through npx here; the CLI was run from an npm install in a scratch folder.
+
+**Curbs and dot widths on the Map page, 2026-12-04 (no card, `main`, committed 2026-12-05 as `b488eb8`):** Gabriel asked for a
 concrete road's width overall and each dot's own, and small curbs on its edges that end the scoring. The
 side pane's Width was already the road's; a picked dot's width is now typed there too (emptied, it follows
 the road). A concrete road's Edges can be "yellow dashes and a curb" (0.5 m). Any wheel on a curb ends the
 Drift and loses its score (`onCurb` in `place.ts`, `stepMeter`'s `kerbed`). Concrete road 1 has the curb.
 The Stadium tests now take the 8 as the first road, not the only one, and check its bridge and columns on
 the 8 alone (a road beneath it is drawn under a bridge and takes away the columns over it). All 454 unit
-tests pass; not tried on the Map page, the phone test not run, not driven.
+tests and all 46 phone tests pass (2026-12-07); not tried on the Map page, not driven.
 
-**Test drives, 2026-12-04 (no card, `main`, not committed):** Gabriel wants to watch the car drive itself
+**Test drives, 2026-12-04 (no card, `main`, committed 2026-12-05 as `e5e97d3`, not pushed; the hub's `server/workspaces.json` rail lines for Test drives and Tests are still uncommitted in gibber-hub):** Gabriel wants to watch the car drive itself
 while he changes it. A **Test drives** page on the rail: the Launch (full Throttle, shifts near the redline,
 15 s on a flat strip) played in 3D, chase or side camera, ¼ to real speed, scrubbed; what it measured against
 the saved car and a speed chart; sliders for the car's weight, tyres, clutch, gearing and the Driver's shifts.
 Save writes `src/tuning.json` and the game reloads. Tried in the browser pane, Save not pressed. Next drives he
 might want: donut and handbrake turn, drifting the 8, replaying his Recordings.
+
+**Code review fixes to Test drives, 2026-12-05 (no card, `main`, not committed):** `/code-review` found 7 faults and
+Gabriel said fix all. Save now refuses numbers that break the car (zero weight, negative ratios), takes only the
+Tuning's own keys, and no longer undoes a `tuning.json` changed since the page opened. Also fixed: the quick-Save
+figures, a failed test-run start stopping the dev server, the Wheelspin limit hint and the gear sliders' fixed six
+gears. 459 unit tests and the Test drives phone test pass; the full phone suite was not rerun.
 
 **The Voice over https, 2026-12-03 (GWS-195, in the hub's kit, not merged):** the Voice works on the phone
 and the computer at the game's own https page, `https://gabesgalleria.tail391988.ts.net:15211`
@@ -31,12 +46,12 @@ itself broke the plain http address). The hub at that name needs branch `GWS-195
 branch's hub on port 5998. The phone launcher's Dev build opens plain http, so Record there saves no Voice;
 the hub's other session is changing the launcher.
 
-**The Tests page, 2026-12-04 (no card, `main`, not committed):** Tests is on Drift Sim's rail in the hub
+**The Tests page, 2026-12-04 (no card, `main`, committed 2026-12-05 as `399d7f5`):** Tests is on Drift Sim's rail in the hub
 (`gibber-hub/server/workspaces.json`): Gabriel runs the unit tests or the phone tests, all or one file, and
 reads each one, failures in full, to tell Claude what to change. Tried in the browser pane: the unit tests
 ran (3 failures, the Map's new road in `roads.json`). The phone tests have not been run from it yet.
 
-**Four columns on the right pad, 2026-12-04 (no card, `main`, not committed):** Gabriel asked for the Brake
+**Four columns on the right pad, 2026-12-04 (no card, `main`, committed 2026-12-05 as `10efebd`):** Gabriel asked for the Brake
 in the right column: the right pad is now Brake, Clutch kick, Throttle, Handbrake, and ◀ and ▶ fill the
 left pad ([decision 0021](decisions/0021-four-columns-on-the-right-pad.md)). The "Brake with the steering"
 setting and the Brake that steered are gone. Unit tests for the HUD and all 45 phone tests pass; not tried on

@@ -79,6 +79,17 @@
 .drift-meter small { opacity: .75; font-size: 14px; }
 .sheet { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; background: rgba(0, 0, 0, .55); }
 .sheet[hidden] { display: none; }
+/* The ask to install: a short sheet, its Not now a quiet second choice. */
+.install-ask > div { max-width: min(380px, 92vw); text-align: center; }
+.install-ask h2, .install-ask p { margin: 0; }
+.install-ask p { font-size: 15px; line-height: 1.4; }
+.install-ask [hidden] { display: none; }
+.sheet button.quiet { background: transparent; color: #cfd6e4; }
+/* How to play: text to read, so it scrolls on a short phone screen. */
+.how-to-play > div { max-width: min(560px, 92vw); max-height: 90vh; overflow-y: auto; gap: 8px; font-size: 14px; line-height: 1.4; }
+.how-to-play h2, .how-to-play h3, .how-to-play p, .how-to-play ul { margin: 0; }
+.how-to-play h3 { font-size: 15px; margin-top: 6px; }
+.how-to-play ul { padding-left: 18px; }
 .sheet > div { background: #1a1d24; border-radius: 16px; padding: 18px 22px; min-width: 260px; display: grid; gap: 14px; }
 .sheet label { display: flex; max-width: 340px; align-items: center; gap: 10px; font-size: 17px; }
 .sheet input { width: 22px; height: 22px; flex: none; }

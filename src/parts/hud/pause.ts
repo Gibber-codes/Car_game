@@ -8,6 +8,10 @@ export interface PauseParts {
   settings: HTMLElement;
   sheet: HTMLElement;
   closeSettings: HTMLElement;
+  /** How to play, and its sheet, opened from the menu like Settings. */
+  help?: HTMLElement;
+  helpSheet?: HTMLElement;
+  closeHelp?: HTMLElement;
 }
 
 /**
@@ -21,6 +25,7 @@ export const createPause = (p: PauseParts, on: { reset: () => void; record?: () 
     paused = now;
     p.menu.hidden = !now;
     if (!now) p.sheet.hidden = true;
+    if (!now && p.helpSheet) p.helpSheet.hidden = true;
     on.changed?.(now);
   };
   // On the touch itself, not a click: a phone sends no click while another finger is down, as on Throttle.
@@ -41,6 +46,14 @@ export const createPause = (p: PauseParts, on: { reset: () => void; record?: () 
   });
   p.closeSettings.addEventListener("click", () => {
     p.sheet.hidden = true;
+    p.menu.hidden = !paused;
+  });
+  p.help?.addEventListener("click", () => {
+    p.menu.hidden = true;
+    p.helpSheet!.hidden = false;
+  });
+  p.closeHelp?.addEventListener("click", () => {
+    p.helpSheet!.hidden = true;
     p.menu.hidden = !paused;
   });
   if (on.keys !== false)

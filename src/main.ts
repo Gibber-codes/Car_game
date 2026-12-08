@@ -24,7 +24,7 @@ import.meta.hot?.on("tuning:saved", () => location.reload());
 stopZoom();
 lockLandscapeOnFirstTouch();
 const hud = mountHud(document.body);
-setUpInstall(hud.install);
+setUpInstall(hud.install, hud.installAsk);
 stayAwake();
 
 const renderer = new WebGLRenderer({ antialias: true });

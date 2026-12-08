@@ -1,5 +1,18 @@
 # Log
 
+## 2026-12-07 (no card: How to play, the ask to install, deployed)
+
+Gabriel asked for instructions in the game, then for them to say more of the gears, Handbrake and Clutch
+kick, and for the game to ask to be installed. How to play in the pause menu; the install ask sheet once on a
+phone's first visit. All tests pass; deployed to Netlify with the folder's uncommitted work.
+
+## 2026-12-05 (no card: commits and code review of Test drives)
+
+Gabriel had the work committed in four commits (`b488eb8`, `10efebd`, `399d7f5`, `e5e97d3`; not pushed; the hub's
+two rail lines are still uncommitted in gibber-hub). `/code-review` found 7 faults in the Tests page and the Test
+drives Save; all fixed in the working tree (`tuningSave.ts`, `src/drives/knobs.ts`, `testRunner.ts`,
+`src/tuningText.ts`), not yet committed.
+
 ## 2026-12-04 (no card: curbs that end a Drift)
 
 Gabriel asked to set a concrete road's width and each dot's own on the Map page, and for small curbs that end

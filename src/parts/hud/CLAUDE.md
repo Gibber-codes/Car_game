@@ -22,7 +22,8 @@ What is drawn over the game and what the player presses.
   `test/thumb.test.ts` holds it.
 - `pause.ts`: the pause menu (DSM-38): the pause button, or Esc, opens it and the game freezes
   (`main.ts` stops stepping, recording, the Voice and sound while `paused()`); Resume, Reset car and Record go back
-  to the game, Settings opens the Settings sheet, whose Close goes back to the menu. The HUD page opens it
+  to the game, Settings opens the Settings sheet, whose Close goes back to the menu, and How to play opens
+  its sheet (the controls and the scoring, written in `hud.ts`), whose Back does the same. The HUD page opens it
   too, without Esc, which is the editor's. Tried by `e2e/phone.spec.ts`.
 - `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off
   by dotted lines, the Throttle in its three bands; in the game they are invisible, and `controls.ts` lights the Section (or band) under each finger (`.lit`, at `--fx`, `--fy`). `mountHud` puts

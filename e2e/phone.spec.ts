@@ -630,6 +630,37 @@ test("Reset car, Record and Settings are in the pause menu, not on the screen", 
   await expect(page.getByTestId("settings-sheet")).toBeHidden();
 });
 
+test.describe("on an iPhone", () => {
+  test.use({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1" });
+
+  test("the first visit asks to install the game, with the Share steps, and Not now is remembered", async ({ page }) => {
+    await page.goto("/");
+    const ask = page.getByTestId("install-ask");
+    await expect(ask).toBeVisible();
+    await expect(page.getByTestId("install-ask-ios")).toBeVisible();
+    await expect(page.getByTestId("install-ask-install")).toBeHidden();
+    await page.getByTestId("install-ask-later").click();
+    await expect(ask).toBeHidden();
+    await page.reload();
+    await page.waitForTimeout(500);
+    await expect(ask).toBeHidden();
+  });
+});
+
+test("How to play is in the pause menu, says a curb ends a Drift, and Back returns to the menu", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("how-to-play-sheet")).toBeHidden();
+  await openPause(page);
+  await page.getByTestId("how-to-play").click();
+  const sheet = page.getByTestId("how-to-play-sheet");
+  await expect(sheet).toBeVisible();
+  await expect(page.getByTestId("pause-menu")).toBeHidden();
+  await expect(sheet).toContainText("curb");
+  await page.getByTestId("close-how-to-play").click();
+  await expect(sheet).toBeHidden();
+  await expect(page.getByTestId("pause-menu")).toBeVisible();
+});
+
 test("the pedals at the bottom show the Gas and the Handbrake as they are pressed, and the clutch out at a standstill", async ({ page }) => {
   await page.goto("/");
   const down = (pedal: string) => page.locator(`[data-pedal="${pedal}"]`).getAttribute("data-down").then(Number);

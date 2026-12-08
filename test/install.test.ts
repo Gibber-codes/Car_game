@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { installWay } from "../src/install";
+import { installWay, shouldAsk } from "../src/install";
 import { swSource } from "../serviceWorker";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
@@ -24,5 +24,17 @@ describe("the service worker", () => {
     const sw = swSource(["/", "/assets/main-abc.js"], "v1");
     expect(sw).toContain('const CACHE = "drift-sim-v1"');
     expect(sw).toContain('["/","/assets/main-abc.js"]');
+  });
+});
+
+describe("asking to install", () => {
+  it("asks once, on a phone that can install the game", () => {
+    expect(shouldAsk("prompt", false, 5)).toBe(true);
+    expect(shouldAsk("ios", false, 5)).toBe(true);
+  });
+  it("never asks again once answered, where it cannot install, or with no touch screen", () => {
+    expect(shouldAsk("prompt", true, 5)).toBe(false);
+    expect(shouldAsk("none", false, 5)).toBe(false);
+    expect(shouldAsk("prompt", false, 0)).toBe(false);
   });
 });

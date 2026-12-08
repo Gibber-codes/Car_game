@@ -66,7 +66,8 @@ Shared by every part, in `src/`:
 - `noZoom.ts`: stops the page zooming on a phone (a pinch from two thumbs on the buttons, a quick
   second tap, a long press's menu), which iOS Safari allows whatever the viewport tag says.
 - `install.ts`: the game on the home screen: registers the service worker, the Install row in
-  Settings (Chrome's prompt, or the iPhone's Share then Add to Home Screen), and keeps the screen on.
+  Settings (Chrome's prompt, or the iPhone's Share then Add to Home Screen), the sheet that asks once on a
+  phone's first visit (`shouldAsk`), and keeps the screen on.
   `serviceWorker.ts` (beside `vite.config.ts`) writes `sw.js` into the build, keeping every file
   so the installed game plays with no signal; the icons are in `public/`.
 - `tuning.json`: every number (the Tuning), first guesses until tuned.

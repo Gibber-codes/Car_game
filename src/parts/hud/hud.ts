@@ -52,6 +52,54 @@ const MARKUP = `
       <button type="button" data-testid="reset">Reset car</button>
       <button type="button" class="record" data-testid="record">Record</button>
       <button type="button" data-testid="settings">Settings</button>
+      <button type="button" data-testid="how-to-play">How to play</button>
+    </div>
+  </div>
+  <div class="sheet install-ask" data-testid="install-ask" hidden>
+    <div>
+      <h2>Get the game</h2>
+      <p>Put Drift Sim on your home screen: it opens full screen and plays with no signal.</p>
+      <button type="button" data-testid="install-ask-install">Install the game</button>
+      <p data-testid="install-ask-ios">Tap Share <span aria-hidden="true">⎋</span>, then <b>Add to Home Screen</b>.</p>
+      <button type="button" class="quiet" data-testid="install-ask-later">Not now</button>
+    </div>
+  </div>
+  <div class="sheet how-to-play" data-testid="how-to-play-sheet" hidden>
+    <div>
+      <h2>How to play</h2>
+      <p>Hold the car sideways round the Stadium. The further sideways and the faster, the more a Drift scores.</p>
+      <h3>Thumbs</h3>
+      <ul>
+        <li><b>Left thumb:</b> ◀ and ▶ steer.</li>
+        <li><b>Right thumb:</b> Brake, Clutch kick, Throttle and Handbrake, side by side. Slide between them without lifting.</li>
+        <li><b>Throttle and Brake</b> push harder the higher your thumb is on them. Brake held at a stop reverses (see Gears).</li>
+      </ul>
+      <h3>Gears</h3>
+      <ul>
+        <li>The gear is shown beside the speed. With <b>Manual gears</b> on (Settings, on at first), flick a thumb up or down on the steering and lift to change up or down; E and Q on a keyboard.</li>
+        <li>With Manual gears off, the car changes gear itself.</li>
+        <li>Hold Brake at a standstill for a moment and the gear shows R: keep holding Brake to back up, and Throttle to stop. Throttle at a standstill goes forward again.</li>
+      </ul>
+      <h3>Handbrake</h3>
+      <ul>
+        <li>Locks the rear wheels, and holds the clutch out while it is held so the engine keeps revving.</li>
+        <li>Pull it going into a corner to swing the back out, then let go and catch the slide with the steering and Throttle.</li>
+      </ul>
+      <h3>Clutch kick</h3>
+      <ul>
+        <li>Hold it and the clutch dips: the engine revs free, higher the higher your thumb is on it.</li>
+        <li>Slide your thumb down onto Throttle and the clutch snaps back in: the jolt of revs spins the rear wheels and kicks the back out into a Drift, or keeps one going when it runs out of steam.</li>
+        <li>Lift off without sliding and the kick just ends, with no Throttle.</li>
+      </ul>
+      <h3>Scoring</h3>
+      <ul>
+        <li>A Drift starts once you are sideways and quick; the meter at the top shows its angle, speed and score.</li>
+        <li>It ends when you straighten up or slow down. A spin, or <b>any wheel on a red and white curb</b>, ends it and loses the score.</li>
+        <li>After a spin or a curb, drive straight for a moment before the next Drift can start.</li>
+      </ul>
+      <h3>Keys</h3>
+      <p>W A S D or the arrows drive, Space the Handbrake, Shift or C the Clutch kick, E and Q change gear, R resets the car, Esc pauses.</p>
+      <button type="button" data-testid="close-how-to-play">Back</button>
     </div>
   </div>
   <div class="sheet" data-testid="settings-sheet" hidden>
@@ -129,6 +177,9 @@ export const mountHud = (root: HTMLElement) => {
     settings: el("settings"),
     sheet: el("settings-sheet"),
     closeSettings: el("close-settings"),
+    help: el("how-to-play"),
+    helpSheet: el("how-to-play-sheet"),
+    closeHelp: el("close-how-to-play"),
   };
   const gauges: GaugeParts = {
     speed: el("speed"),
@@ -150,5 +201,7 @@ export const mountHud = (root: HTMLElement) => {
     sound: el<HTMLInputElement>("sound"),
     record: el("record"),
     install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
+    /** The sheet that asks once, on a phone's first visit, to install the game. */
+    installAsk: { sheet: el("install-ask"), install: el("install-ask-install"), ios: el("install-ask-ios"), later: el("install-ask-later") },
   };
 };
