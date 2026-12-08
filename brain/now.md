@@ -7,7 +7,7 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
-**A bridge's low end is walled across, 2026-12-08 (no card, follows DSM-49; `main`, not committed):** `/code-review`
+**A bridge's low end is walled across, 2026-12-08 (no card, follows DSM-49; `main`, committed as `48eb33a` and pushed):** `/code-review`
 of the bridge found three faults and Gabriel said fix them. The low, walled
 part of a bridge is now closed across its end too: a car on the floor that drives in under the open stretches
 is pushed back out, where before only the sides held it. The wall is drawn in pieces about a metre wide, and a
@@ -15,7 +15,7 @@ piece over a road on the floor is left out, as the sim lets a car on that road t
 a car, and has its barrier, from 0.3 m up (`BRIDGE_FROM`; a banked road's stays 1 m), so the 8's low climbs
 are no longer stepped off ([decision 0020](decisions/0020-the-8-is-a-bridge.md)'s addendum). Concrete road 1
 is 7 m wide and widens to 9.5 m by the 8's crossing; the right pad's columns were also re-sized in
-`screenLayout.json` (Brake narrower, Handbrake wider). 464 unit tests pass after a `/simplify` pass; all 48 phone tests passed before it (2026-12-08); none of it driven. Next: commit it with the Test drives review fixes below, and Gabriel drives under the 8.
+`screenLayout.json` (Brake narrower, Handbrake wider). 464 unit tests pass after a `/simplify` pass; all 48 phone tests passed before it (2026-12-08); none of it driven. Next: Gabriel drives under the 8; the live game on Netlify needs a fresh deploy to carry it. Left from the review: `groundFor` reading stale passes on a flat place, an open bridge road's first column, and Shift as Clutch kick tripping Sticky Keys. The Test drives review fixes below, and his `roads.json` and `screenLayout.json` edits, are still uncommitted.
 
 **How to play, the ask to install, and live on Netlify, 2026-12-07 (no card, `main`, committed as `728d7cc` and
 pushed 2026-12-08; `main` now matches GitHub, so every "not pushed" below is pushed):** Gabriel asked for instructions and to put the game on Netlify. The pause menu has How to play

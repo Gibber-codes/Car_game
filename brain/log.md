@@ -18,7 +18,7 @@ A bridge's walled low part is now closed across its end as well as its sides: a 
 stretches is turned back (`toOpen`, `ahead` and `behind` in `place.ts`), the wall drawn in metre-wide pieces,
 with a gap where a floor road runs through (`track.ts`). A bridge's edge holds a car from 0.3 m up
 (`BRIDGE_FROM`; a banked road's stays 1 m). Concrete road 1 is 7 m wide, wider by the 8's crossing.
-Three new tests in `test/roads.test.ts`; 464 unit tests pass after a `/simplify` pass (one hold height, `holdsFrom`, for the sim and the drawn barriers); all 48 phone tests passed before it. Nothing committed. Left from the review: `groundFor`'s stale
+Three new tests in `test/roads.test.ts`; 464 unit tests pass after a `/simplify` pass (one hold height, `holdsFrom`, for the sim and the drawn barriers); all 48 phone tests passed before it. Committed as `48eb33a` and pushed; Netlify not redeployed. Left from the review: `groundFor`'s stale
 passes on a flat place, an open bridge road's first column, Shift as Clutch kick and Sticky Keys.
 
 ## 2026-12-07 (no card: How to play, the ask to install, deployed)
