@@ -1,5 +1,26 @@
 # Log
 
+## 2026-12-08 (no card: the Test drives page side by side)
+
+Gabriel had to scroll down past the drive to change a number. Now, on a screen wider than 900 px, the drive,
+its measures and the chart are on the left and the car's numbers on the right, each scrolling on its own, with
+Save and Put them back held at the top of the numbers. Stacked as before on a narrow screen. Its phone test
+passes; not committed.
+
+## 2026-12-08 (no card: the Handbrake, the pull-away and the lean, from three recordings)
+
+08:47: Gabriel slalomed at 38 km/h in 1st and wanted a wobble; the rears never passed 2.7° of slip, held by road
+grip, and his 0.5 s flicks were too slow for a Feint: `feintSeconds` 0.7. Road grip 1.1 was tried; replaying the
+08:55 drive through the sim (its Tuning and controls from the spawn matched the recording to 0.4 m after 40 s)
+showed it caused a slide he didn't want, so it is back at 1.15. A drive that starts mid-way, or a long slide,
+replays only a few seconds before it drifts apart. 08:58: with the Handbrake held and the wheel let go,
+self-aligning steer counter-steered the swing away; now the wheel goes to centre (`driver.ts`). Stood on the
+Handbrake on Low, the revs are held at `launchRpm`, so let go it pulls away cleanly. `LEAN` doubled. Two new
+tests and one reworked (the Handbrake let go onto Low now starts rolling). The 21 older recordings went to the
+Recycle Bin; `tools/hear.py` still fails on an empty `.webm`. Then the Brake in a slide: Anti-lock off on the
+fronts made no difference, as the rears locked first and kept the car turning; with all the braking on the fronts
+once the rears are let loose, the car straightens (0018's addendum, one new test).
+
 ## 2026-12-08 (GWS-198, GWS-195: the Voice from the launcher's Dev build)
 
 Gabriel said Record from the phone launcher's Dev build still saved no Voice ("Saved, no voice: needs https").

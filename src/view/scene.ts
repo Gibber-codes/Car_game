@@ -26,9 +26,10 @@ const CHASE = tuning.chase;
 /**
  * How far the body leans on its springs, radians per m/s² of the car's acceleration: it rolls away from
  * a turn and squats under Throttle, dives under Brake, so the car is seen to carry its weight (decision 0012).
- * About 3° of roll and 1.5° of pitch at 1 g, as a road car's; at most `LEAN.most`.
+ * About 6° of roll and 3° of pitch at 1 g, twice a road car's, so it reads from the Chase cam (Gabriel's
+ * recording, 2026-12-08: "I should have more weight transfer, at least more of a visual indicator"); at most `LEAN.most`.
  */
-export const LEAN = { roll: 0.0055, pitch: 0.0028, most: 0.09 };
+export const LEAN = { roll: 0.011, pitch: 0.0056, most: 0.12 };
 
 /** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y, z) becomes (x, z, -y). */
 const toThree = (o: Object3D, x: number, y: number, yaw: number, z = 0) => {

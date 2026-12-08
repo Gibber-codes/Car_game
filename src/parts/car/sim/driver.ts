@@ -146,7 +146,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // free and any Throttle would reach the limiter, so the Driver revs it to a ceiling set by the band:
   // it settles at about 4,300 rpm on Low and 5,500 on Mid, and the limiter on High.
   const freeOpen = kick ? kickOpen : drivePedal;
-  const freeCap = engine.idleRpm + (engine.redlineRpm - engine.idleRpm) * Math.sqrt(clamp01(freeOpen));
+  // Standing on the Handbrake on a light Throttle, only to launchRpm, so let go it pulls away as from rest
+  // (Gabriel's recording, 2026-12-08: held at 4,300 rpm, the clutch snapped in there and the rears spun).
+  const standing = stopped && c.handbrake > 0.5 && !kick && light;
+  const freeCap = standing ? d.launchRpm : engine.idleRpm + (engine.redlineRpm - engine.idleRpm) * Math.sqrt(clamp01(freeOpen));
   const free = (kick || c.handbrake > 0.5) && freeOpen < 1 ? clamp01((freeCap - rpm) / LOW_EASE) : freeOpen;
   // Driving on grip, the Brake shuts the Throttle, as a road car's brake override does: on the phone the
   // Throttle thumb stays down while the other brakes, and the engine pushed against the brakes so the car
@@ -159,7 +162,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);
   // Let go, the wheel goes where self-aligning steer puts it. Back toward centre, or toward the side
   // the back slides to, it turns at the return rate, quick enough that the front wheels' own 2x is felt.
-  const align = selfAlign(d.helps, car, seen);
+  // Not while the Handbrake is held: it is pulled to swing the back out, and on the phone the steering thumb
+  // is often off the wheel as it is, so the wheel goes back to centre (Gabriel's recording, 2026-12-08: the
+  // fronts counter-steered 30° against the swing, "it should be spinning out my back end").
+  const align = c.handbrake > 0.5 ? { to: 0, rate: 1 } : selfAlign(d.helps, car, seen);
   const steerTo = steerIn === 0 ? align.to : steerIn;
   const slide = slideOf(car, seen);
   const fast = steerIn === 0 || Math.sign(steerIn) !== Math.sign(was.steer) || (slide !== 0 && Math.sign(steerTo - was.steer) === slide);

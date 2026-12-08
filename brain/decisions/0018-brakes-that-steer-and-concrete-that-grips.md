@@ -33,6 +33,18 @@ coming round (yaw rate 0.44 rad/s, was 0).
 - **An open diff** (0.94 g, 12.2 m on concrete): the locked diff (0002) costs about a tenth of the
   cornering on grip, but it is what holds a Drift.
 
+## Addendum, 2026-12-08: in a slide the Player let loose, the fronts lock
+
+Gabriel's recording `2026-12-08_08-58-18`: "when the front tires lock up, they lose all their grip and then the
+front would kind of slide back to the up straight", and he said he meant the Brake. Once the Player has let the
+rears loose (`Driven.freed`, the same signal that takes road grip off), the Brake works on the fronts only, as in
+the Line lock, and without Anti-lock: the fronts lock, stop steering, and the still-rolling rears pull the car
+straight. In a held slide with the wheel over, braking stops it rotating at about 24°, where lifting spins it
+past 50°. Braking on grip, the case above, is unchanged.
+
+Why the rears too: with the old bias the rears locked first in a slide (they are already past their grip), and
+locked rears keep a car rotating however the fronts are, so Anti-lock off on the fronts alone made no difference.
+
 ## Open
 
 - Does braking against the Throttle on grip (before the rears are loose) matter to anyone? It is gone.

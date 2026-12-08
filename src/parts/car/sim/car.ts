@@ -190,6 +190,8 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
 
   const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront), forward, left - b.yawRate * toRear, h);
   const r = car.wheelRadius;
+  // The Player has let the rears loose (a Clutch kick, the Handbrake, a Feint, the Line lock): the Driver's road grip is off.
+  const letLoose = c.freed > 0;
 
   // Each tyre's place on the ground and how fast it moves along and across itself.
   const tyres = {} as Record<WheelName, { along: number; across: number; dc: number; ds: number; surface: Surface; grip: number; hold: number; fx: (s: number) => number }>;
@@ -206,8 +208,9 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, b.wheels[name].z);
     // The rears also take the Driver's road grip (decision 0014), until the Player lets them loose.
     const grip = (surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip) * (isFront ? 1 : c.rearGrip);
-    // With the Line lock all the braking is on the fronts, so the rears are free to spin.
-    const service = c.lineLock
+    // With the Line lock all the braking is on the fronts, so the rears are free to spin; so it is in a slide
+    // the Player let loose, so the fronts lock and the still-rolling rears pull the car straight.
+    const service = c.lineLock || letLoose
       ? isFront ? (c.brake * car.brakeNm) / 2 : 0
       : (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
     const hand = isFront ? 0 : c.handbrake * car.handbrakeNm;
@@ -230,9 +233,11 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     spin[name] = settleSpin(b.spin[name], 0, t.hold, car.wheelInertia, h, r, t.fx);
     // Anti-lock: on the Brake a front wheel is let slip no more than absSlip, so it still steers. The
     // brake is eased, never the wheel pushed: it turns no faster than it would with the brake let go.
-    // Not under clampSpeed, where a wheel must be held to stop the car, nor in the Line lock.
+    // Not under clampSpeed, where a wheel must be held to stop the car, nor in the Line lock, nor in a slide
+    // the Player let loose: there the fronts lock and the car straightens (Gabriel's recording, 2026-12-08:
+    // "when the front tires lock up, they lose all their grip and then the front would kind of slide back").
     const least = (t.along * (1 - car.absSlip)) / r;
-    if (car.absSlip > 0 && c.brake > 0 && !c.lineLock && t.along > car.tyre.clampSpeed && spin[name] < least)
+    if (car.absSlip > 0 && c.brake > 0 && !c.lineLock && !letLoose && t.along > car.tyre.clampSpeed && spin[name] < least)
       spin[name] = Math.min(least, settleSpin(b.spin[name], 0, car.rollingResistance * load[name] * r, car.wheelInertia, h, r, t.fx));
   }
   /** The rear wheels' spins this substep under a drive torque, with a flywheel's inertia added to them. */

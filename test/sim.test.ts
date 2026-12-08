@@ -721,6 +721,43 @@ describe("the handbrake", () => {
     const turning = drive({ steer: 1 }, 1);
     expect(pulled.yawRate).toBeGreaterThan(turning.yawRate * 1.15);
   });
+
+  it("pulled at speed with the wheel let go, the Handbrake still swings the back out: the fronts go to centre, not counter-steer", () => {
+    // Gabriel's recording of 2026-12-08, "it should be spinning out my back end": on the phone his steering
+    // thumb was off the wheel as he pulled it, and self-aligning steer turned the fronts 30° against the swing.
+    const run = script((t) => (t < 0.6 ? { steer: 1, throttle: 1 } : { handbrake: 1, throttle: 1 }), 1.5, 18);
+    const deg = Math.PI / 180;
+    // Before the spin guard's 45° the wheel is the Player's; past it the guard takes a share toward the slide.
+    expect(Math.abs(run[Math.round(1.2 * 120)]!.steerAngle)).toBeLessThan(2 * deg);
+    const end = run.at(-1)!;
+    expect(Math.abs(Math.atan2(end.velocity.left, end.velocity.forward))).toBeGreaterThan(45 * deg);
+  });
+
+  it("in a slide the Player let loose, the Brake locks the fronts and they stop steering: the car straightens where lifting spins it", () => {
+    // Gabriel's recording of 2026-12-08: "when the front tires lock up, they lose all their grip and then the
+    // front would kind of slide back to straight". On grip the fronts keep their Anti-lock (decision 0018).
+    const deg = Math.PI / 180;
+    const slide = (t: number) => (t < 0.6 ? { steer: 1, throttle: 1 } : t < 0.85 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.6 ? { steer: -1, throttle: 0.6 } : null);
+    const braked = script((t) => slide(t) ?? { steer: -1, brake: 1 }, 2.8, 18);
+    const lifted = script((t) => slide(t) ?? { steer: -1 }, 2.8, 18);
+    const bodySlip = (s: (typeof braked)[number]) => Math.abs(Math.atan2(s.velocity.left, s.velocity.forward));
+    expect(braked.at(-1)!.wheels.frontLeft.slipRatio).toBeLessThan(-0.9);
+    expect(Math.abs(braked.at(-1)!.yawRate)).toBeLessThan(0.4);
+    expect(bodySlip(braked.at(-1)!)).toBeLessThan(30 * deg);
+    expect(bodySlip(lifted.at(-1)!)).toBeGreaterThan(50 * deg);
+  });
+
+  it("stopped on the Handbrake with a light Throttle, let go it pulls away as cleanly as from rest: the rears barely spin", () => {
+    // Gabriel's recording of 2026-12-08, "it's hard to start sometimes": the Handbrake held the engine at
+    // about 4,300 rpm while he stood, and let go the clutch snapped in there, spinning the rears 4 to 7 times
+    // the road's speed.
+    const rearSpin = (run: ReturnType<typeof script>) =>
+      Math.max(...run.filter((s) => s.speed > 1).map((s) => Math.max(s.wheels.rearLeft.slipRatio, s.wheels.rearRight.slipRatio)));
+    const fromRest = script(() => ({ throttle: 0.3 }), 2, 0);
+    const afterStop = script((t) => (t < 3 ? { handbrake: 1, throttle: 0.3 } : { throttle: 0.3 }), 5, 6).slice(3 * 120);
+    expect(afterStop[0]!.speed).toBeLessThan(0.3);
+    expect(rearSpin(afterStop)).toBeLessThan(Math.max(0.5, rearSpin(fromRest) * 1.5));
+  });
 });
 
 describe("frame rate", () => {
@@ -1342,10 +1379,19 @@ describe("a road car's grip until the Player breaks it loose (decision 0012)", (
 
   it("let go of the Handbrake onto Low, the clutch comes back in over about a fifth of a second, not at once", () => {
     // The same recording: "Check in on the clutch. See if it can release slower." It was in within 0.09 s.
-    const run = script((t) => ({ manualGears: true, handbrake: t < 1 ? 1 : 0, throttle: 0.3 }), 2, 0);
-    const inAt = run.slice(at(1)).findIndex((s) => s.engine.clutch >= 0.99) / 120;
+    // Rolling: standing still, the Handbrake holds the revs at launchRpm and let go is a pull-away, the
+    // clutch slipped there (Gabriel's recording, 2026-12-08, "it's hard to start sometimes").
+    const run = script((t) => ({ manualGears: true, handbrake: t < 0.3 ? 1 : 0, throttle: 0.3 }), 1.3, 12);
+    expect(run[at(0.3) - 1]!.speed).toBeGreaterThan(1);
+    const inAt = run.slice(at(0.3)).findIndex((s) => s.engine.clutch >= 0.99) / 120;
     expect(inAt).toBeGreaterThan(0.15);
     expect(inAt).toBeLessThan(0.3);
+  });
+
+  it("stood on the Handbrake on Low, let go the clutch comes in gradually and the car pulls away", () => {
+    const run = script((t) => ({ manualGears: true, handbrake: t < 1 ? 1 : 0, throttle: 0.3 }), 2.5, 0);
+    expect(run[at(1.05)]!.engine.clutch).toBeLessThan(0.6);
+    expect(run.at(-1)!.speed).toBeGreaterThan(2);
   });
 
   it("on Low in a tall gear the clutch stays right out and the engine pulls: the launch hold is only for pulling away", () => {

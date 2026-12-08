@@ -7,6 +7,21 @@ cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Test drives side by side, 2026-12-08 (no card, `main`, not committed):** the car's numbers sit to the right of
+the drive, each side scrolling on its own, so a change is made with the drive in view (stacked under 900 px).
+
+**The Handbrake swings the back out, 2026-12-08 (no card, `main`, not committed):** from three of Gabriel's
+recordings. Let go of the wheel while the Handbrake is held, the wheel goes to centre instead of self-aligning
+(it counter-steered 30° against the swing: "it should be spinning out my back end"). Standing on the Handbrake on
+Low, the revs are held at `launchRpm`, not 4,300, so let go it pulls away as from rest ("it's hard to start
+sometimes"). The body leans twice as far (`LEAN` in `view/scene.ts`, "more weight transfer, at least visually").
+`feintSeconds` 0.3 → 0.7, so flicks of about half a second a side let the rears loose. Road grip was tried at 1.1
+and put back to 1.15: a replay of his drive showed it caused an unwanted slide on Low in a tight turn. `steerGripDeg`
+12 was tried and stays 8 (the 3 December "turning isn't sharp enough"). In a slide the Player let loose the Brake
+now locks the fronts, all of it on them, so the car straightens ([decision 0018](decisions/0018-brakes-that-steer-and-concrete-that-grips.md)'s
+addendum); on grip it keeps its Anti-lock. 468 tests pass; not driven.
+All recordings before 08:55 were moved to the Recycle Bin at his word.
+
 **A bridge's low end is walled across, 2026-12-08 (no card, follows DSM-49; `main`, committed as `48eb33a` and pushed):** `/code-review`
 of the bridge found three faults and Gabriel said fix them. The low, walled
 part of a bridge is now closed across its end too: a car on the floor that drives in under the open stretches
