@@ -72,6 +72,12 @@ test("the Test drives page plays the Launch, and a heavier car is measured slowe
   const before = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);
   await expect(page.getByTestId("measures")).not.toContainText("This car");
   const mass = page.locator('input[type="number"][data-knob="car.mass"]');
+  // A weight past its limits is refused: the car stays the saved one.
+  await mass.fill("0");
+  await expect(page.getByTestId("save-status")).toContainText("from 300 to 3000");
+  await expect(page.getByTestId("save")).toBeDisabled();
+  // As many Gear knobs as the car has gears.
+  await expect(page.locator('input[type="number"][data-knob^="car.gearbox.ratios."]')).toHaveCount(6);
   await mass.fill("1800");
   await expect(page.getByTestId("measures")).toContainText("This car");
   const after = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);

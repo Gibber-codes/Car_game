@@ -35,3 +35,19 @@
 .drives-knob input[type="range"] { grid-column: 1 / -1; width: 100%; accent-color: var(--primary, #8b7cf6); }
 .drives-knob small { grid-column: 1 / -1; color: var(--dim, #9aa1ad); font-size: 11px; }
 .drives-knob.is-changed label, .drives-knob.is-changed input[type="number"] { color: var(--primary, #8b7cf6); font-weight: 600; }
+.drives-knob.is-invalid input[type="number"] { outline: 2px solid var(--error, #f2777a); }
+
+/* Side by side on a wide screen: the drive on the left, the numbers on the right, each scrolling on its own,
+   so a number can be changed while the drive, its measures and the chart stay in view. Stacked on a narrow one. */
+[data-part="drives"] { max-width: 1600px; }
+.drives-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); gap: var(--space-5, 24px); align-items: start; }
+.drives-left, .drives-right { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow-y: auto; }
+.drives-right { padding-right: 4px; }
+.drives-right .drives-actions { position: sticky; top: 0; z-index: 1; margin-top: 0; padding: 4px 0 10px; background: var(--surface, #15171c); }
+.drives-right .drives-actions h4 { margin: 0; flex-basis: 100%; }
+.drives-right .drives-knobs { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.drives-left .drives-results { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: var(--space-4, 16px); }
+@media (max-width: 900px) {
+  .drives-layout { grid-template-columns: 1fr; }
+  .drives-left, .drives-right { position: static; max-height: none; overflow: visible; }
+}

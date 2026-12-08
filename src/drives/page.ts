@@ -4,7 +4,7 @@ import type { Tuning } from "../parts/car/sim";
 import { dragStrip, launch, type Frame, type LaunchMeasures } from "../parts/car/testDrive";
 import saved from "../tuning.json";
 import { createScene } from "../view/scene";
-import { KNOB_GROUPS, KNOBS, keyOf, rangeOf, read, withValue } from "./knobs";
+import { allowed, changesOf, keyOf, knobGroups, knobsOf, rangeOf, read, withValue } from "./knobs";
 
 const KMH = 3.6;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -37,11 +37,13 @@ export const showDrives = (root: HTMLElement) => {
     <section class="section">
       <div class="section-head">
         <h3 class="section-title">Test drives</h3>
-        <p class="section-lede">The car drives itself, the same way every time. Change its numbers below and the drive runs again, measured against the saved car. Save puts them in the game.</p>
+        <p class="section-lede">The car drives itself, the same way every time. Change its numbers on the right and the drive runs again, measured against the saved car. Save puts them in the game.</p>
       </div>
       <div class="drives-pick">
         <label>Drive <select data-testid="drive"><option value="launch">Launch and shifts: full Throttle from a standstill, shifting near the redline, 15 s on a straight</option></select></label>
       </div>
+      <div class="drives-layout">
+      <div class="drives-left">
       <div class="drives-stage">
         <div class="drives-view" data-testid="drives-view">
           <div class="drives-readout" data-testid="readout"></div>
@@ -59,13 +61,17 @@ export const showDrives = (root: HTMLElement) => {
         <div><h4>Speed</h4><svg class="drives-chart" data-testid="chart" viewBox="0 0 400 200" preserveAspectRatio="none"></svg>
           <p class="drives-key"><span class="is-saved">— saved car</span> <span class="is-now">— this car</span></p></div>
       </div>
-      <h4>The car's numbers</h4>
-      <div class="drives-actions">
-        <button type="button" class="primary" data-testid="save" disabled>Save to the game</button>
-        <button type="button" class="primary is-tonal" data-testid="put-back" disabled>Put them back</button>
-        <span class="drives-status" data-testid="save-status" role="status"></span>
       </div>
-      <div class="drives-knobs" data-testid="knobs"></div>
+      <div class="drives-right">
+        <div class="drives-actions">
+          <h4>The car's numbers</h4>
+          <button type="button" class="primary" data-testid="save" disabled>Save to the game</button>
+          <button type="button" class="primary is-tonal" data-testid="put-back" disabled>Put them back</button>
+          <span class="drives-status" data-testid="save-status" role="status"></span>
+        </div>
+        <div class="drives-knobs" data-testid="knobs"></div>
+      </div>
+      </div>
     </section>`;
   const $ = <E extends Element = HTMLElement>(id: string) => root.querySelector<E>(`[data-testid="${id}"]`)!;
 
@@ -174,7 +180,7 @@ export const showDrives = (root: HTMLElement) => {
 
   // The car's numbers: a slider and a field each; any change runs the drive again.
   const knobsHtml = () =>
-    KNOB_GROUPS.map(
+    knobGroups(base).map(
       (g) => `<fieldset><legend>${g.title}</legend>${g.knobs
         .map((k) => {
           const [v, s] = [read(now, k.path), read(base, k.path)];
@@ -206,21 +212,27 @@ export const showDrives = (root: HTMLElement) => {
   };
   $("knobs").addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;
-    const k = KNOBS.find((x) => keyOf(x) === el.dataset.knob);
+    const k = knobsOf(base).find((x) => keyOf(x) === el.dataset.knob);
     const v = Number(el.value);
-    if (!k || !el.value.trim() || !Number.isFinite(v)) return;
+    if (!k) return;
+    // A number past the knob's limits is refused: the car is left as it was, and the field says why.
+    const ok = !!el.value.trim() && allowed(k, v);
+    el.setCustomValidity(ok ? "" : `From ${k.limits[0]} to ${k.limits[1]}`);
+    el.closest(".drives-knob")!.classList.toggle("is-invalid", !ok);
+    $("save-status").textContent = ok ? "" : `${k.name}: from ${k.limits[0]} to ${k.limits[1]}.`;
+    if (!ok) return;
     now = withValue(now, k.path, v);
     // Back to every saved number, it is the saved car again.
-    if (KNOBS.every((x) => read(now, x.path) === read(base, x.path))) now = base;
+    if (!changesOf(base, now).length) now = base;
     // The other control of the pair follows; the one being moved keeps its place.
     for (const other of root.querySelectorAll<HTMLInputElement>(`[data-knob="${el.dataset.knob}"]`)) if (other !== el) other.value = String(other.type === "number" ? num(v) : v);
     el.closest(".drives-knob")!.classList.toggle("is-changed", v !== read(base, k.path));
     $<HTMLButtonElement>("save").disabled = now === base;
     $<HTMLButtonElement>("put-back").disabled = now === base;
-    $("save-status").textContent = "";
     rerun();
   });
   $("put-back").addEventListener("click", () => {
+    clearTimeout(pending);
     now = base;
     run = baseRun;
     drawKnobs();
@@ -231,11 +243,14 @@ export const showDrives = (root: HTMLElement) => {
   $("save").addEventListener("click", async () => {
     $("save-status").textContent = "Saving…";
     try {
-      const res = await fetch("/api/tuning", { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": "drives" }, body: JSON.stringify(now) });
+      // Only the knobs changed: the server puts them into the file as it is now, keeping any other change.
+      const res = await fetch("/api/tuning", { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": "drives" }, body: JSON.stringify({ changes: changesOf(base, now) }) });
       const out = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) return void ($("save-status").textContent = `Not saved: ${out.error ?? res.status}`);
+      // The drive of these numbers, not the last one shown, which a change still waiting to run may not be.
+      clearTimeout(pending);
       base = now;
-      baseRun = run;
+      baseRun = run = launch(now);
       drawKnobs();
       measures();
       chart();
@@ -243,6 +258,13 @@ export const showDrives = (root: HTMLElement) => {
     } catch {
       $("save-status").textContent = "Not saved: no dev server.";
     }
+  });
+
+  // The file saved by someone else (a hand edit, a pull, another tab): load it, unless numbers here are unsaved.
+  import.meta.hot?.on("tuning:saved", ({ by }: { by: string }) => {
+    if (by === "drives") return;
+    if (now === base) location.reload();
+    else $("save-status").textContent = "tuning.json changed outside this page: Save keeps those changes, but the drive here uses the numbers it opened with until you reload.";
   });
 
   drawKnobs();

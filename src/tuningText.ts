@@ -9,7 +9,7 @@ type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 const isObject = (v: unknown): v is Record<string, Json> => typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** The Tuning as its file's text. */
-export const tuningText = (value: Json): string => {
+export const tuningText = (value: unknown): string => {
   const write = (v: Json, pad: string): string => {
     if (Array.isArray(v)) {
       if (v.every((x) => !Array.isArray(x) && !isObject(x))) return `[${v.map((x) => JSON.stringify(x)).join(", ")}]`;
@@ -24,7 +24,7 @@ export const tuningText = (value: Json): string => {
     }
     return JSON.stringify(v);
   };
-  return write(value, "") + "\n";
+  return write(value as Json, "") + "\n";
 };
 
 /**
@@ -46,10 +46,10 @@ export const sameShape = <T>(now: T, next: unknown, at = "the Tuning"): T => {
     if (isObject(a)) {
       if (!isObject(b)) throw new Error(`${where}: missing`);
       const [ka, kb] = [Object.keys(a), Object.keys(b)];
-      const extra = kb.find((k) => !(k in a));
+      const extra = kb.find((k) => !Object.hasOwn(a, k));
       if (extra) throw new Error(`${where}.${extra}: not in the Tuning`);
       for (const k of ka) {
-        if (!(k in b)) throw new Error(`${where}.${k}: missing`);
+        if (!Object.hasOwn(b, k)) throw new Error(`${where}.${k}: missing`);
         check(a[k], b[k], `${where}.${k}`);
       }
       return;

@@ -95,7 +95,18 @@ export const testRunner = (): Plugin => {
     const child = spawn(process.execPath, [cli, ...args], { cwd: here, env: { ...process.env, ...env, FORCE_COLOR: "0" }, stdio: ["ignore", "ignore", "pipe"] });
     let stderr = "";
     child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-4000)));
+    const done = () => {
+      run!.endedAt = Date.now();
+      running = false;
+      rmSync(tmp, { recursive: true, force: true });
+    };
+    // A run that could not start says why, and never takes the dev server down with it.
+    child.on("error", (error) => {
+      run!.error = `the run could not start: ${error.message}`;
+      done();
+    });
     child.on("close", () => {
+      if (!running) return;
       try {
         const report = JSON.parse(readFileSync(out, "utf8"));
         run!.results = kind === "unit" ? fromVitest(report) : fromPlaywright(report);
@@ -103,9 +114,7 @@ export const testRunner = (): Plugin => {
       } catch {
         run!.error = plain(stderr) || "the run gave no report";
       }
-      run!.endedAt = Date.now();
-      running = false;
-      rmSync(tmp, { recursive: true, force: true });
+      done();
     });
   };
   return {

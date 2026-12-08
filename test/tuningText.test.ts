@@ -33,5 +33,9 @@ describe("the Tuning saved from the Test drives page", () => {
     const nan = copy();
     nan.car.mass = "heavy";
     expect(() => sameShape(saved, nan)).toThrow(/car\.mass/);
+    // A key only on an object's prototype is not in the Tuning.
+    const proto = copy();
+    proto.car.constructor = 5;
+    expect(() => sameShape(saved, proto)).toThrow(/constructor/);
   });
 });
