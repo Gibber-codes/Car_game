@@ -13,12 +13,14 @@ SilkBoards (key `DSM`, Silk Web Games).
 
 ## The workflow
 
-Matt Pocock's, as `../../gibber-hub/add-ons/agents/workflow.md` says: grill, `/to-spec` (a plan on
-the board), `/to-tickets` (its cards), each card built with `/tdd` on its own branch.
+Matt Pocock's, as `../../gibber-hub/add-ons/agents/workflow.md` says: grill, then `/implement` for
+a small job, or `/to-spec` (a plan on the board), `/to-tickets` (its cards) and `/implement-spec` (the
+whole plan on one branch, one pull request).
 
 ## Before you start
 
-1. Read [`brain/now.md`](brain/now.md), then the card and its plan on the board.
+1. Read the card and its plan on the board. `brain/now.md` and `brain/log.md` stopped on 2026-12-14:
+   background only, don't add to them.
 2. Use the words in [`brain/glossary.md`](brain/glossary.md), on screen and in the code.
 3. Check [`brain/decisions/`](brain/decisions/) before undoing something that looks odd.
 
@@ -121,4 +123,4 @@ fresh phone Sound is off" to match. A phone that already chose keeps its choice.
 
 - A term settled? `brain/glossary.md`. A choice someone might later question? A new file in
   `brain/decisions/`.
-- `brain/now.md` (and its date), and a few lines in `brain/log.md`.
+- Where it stands and the next step, on the card.
