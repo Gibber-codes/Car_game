@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { recordingName, saveRecording, saveVoice } from "../recordings";
+import { theCars } from "../src/parts/car/cars";
 import { createSim, readSim, stepSim, type Controls, type Tuning } from "../src/parts/car/sim";
 import { theTrack } from "../src/parts/map/drawn";
 import { BIGGEST, BIGGEST_VOICE, LONGEST, checkRecording, createRecorder, recordingText } from "../src/recording";
@@ -74,6 +75,51 @@ describe("a Recording", () => {
     // A microphone that answers with Record off marks nothing.
     rec.voiceBegan();
     expect(rec.stop()).toBeNull();
+  });
+
+  const tuningOf = (id: string) => theCars.find((c) => c.id === id)!.tuning;
+
+  it("keeps the Tuning of the car being driven when Record was pressed, not the car the game starts in", () => {
+    const pickup = tuningOf("pickup");
+    const rec = createRecorder(tuning as Tuning);
+    rec.start(pickup);
+    rec.add(1 / 60, throttle, readSim(createSim(pickup, theTrack, theTrack.spawn)), pickup);
+    const done = rec.stop()!;
+    expect(done.tuning).toBe(pickup);
+    // Its straight six and five gears, from src/cars.json.
+    expect(done.tuning.car.engine).toBe("4.0_I6");
+    expect(done.tuning.car.gearbox.ratios).toHaveLength(5);
+    // Started again with no car said, it is the car it was made with.
+    rec.start();
+    rec.add(1 / 60, throttle, readSim(createSim(tuning as Tuning, theTrack, theTrack.spawn)));
+    expect(rec.stop()!.tuning).toBe(tuning);
+  });
+
+  it("is one car's: it goes on while that car stands and the Player is on foot, and takes no frame of a different car", () => {
+    const [muscle, pickup] = [tuningOf("muscle"), tuningOf("pickup")];
+    const standing = readSim(createSim(muscle, theTrack, theTrack.spawn));
+    const rec = createRecorder(tuning as Tuning);
+    rec.start(muscle);
+    // On foot the game still hands it the car they left, each frame, so the frames keep time with the Voice.
+    for (let i = 0; i < 3; i++) expect(rec.add(1 / 60, throttle, standing, muscle)).toBe(true);
+    // Into the Pickup: its frame is refused, as one past the longest drive is, and the game saves what it has.
+    expect(rec.add(1 / 60, throttle, readSim(createSim(pickup, theTrack, theTrack.spawn)), pickup)).toBe(false);
+    expect(rec.recording()).toBe(true);
+    const done = rec.stop()!;
+    expect(done.frames).toHaveLength(3);
+    expect(done.tuning).toBe(muscle);
+  });
+
+  it("marks the frames the Player was on foot for, whose controls walked them and drove nothing", () => {
+    const muscle = tuningOf("muscle");
+    const standing = readSim(createSim(muscle, theTrack, theTrack.spawn));
+    const rec = createRecorder(tuning as Tuning);
+    rec.start(muscle);
+    rec.add(1 / 60, throttle, standing, muscle);
+    rec.add(1 / 60, throttle, standing, muscle, true);
+    const { frames } = rec.stop()!;
+    expect(frames[0]).not.toHaveProperty("onFoot");
+    expect(frames[1]!.onFoot).toBe(true);
   });
 
   it("reads back with its shape, rounded to four decimals", () => {

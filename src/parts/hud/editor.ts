@@ -54,7 +54,7 @@ const thisScreen = (): Phone => {
 const phones = (): Phone[] => (matchMedia("(pointer: coarse)").matches ? [thisScreen(), ...PHONES] : PHONES);
 const phoneText = (p: Phone) => `${p.name} · ${p.w} × ${p.h}`;
 const TOOLS: Record<Tool, { name: string; key: string; icon: string; about: string }> = {
-  move: { name: "Move and size", key: "1", icon: "open_with", about: "Pick a button on the screen or in the list. A pad is one object: drag any button in it to move the pad, pull its rim to size it, its buttons keeping their shares. Drag a dotted line inside a pad to size the buttons either side of it, or one inside the Throttle or the Brake to size its bands. Other buttons: drag to move, pull an edge or a corner to size. Edges stick to the others' and the screen's; hold Alt to place freely. The arrow keys nudge it." },
+  move: { name: "Move and size", key: "1", icon: "open_with", about: "Pick a button on the screen or in the list. A pad is one object: drag any button in it to move the pad, pull its rim to size it, its buttons keeping their shares. Drag a dotted line inside a pad to size the buttons either side of it, or one inside the Brake to size its bands. Other buttons: drag to move, pull an edge or a corner to size. Edges stick to the others' and the screen's; hold Alt to place freely. The arrow keys nudge it." },
   press: { name: "Press", key: "2", icon: "touch_app", about: "The buttons work as in the game: press them and see what they send under Try it." },
 };
 const TOOL_KEYS: Record<string, Tool> = { "1": "move", "2": "press" };
@@ -184,7 +184,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
   const gripsOf = () => GRIPS.map((g) => `<span class="hud-grip" data-grip="${g}"></span>`).join("");
   /**
    * The frames over the buttons, while moving and sizing: each button's, the picked one's grips (a Pad's
-   * on its rim, for a Section), and a handle on every Divider.
+   * on its rim, for a Section), a handle on every Divider, and one on each of the Brake's two band lines.
    */
   const frames = () => {
     const seen = shown(layout, mirrored());
@@ -253,7 +253,8 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
             field("w", "Width", p.w),
             field("h", "Height", p.h),
             stat("On this phone", `${Math.round((p.w * (phone.w - phone.safe.l - phone.safe.r)) / 100)} × ${Math.round((p.h * (phone.h - phone.safe.t - phone.safe.b)) / 100)} px`),
-            ...BANDED.filter((b) => b === picked).map((b) => stat("Bands", `Low to ${pct(layout.bands[b].low)}, Mid to ${pct(layout.bands[b].mid)} up`)),
+            // Only the Brake is banded, so the bands have its names.
+            ...BANDED.filter((b) => b === picked).map((b) => stat("Bands", `Light to ${pct(layout.bands[b].low)}, Firm to ${pct(layout.bands[b].mid)} up`)),
             `<div class="side-actions">${act("one", "undo", padSideOf(picked) ? "Put its pad back where it started" : "Put it back where it started", unchanged(putBack(layout, picked), layout))}</div>`,
           ].join("")
         : "";
@@ -278,7 +279,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
 
   /** Makes `next` the layout, keeping `was` for Undo, and saves it. */
   const change = (wanted: ScreenLayout, was = layout) => {
-    // A Pad keeps no gaps, and a button made smaller keeps its bands a thumb tall.
+    // A Pad keeps no gaps, and the Brake made smaller keeps its bands a thumb tall.
     const next = bandsFitted(filled(wanted));
     if (unchanged(next, was)) return (layout = next), draw(), chrome();
     past.push(was);
@@ -386,7 +387,7 @@ export const hudEditor = (root: HTMLElement, saved: ScreenLayout, canSave: boole
     undo: () => step(past, future),
     redo: () => step(future, past),
     all: () => change(DEFAULT_LAYOUT),
-    // A Section is put back with its whole Pad and the bands in it, so the Pad stays whole.
+    // A Section is put back with its whole Pad, and the Brake's bands if it is in it, so the Pad stays whole.
     one: () => picked && change(putBack(layout, picked)),
   };
   root.addEventListener("click", (e) => {

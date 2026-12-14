@@ -35,6 +35,8 @@ coming round (yaw rate 0.44 rad/s, was 0).
 
 ## Addendum, 2026-12-08: in a slide the Player let loose, the fronts lock
 
+_Since 2026-12-12 only in the Road car: in the others the fronts keep steering there ([decision 0026](0026-the-brake-never-takes-the-steering-and-the-circle-burnout.md))._
+
 Gabriel's recording `2026-12-08_08-58-18`: "when the front tires lock up, they lose all their grip and then the
 front would kind of slide back to the up straight", and he said he meant the Brake. Once the Player has let the
 rears loose (`Driven.freed`, the same signal that takes road grip off), the Brake works on the fronts only, as in

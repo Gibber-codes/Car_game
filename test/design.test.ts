@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bumpers, figureEight, junctionMarks, type Place } from "../src/parts/map/place";
 import tuning from "../src/tuning.json";
 import { makeCarView } from "../src/parts/car/carView";
+import { theCars } from "../src/parts/car/cars";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 
 /** How many times `needle` turns up in `hay`. */
@@ -89,6 +90,25 @@ describe("the car to look at", () => {
     const view = makeCarView(tuning.car);
     view.roll(10, 0.01);
     for (const w of Object.values(view.wheels)) expect(w.spinner.rotation.z).toBeCloseTo((-10 / tuning.car.wheelRadius) * 0.01);
+  });
+
+  it("shows another of the game's cars when one is picked: in place of the first, by its own measurements, the camera where it was", () => {
+    const view = makeCarView(tuning.car);
+    const first = view.car;
+    view.orbit(0.5, 0.1);
+    const camera = view.camera.position.clone();
+    const pickup = theCars.find((c) => c.id === "pickup")!;
+    view.change(pickup.tuning.car, pickup.look);
+    expect(view.car).not.toBe(first);
+    expect(view.scene.getObjectById(first.id)).toBeUndefined();
+    expect(view.scene.getObjectById(view.car.id)).toBe(view.car);
+    expect(view.camera.position.distanceTo(camera)).toBe(0);
+    // The Pickup, from src/cars.json: 3.2 m between its axles, 42° of lock, wheels 0.38 m in radius.
+    expect(view.wheels.frontLeft.pivot.position.x - view.wheels.rearLeft.pivot.position.x).toBeCloseTo(3.2, 6);
+    view.steer(1);
+    expect(view.wheels.frontLeft.pivot.rotation.y).toBeCloseTo((42 * Math.PI) / 180);
+    view.roll(10, 0.01);
+    expect(view.wheels.rearRight.spinner.rotation.z).toBeCloseTo((-10 / 0.38) * 0.01);
   });
 
   it("turns round the car when spun by a finger, and tilts no further than straight down", () => {

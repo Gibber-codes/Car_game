@@ -1,5 +1,5 @@
 import { figure, loadIcons } from "../../design/styles";
-import { drawnRoads, emptyLot, theTrack } from "./drawn";
+import { drawnRoads, theLot, theTrack } from "./drawn";
 import { mapEditor } from "./editor";
 import { junctionMarks } from "./place";
 import { pathFacts, planOf } from "./plan";
@@ -47,6 +47,6 @@ export const showMap = (root: HTMLElement) => {
  * a built page, with no dev server to save through, can only look round the map.
  */
 export const showMapEditor = (root: HTMLElement) => {
-  const editor = mapEditor(root, emptyLot, drawnRoads, import.meta.env.DEV);
+  const editor = mapEditor(root, theLot, drawnRoads, import.meta.env.DEV);
   void loadIcons().then(editor.useIcons);
 };

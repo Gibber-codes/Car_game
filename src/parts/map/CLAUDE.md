@@ -4,6 +4,7 @@ The track the car drives on: where it is, what each patch of ground is, and how 
 it is the Stadium (decision 0015, re-laid by 0017, DSM-48): the 8 at the first figure 8's size, flat
 where it crosses itself, each loop rising and tilting inward, on a concrete floor inside an oval wall.
 Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with open floor beneath.
+At the bottom middle, against the wall, stands the Garage, where the cars not being driven are kept.
 
 - `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
   outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
@@ -37,6 +38,44 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   `offsetLine` takes an offset worked out at each point. It also holds `figureEight`, the first track written out in
   code (the flat 8, the old Drift course and two side roads on grass, with its own tyre wall and spawn):
   the game no longer drives it, but the sim's and the view's tests do. Pure data and maths, no three.js.
+  A place may also carry `solids`: whatever else stands on the ground, each a `Solid`, a box `length` along
+  its `yaw` and `width` across it about (x, y). The Garage's walls and the cars standing about are solids.
+  `pastBarrier` answers for them beside the wall, the bumpers, the columns and the barriers, and the deepest
+  still wins: a point in a box is in by its distance to the nearest face, and the way out is square through
+  that face, so **a solid must be more than twice as thick as anything sinks into it** (a car's corner, the
+  Tuning's `wall.give`, 0.45 m, and a substep's travel), or a hard hit comes out the far side. Asked with
+  the asker's own `middle` (the sim gives the car's, the walk the Player's) and that outside the box, the
+  face is the one it came in by instead (only if that face is within `IN_BY`, 0.6 m, of the point: deeper, it came in another way and the nearest face it is), the last the line from the middle crosses: a car's corner just
+  inside another car's tail, right by its flank, goes back out of the tail, not sideways out of the flank
+  (which let it drive on in). `pastSolid(solid, x, y, middle?)` is that answer for one box, and how far off
+  a box is, negative, from outside; `src/world.ts` uses it for a car's reach and its corners. A solid
+  counts for a caller within its `high` (`SOLID_HIGH`, 2 m, unless it says) of the ground it stands on
+  (`z`, 0 unless it says), so a car on the bridge over one is clear, and for every caller that gives no
+  height. They are a plain loop, checked on every call: keep them to a handful. `withSolids(place, solids)`
+  is the place with these solids in place of its own, for a parked car that has moved: it shares everything
+  kept for the place it came from (the roads' grid, the patches, the bumpers and their grid, the columns,
+  whether a road is raised: `originOf`), so it may be asked every frame. A place written out afresh
+  (`{ ...place, solids }`) works all of that out again, over a tenth of a second on the Stadium: use
+  `withSolids`. `Bay` and `Garage` are the Garage's shape, and a place's `garage` is the one it has.
+- `garage.ts`: `garageAt(x, y, yaw, bays = 4)`, the Garage laid out, pure: (x, y) is the middle of its
+  floor and `yaw` the way its open front faces. Each bay is `BAY_WIDTH` (3.6 m) wide, the floor
+  `GARAGE_DEPTH` (7.5 m) deep and the roof's underside `GARAGE_HIGH` (4 m) up, over the Chase cam's 2.6 m.
+  `width` and `depth` are the floor inside the walls. The bays are side by side, numbered from the left as
+  you look in through the front, each the middle of where a car stands, half way back, nose out: a car
+  5.2 m long put down by a centre of mass half a metre off its middle still has its tail 0.65 m clear of
+  the back wall. `walls` are the back, the left side and the right (as the Garage faces out), each a Solid
+  as high as the roof: the sides `SIDE_WALL` (1.2 m) thick, the back `BACK_WALL` (2.5 m), which in the
+  Stadium reaches the tyre wall so nothing gets behind it. The side walls run back through the back wall's
+  thickness, so the room's corners have no face that pushes a car along into the other wall.
+- `garageView.ts`: `makeGarage(garage)`, its look, a group named "garage" placed and turned as the map
+  says: "garage floor" (a painted slab 2 cm over the concrete), "garage paint" (a white line between the
+  bays, a yellow one across the threshold and each bay's number, read from the front), "garage inside" and
+  "garage front" (a beam across the top with a stripe of colour, on a pier each side). **The walls and the
+  roof are drawn on their inside faces only.** The Chase cam sits 6.5 m behind the car and the Player on
+  foot is followed from a few metres back, so in the Garage the camera is often outside it, behind the back
+  wall or beyond a side: from there the walls are not there and it sees in; from inside and from the front
+  they close the room. Do not give them a thickness or a double side. The inside glows a little of its own,
+  as under the roof a ceiling is lit only from below. `makeTrack` adds it when the place has a Garage.
 - `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; a plain concrete barrier `BARRIER_HIGH` tall on each raised edge (the mesh named `barriers`); paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
   The start line (a mesh named "start line") lies across the road the car starts on, 20 m ahead of the
@@ -46,7 +85,9 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   with how its width runs ("8 to 11 m"); `pathFacts` gives `narrowest` and `widest`, and `highest`, how
   high a road climbs. A raised road is told from the floor's by its bank, shaded beside it and wider the
   higher it stands (`data-bank`), and where it passes over a road, itself included, those stretches are
-  drawn again on top with a parapet line each side (`data-bridge`).
+  drawn again on top with a parapet line each side (`data-bridge`). The Garage, if the place has one, is
+  drawn over the roads: its walls (`data-garage-wall`), its floor (`data-garage`) and a dashed box and a
+  number for each bay (`data-bay`), so a road drawn through it on the Map page is seen to be.
 - `roads.ts`, `roads.json`: the map: the Stadium's one road, "the 8", laid out by Claude as dots
   (decision 0017 says how and why), and whatever is drawn on the Map
   page after. **Where two roads lie on each other they must be the same height there, and level across**, or the car steps
@@ -68,10 +109,16 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   `parseRoads` checks the file's shape. It reads none of `place.ts`'s code, so the dev server's save
   can load it alone.
 - `drawn.ts`: `theTrack`, what the game drives: `emptyLot` (the Stadium's oval wall, 216 m by 128 m,
-  with concrete inside it, and the spawn on the 8, 30 m back down the straight into the left loop) with everything in
-  `roads.json` laid on it (`withRoads`, `pathOf`, `outlineOf`). The spawn is written there, not read
+  with concrete inside it, and the spawn on the 8, 30 m back down the straight into the left loop), the
+  Garage built on it (`theLot`), and everything in
+  `roads.json` laid on that (`withRoads`, `pathOf`, `outlineOf`). The spawn is written there, not read
   from the roads: move the 8 and move it too. The first road in the file is the main road: it
-  gets the junction dashes.
+  gets the junction dashes. `theGarage` is the Stadium's Garage, `garageAt(0, -57.75, π/2, 5)`: five bays, one for each of the game's cars, at
+  the bottom middle, facing up into the Stadium, its floor from x -9 to 9 and y -61.5 to -54, its back
+  wall reaching the tyre wall (y -64 there). `theLot` and `theTrack` carry it as `garage` and its walls as
+  `solids`; `emptyLot` has neither. The 8's nearest edge is about 21 m from its front. **Keep its floor
+  and the 12 m in front of it clear of every road and column**: nothing stops a road being drawn there
+  but `test/garage.test.ts`, which fails if one is.
 - `editor.ts`, `editor.css`: the Map page's editor, filling the window after GibberForge's Terrain
   screen (`brain/references/`): a header (what the map holds, the save's state, undo and redo), the
   plan to every edge with the tools floating at its top (Select, Asphalt road, Concrete road, Grass;
@@ -91,7 +138,8 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
   change is PUT to `/api/map/roads` (`mapRoads.ts` beside `vite.config.ts`), which writes
   `roads.json`; the game then reloads with it. Only the computer the game runs on can save (a phone
   on the Wi-Fi is refused), another open editor reloads when the file changes under it, and a built
-  page can only look round. The plan is framed on the empty lot, so it holds still, and points stay
+  page can only look round. The plan is framed on the lot (`theLot`, the empty lot with its Garage, so
+  the Garage is on the plan to draw round), which holds still, and points stay
   inside it. The tyre wall and the spawn are not editable there yet, nor a dot's height or tilt: the side pane shows
   them, and a dot keeps them when it is moved or its curve changed. A dot added to a road that widens
   is given the width the road has there, so adding it leaves the road as it was; the width typed in the
@@ -101,12 +149,17 @@ Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with 
 
 ## Who reads it
 
-The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's and bumpers' push
+The car's sim reads `place.ts` (`surfaceAt`, `pastBarrier`) for grip and the wall's, the bumpers' and the solids' push
 (`pushOff` in `../car/sim/car.ts`, which passes the car's height and its middle, so a raised road's barriers hold only a car up on it), and `heightAt` for the height it and each wheel ride at (`onGround`, by the height the car was
 at; `putDown` at the spawn, whose `z` picks the road where two cross;
 slopes pull on the car, decision 0019). The scene, the Tyre marks and the Tyre smoke draw at that height from the snapshot. `src/view/scene.ts` places `track.ts`'s meshes. A change to
 `place.ts`'s exports changes the car: say so in the commit. So does a change to `roads.json`: it is
 the track, and the phone test (`npm run e2e`) drives the car on it from the spawn.
+
+The Player on foot (`../person/walk.ts`) is kept out of whatever `pastBarrier` says is solid, as the car
+is. A car that is not being driven stands in one of `theTrack.garage`'s bays, and whoever stands it there
+gives the sim and the walk the place with those cars as solids beside the Garage's walls
+(`withSolids(theTrack, [...theGarage.walls, ...])`: the walls are not kept unless they are given again).
 
 ## Imports
 
@@ -123,6 +176,10 @@ Stadium itself: the 8's size, its flat crossing, its loops' heights and tilt, th
 spawn and the start line, the plan of the 8 alone with a bank and no bridge (other roads may lie beneath it), the barriers (the outside of each loop holds a
 car, the road and the inside are clear), a car driven a lap leaning into each loop and touching nothing, one
 driven at the outside and stopped, and one rolled off the inside onto the infield), `test/tilt.test.ts` (a
-tilt on each dot: the file, the ground, the bank, the barriers, the look and the car's lean). The editor's clicks have no test;
+tilt on each dot: the file, the ground, the bank, the barriers, the look and the car's lean), `test/garage.test.ts`
+(a solid's faces, its height and the deepest winning; `withSolids` answering as the place it came from, a
+thousand times in milliseconds; the Garage's bays, walls and open front; the Stadium's, inside the wall on
+flat concrete clear of every road and column; a car driven out of a bay touching nothing, and one driven
+at a side wall and the back wall stopped; its look, inside faces only; its plan). The editor's clicks have no test;
 try them on `/map.html`. `npm run e2e` checks the Map page and the Style guide draw every road in
 `roads.json` (`e2e/parts.spec.ts`, `e2e/roads.ts`).

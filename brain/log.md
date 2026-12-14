@@ -1,5 +1,142 @@
 # Log
 
+## 2026-12-12 (no card: the throw at slower speeds, and tighter in a Drift)
+
+- Gabriel: "at slower speeds and have it turning further whale your drifting as well". The Held turn is all there from 47 km/h (was 72),
+  grips 1.5 times (was 1.3), takes over a Drift begun with the Handbrake or a Clutch kick while the button is held into it, and no
+  longer starves the Throttle, so it holds a steady Drift at about 42 km/h, 7 m round, instead of bogging down.
+- Found on the way: at lower speeds a swing from one side to the other overshot to 88°. The rears now grip until the car is through
+  straight; nothing passes 40° (decision 0027). 792 unit and 61 phone tests pass.
+
+## 2026-12-12 (no card: a yank throws the back out)
+
+- Gabriel, on tap and hold: yanked over at speed, "the tires would turn more and throw the car out". It had eased out over a second
+  and a half. Now a press past 0.2 s turns the fronts well in and throws the back out, 25° in 0.7 s from 90 km/h, then catches it;
+  flicked one way and held the other, the same, where a Feint used to spin it (decision 0027, "The throw"; `heldTurn.throwGrip`).
+  The other four cars have no Held turn and are untouched. 790 unit and 61 phone tests pass.
+
+## 2026-12-12 (no card: tap to turn, hold to drift)
+
+- Gabriel's recording (13:22): held left at 85 to 90 km/h, the fronts at all their grip in a quarter of a second, about 56 m
+  round. He asked how other games steer with on and off buttons, then to build tap and hold.
+- `driver.heldTurn` (decision 0027), on in the Muscle car only. From 90 km/h the car goes round 93° in three seconds where
+  its tyres alone gave 56°. The other four cars' 44 measured drives are bit-identical. New `test/heldTurn.test.ts`. 788 unit and 61 phone tests pass.
+
+## 2026-12-12 (no card: steering on the Brake, and the circle Burnout)
+
+- Gabriel: "when I hit the brakes, I'm unable to turn", and a circle burnout in first. The fronts locked on purpose in a
+  let-loose slide since 2026-12-08; now `car.absSlideSlip` 0.2 lets them steer (0 in the Road car). Brake, Throttle and
+  Steer in first is a circle Burnout, held at `driver.burnoutCircleSpeed` (decision 0026). Test-first; the five cars'
+  55 measured drives, none of which brakes in a slide, are bit-identical. 778 unit and 61 phone tests pass.
+
+## 2026-12-12 (no card: the Muscle car and Test drives, reviewed)
+
+- `/code-review`, six findings, all fixed. The one that mattered: Save restarted the dev server, as `tuningSave.ts`
+  had brought `cars.json` and `tuning.json` into Vite's config. Reading the cars file is now `carsFile.ts`, which
+  imports no JSON; `test/config.test.ts` holds that. Tried on a copy: no restart, the event sent; the old import, a restart.
+- The tests drive the Muscle car as it was given, with the numbers the Test drives page may save at the drift car's, so a
+  Save does not fail them (checked with one saved at 1,400 kg). A number changed mid-Save stays unsaved and says so.
+- The Car page opens on the car the game starts in; the muscle body is tested at its real size; old notes corrected.
+  773 unit and 60 phone tests pass.
+
+## 2026-12-11 (no card: the road car's review, and the Muscle car you start in)
+
+- `/code-review` of the road car's sim: four fixes, each with a test (rolling backwards let loose, the Test drives
+  page's wheelspin knob taking Road grip, `tractionHoldSeconds` 0, two dates). `/simplify`: `driver.ts`'s
+  stability rules each written once; all five cars' 55 drives bit-identical before and after.
+- An open diff's wheelspin is now the rear spinning least, each against its own road (`see`); the `lights`
+  gate and the wheelspin limit's easing went. Throttle dead after a Handbrake turn: 0.02 s in every car.
+- Gabriel: the Muscle car to be the car you start in, "a little bit shorter, like a Miata", the first car's
+  physics. It is the drift car on a 2.3 m wheelbase, named by `cars.json`'s `"start"` (decision 0025). The
+  cars session's tests of the V8 car moved to the Pickup and the Hatchback. 765 unit, 59 phone tests pass.
+- Gabriel: the Test drives page to tune the Muscle car. It tunes the start car; Save writes a Garage car's
+  numbers among its own in `cars.json` (`src/drives/carSave.ts`, `carsSave` in `tuningSave.ts`, `carsText`),
+  a number put back to the drift car's dropped. `test/carSave.test.ts`; 772 unit tests pass.
+
+## 2026-12-09 and 10 (DSM-50: one Throttle button, five cars, the Garage, getting out and in)
+
+- Gabriel: one gas button for the Throttle's three bands; "3 other cars", "just different"; a garage at the
+  side of the stadium to hop out, walk around and hop into another. Later "Keep the Hatchback" (five cars
+  with the other chat's road car), and through that chat "regular cars still drift".
+- Built by agents under a lead, test-first, part by part: the Throttle with no Bands (decision 0023); the
+  cars' list and four bodies; the Garage and Solids on the map; the Player on foot (`src/parts/person/`);
+  the world (`src/world.ts`); the scene, the hop button and F, How to play, the Car page's picker
+  (decision 0024). The build was cut off three times (the app closing twice, a usage limit) and picked up
+  from what was on disk each time.
+- The Hatchback, Muscle car and Pickup were made to drive on grip in `src/cars.json` (numbers in decision
+  0024). The helps passed over by the other chat were out of date by the time they were laid on, as the
+  sim changed under them: `stabilityDeg` was new, and the Road car slides on the Handbrake again.
+- A review in five areas, each finding tried by a second agent: 13 stood, 4 serious, all four fixed
+  test-first: a car left revving was heard at that note for as long as the Player walked (and drawn
+  leaning, and its wall thump played every frame); a Garage side wall's end was not solid to a car's body;
+  a car astride that wall was thrown its length; How to play could not be scrolled with a finger (older
+  than this change). Also: on-foot frames marked in a Recording, the wheels' parts shared, the F key's
+  repeat really tested, the Garage's paint not laid on itself, How to play's reverse made true.
+- `/?car=coupe` starts in that car; `e2e/effects.spec.ts` uses it, the Road car having no Line lock.
+- 2026-12-11: after Gabriel's "i didnt want drifting to be completely removed" (of the Road car), the three
+  grip cars were retuned to slide the way steered when the Handbrake asks, and still never by themselves
+  (decision 0024). Swept by two sceptics, one fix round; the second round was cut off by a usage limit
+  before its unasked sweep ran. 750 unit tests pass, one skipped for a sim fault put to the physics chat.
+- 728 unit tests, typecheck clean, 58 phone tests pass. Seen in the browser: the Garage and its cars, out,
+  a walk, in, the Muscle car driven. Not driven by Gabriel, not on a phone, not committed.
+
+## 2026-12-11 (DSM-50: on foot in first person)
+
+- Gabriel: on foot, "make it a first person view and give me like a joystick", and the right side of the
+  screen to look around, instead of the car's controls.
+- Built test-first: the walk steps sideways and looks up and down (`walk.ts`'s `side`, `pitch`, `turnBy`,
+  `pitchBy`); the Joystick and Look pad's maths (`src/parts/hud/stick.ts`) and on screen (`foot.ts`); the
+  world takes them as its `Foot`; the camera is the Player's eyes (`EYE`), the figure not drawn; the Pads
+  hidden on foot. The phone tests now walk with the Joystick and look with a drag.
+- 769 unit and 59 phone tests pass, typecheck clean. Seen in the browser: out, the Joystick, a look round.
+  Not on a phone, not committed.
+- 2026-12-12, `/code-review` of it: five findings, none fixed yet (listed in now.md).
+
+## 2026-12-10 (no card: the road car, and the drift car saved)
+
+- Gabriel: save the current car, then make it drive like a normal car. The Tuning as it stood is
+  `src/cars/drift-car.json`; `src/tuning.json` is the road car (decision 0022).
+- Measured first, eight families of manoeuvres on a rig outside the repo. What made it un-normal: any left-right
+  inside 0.7 s was a Feint and took the helps off (35 of 86 of Gabriel's own swaps in two Recordings); a slow tight
+  turn counted as a slide; a held Steer button was the tyres' peak, all at once; the brakes ran out at 0.9 g; Light
+  Brake did not stop a car whose Throttle thumb stayed down; both thumbs at a standstill was a Burnout.
+- Five switches in the sim, off in the drift car: `car.steerGripEase`, `car.absRearSlip`,
+  `driver.helps.stability`, `driver.helps.overrideAt`, and `driver.burnoutRpm` 0 for no Line lock. The road car's
+  numbers and what each bought are in the decision.
+- A review by three agents: the drift car equal to `3807abf`'s in every frame of 51 drives; three faults fixed (the
+  spin guard rolling backwards, `overrideAt` with the wheelspin limit off, a one-substep Feint); `roadRearGrip` 1.5
+  for a weave that built into a slide; `reverseHoldSeconds` 1.5 and `upshiftRpm` 5200 for the Driver's gears.
+- Gabriel drove it: turning bad at higher speeds, regular cars still drift. The first cut turned 16° in a second at
+  100 km/h, the drift car 23°. Now `tyre.grip` 1.3, `steerGripDeg` 7, `steerWindPerSecond` 5, `brakeNm` 5700: 24°,
+  1.25 g. The regular cars are the Garage's three, laid over the drift car: passed to the cars session.
+- He drove that and recorded it (`2026-12-10_12-08-46`): holding left and pulling the Handbrake, the car went right.
+  The stability help had the wheel at full opposite lock and the Throttle shut for 1.4 s. It now stands aside once
+  the Player lets the rears loose (`steady` in `driver.ts`, new key `stabilityDeg`), and the slide is theirs until the
+  rears grip (`held`). Replayed: the wheel never against the button, the pull turns it 134° left.
+- A review of that (three agents): the drift car still equal to `3807abf`'s in every frame; fixed `lit` on the open
+  diff (the help away 17 to 34 s), the Throttle shut rolling backwards, an old Tuning without `stabilityDeg`
+  crashing; `roadRearGrip` 2 for a fast weave, `handbrakeNm` 1000 so a half-second pull comes back.
+- 2026-12-11, `/code-review` and `/simplify`: an open diff's wheelspin is now the rear spinning least, each against its own
+  road (`see`); the `lights` gate and the wheelspin limit's easing are gone. The Throttle is never dead after a
+  Handbrake turn now (0.02 s); the locked-diff cars drive bit for bit as before.
+- 2026-12-11, from the cars session's sweep: `held` now goes by speed over the ground, and the wheelspin limit comes
+  back in as `loose` runs out. Both in `driver.ts`, with tests.
+- Tests: `sim`, `tyre`, `curb`, `effects`, `sound`, `stadium`, `tilt` read the drift car; new `test/roadCar.test.ts`
+  (36); 755 pass, the whole suite. The cars session (Stadium garage) was working in the same tree: its Garage cars are laid over the drift car.
+
+## 2026-12-08 (no card: the front wheels drawn at the sim's angle, and the Clutch kick measured)
+
+- Gabriel: the tyres don't line up with the steering. `view/scene.ts` turned the fronts to `driven.steer` times full
+  lock; the sim's `steerAngle` caps them at `steerGripDeg` past the front axle's travel. Now drawn at `steerAngle`
+  (`test/view.test.ts`).
+- The lean in a slight turn was too much. The roll is now `LEAN.roll` at 1 g times (g)^1.7: 0.8° at 0.3 g (was
+  1.9°), 1.9° at 0.5 g (was 3.1°), 6.2° at 1 g as before. Pitch unchanged.
+- Asked for more of a Clutch kick by the clutch and rpm. Tried a clutch that grips harder with the revs above the
+  road (`kickNm`): no change, the clutch already locks within a few hundredths of a second, so it was taken out.
+  The kick is the flywheel's spin over the road's: in a turn at 16 m/s, body slip about 2° on Low, 15° on Mid, 38°
+  on High. A flywheel of 0.35 or 0.5 lifts Mid to 19° or 22° but takes 1.0 or 1.3 s to rev to the limiter, not
+  0.6. Offered: higher kick revs per band, or the heavier flywheel; waiting on Gabriel.
+
 ## 2026-12-08 (no card: the Test drives page side by side)
 
 Gabriel had to scroll down past the drive to change a number. Now, on a screen wider than 900 px, the drive,

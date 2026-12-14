@@ -7,7 +7,7 @@
 
 import { THIRDS, type Bands } from "./thumb";
 
-export const PART_IDS = ["steerLeft", "steerRight", "brake", "kick", "throttle", "handbrake", "pause"] as const;
+export const PART_IDS = ["steerLeft", "steerRight", "brake", "kick", "throttle", "handbrake", "pause", "hop"] as const;
 export type PartId = (typeof PART_IDS)[number];
 
 /** x and y from the screen's top left, w and h: every one a share of the screen, 0 to 100. */
@@ -17,8 +17,11 @@ export interface Place {
   w: number;
   h: number;
 }
-/** The buttons cut into bands (Low, Mid, High): their lines are placed too. */
-export const BANDED = ["throttle", "brake"] as const;
+/**
+ * The buttons cut into Bands, whose lines are placed too: only the Brake (Light, Firm, Hard). The Throttle
+ * was one until 2026-12-09 (Low, Mid, High); it is one plain button now.
+ */
+export const BANDED = ["brake"] as const;
 export type Banded = (typeof BANDED)[number];
 export type ScreenLayout = Record<PartId, Place> & { bands: Record<Banded, Bands> };
 
@@ -34,12 +37,14 @@ export const PARTS: Record<PartId, { name: string; css: string; mirrors: boolean
   throttle: { name: "Throttle", css: ".throttle", mirrors: true },
   handbrake: { name: "Handbrake", css: ".handbrake", mirrors: true },
   pause: { name: "Pause", css: ".pause-btn", mirrors: false },
+  hop: { name: "Get out · Get in", css: ".hop-btn", mirrors: false },
 };
 
 /**
  * Each side's outer 36% (decision 0011's addendum), its sections touching so the side is one pad, measured
  * on an 844 × 390 phone: ◀ and ▶ the whole left pad, the right four columns, Brake, Clutch kick, Throttle
- * and Handbrake (Gabriel, 2026-12-04).
+ * and Handbrake (Gabriel, 2026-12-04). The hop button (Get out, Get in) is at the top, in the middle of the
+ * strip between the Pads, in the pause button's row.
  */
 export const DEFAULT_LAYOUT: ScreenLayout = {
   steerLeft: { x: 1.66, y: 14.36, w: 17.17, h: 82.05 },
@@ -49,7 +54,8 @@ export const DEFAULT_LAYOUT: ScreenLayout = {
   throttle: { x: 80.4, y: 14.36, w: 9.75, h: 82.05 },
   handbrake: { x: 90.15, y: 14.36, w: 8.2, h: 82.05 },
   pause: { x: 1.66, y: 3.08, w: 7, h: 10.77 },
-  bands: { throttle: THIRDS, brake: THIRDS },
+  hop: { x: 45.75, y: 3.08, w: 8.5, h: 10.77 },
+  bands: { brake: THIRDS },
 };
 
 /** The smallest a part may be, about 42 × 35 px on the reference phone: still a thumb's press. */
@@ -117,10 +123,42 @@ const withPause = (flat: Record<string, unknown>): Record<string, unknown> => {
   return { ...flat, pause: { ...DEFAULT_LAYOUT.pause, x: at.x, y: at.y } };
 };
 
+/** The hop button as a file saved before it is given it: how wide, and how far off the pause button, shares of the screen. Wide enough for "Stop to get out" on two lines. */
+const HOP = { w: 8.5, gap: 0.5 };
+
+/**
+ * A file saved before the hop button (Get out, Get in; 2026-12-10) gets it beside the pause button, in the
+ * pause button's row and as tall: above the Gauges, which hang under that row, and far above the pedals'
+ * guide at the screen's foot. It goes in the strip between the two Pads that is clear of them whichever
+ * way Mirror has them (the button never mirrors), on the side of the pause button with more room. With the
+ * pause button not in that strip, in the strip's middle. With no room at all, beside the pause button
+ * anyway, on the screen: the HUD page says what it overlaps, to be placed by hand.
+ */
+const withHop = (flat: Record<string, unknown>): Record<string, unknown> => {
+  if (flat.hop !== undefined) return flat;
+  const pause = placeIn(flat.pause, "pause");
+  const pads = Object.values(SIDES)
+    .map((ids) => ids.map((id) => placeIn(flat[id], id)))
+    .map((boxes) => ({ left: Math.min(...boxes.map((b) => b.x)), right: Math.max(...boxes.map((b) => b.x + b.w)) }))
+    .sort((a, b) => a.left - b.left);
+  const gapFrom = pads[0]!.right, gapTo = pads[1]!.left;
+  // Mirrored, the Pads trade sides: clear of them both ways is the part of the strip its own mirror covers too.
+  const from = Math.max(gapFrom, 100 - gapTo), to = Math.min(gapTo, 100 - gapFrom);
+  const at = (x: number) => fit({ x, y: pause.y, w: HOP.w, h: pause.h });
+  const fits = (x: number) => x >= from - 0.005 && x + HOP.w <= to + 0.005;
+  const centred = (from + to - HOP.w) / 2;
+  if ((pause.x >= to || pause.x + pause.w <= from) && fits(centred)) return { ...flat, hop: at(centred) };
+  const sides = [
+    { x: pause.x - HOP.gap - HOP.w, room: pause.x - from },
+    { x: pause.x + pause.w + HOP.gap, room: to - pause.x - pause.w },
+  ].sort((a, b) => b.room - a.room);
+  return { ...flat, hop: at((sides.find((s) => fits(s.x)) ?? sides[0]!).x) };
+};
+
 /** Checks a saved layout's shape: every part, each place's numbers on the screen and big enough. Other keys are dropped. */
 export const parseLayout = (data: unknown): ScreenLayout => {
   if (!isObject(data)) throw new Error("the layout is not an object of parts");
-  const flat = withPause(unpadded(data));
+  const flat = withHop(withPause(unpadded(data)));
   const out = { bands: bandsIn(data.bands) } as ScreenLayout;
   for (const id of PART_IDS) {
     const { x, y, w, h } = placeIn(flat[id], id);
@@ -131,9 +169,13 @@ export const parseLayout = (data: unknown): ScreenLayout => {
   return filled(out);
 };
 
-/** The bands' lines from a file, thirds where it has none; each line on its button and Low's below Mid's. */
+/**
+ * The bands' lines from a file, thirds where it has none; each line on its button and the lower below the
+ * upper. Only the banded buttons' are read: a file saved when the Throttle had bands still holds its
+ * lines, which are dropped, whatever they were.
+ */
 const bandsIn = (raw: unknown): Record<Banded, Bands> => {
-  if (raw === undefined) return { throttle: THIRDS, brake: THIRDS };
+  if (raw === undefined) return { ...DEFAULT_LAYOUT.bands };
   if (!isObject(raw)) throw new Error("bands: not an object");
   const out = {} as Record<Banded, Bands>;
   for (const b of BANDED) {
@@ -241,7 +283,7 @@ export const layoutCss = (l: ScreenLayout) => {
   ]);
   const pads = Object.entries(SIDES).flatMap(([side, ids]) => [rule(`.pad-${side}`, padOf(l, ids)), rule(`.mirror .pad-${side}`, padOf(m, ids))]);
   const gauges = underPause(l.pause);
-  // Each band its share of its button, High on top: the lines are where they were placed.
+  // Each of the Brake's bands its share of the button, Hard on top: the lines are where they were placed.
   const bands = BANDED.flatMap((b) => {
     const { low, mid } = l.bands[b];
     const share = { low, mid: mid - low, high: 100 - mid };
@@ -266,8 +308,8 @@ const underPause = (p: Place): string[] => {
  * A ruler for each Pad at the screen's edges (Gabriel, 2026-12-03), since the buttons are invisible:
  * `across`, a mark along the bottom at each upright line of the Pad (its rim and every line between its
  * Sections, ◀ and ▶'s middle too), and `down`, a mark at each level line up the screen's side nearest
- * the Pad (`edge`), and `bands`, a mark up that side at each line between the Throttle's or the Brake's
- * bands in the Pad. Shares of the screen inside the safe area;
+ * the Pad (`edge`), and `bands`, a mark up that side at each line between the Brake's bands, in the Pad
+ * it is in. Shares of the screen inside the safe area;
  * a line two Sections share is marked once.
  */
 export const rulers = (l: ScreenLayout) =>
@@ -442,7 +484,7 @@ export const dividerMoved = (l: ScreenLayout, d: Divider, to: number): ScreenLay
 /** The least a band of `b` may be, a share of its button: a thumb's `SMALLEST.h`, or a third on a short button. */
 const leastOf = (l: ScreenLayout, b: Banded) => Math.min((SMALLEST.h / l[b].h) * 100, 100 / 3);
 
-/** `lines` made whole: every band at least `least`, Low's line below Mid's, both inside the button. */
+/** `lines` made whole: every band at least `least`, the lower line below the upper, both inside the button. */
 const fitted = (lines: Bands, least: number): Bands => {
   const low = round(clamp(lines.low, least, 100 - 2 * least));
   return { low, mid: round(clamp(lines.mid, low + least, 100 - least)) };
@@ -468,7 +510,7 @@ export const bandsFitted = (l: ScreenLayout): ScreenLayout => {
   return BANDED.every((b) => bands[b].low === l.bands[b].low && bands[b].mid === l.bands[b].mid) ? l : { ...l, bands };
 };
 
-/** `id` put back where it started: a Section with its whole Pad and the bands of the buttons in it, else the button alone. */
+/** `id` put back where it started: a Section with its whole Pad, and the Brake's bands if it is in it, else the button alone. */
 export const putBack = (l: ScreenLayout, id: PartId): ScreenLayout => {
   const side = padSideOf(id);
   const ids: readonly PartId[] = side ? SIDES[side] : [id];
@@ -478,7 +520,7 @@ export const putBack = (l: ScreenLayout, id: PartId): ScreenLayout => {
   return out;
 };
 
-/** The bands' lines on the screen, where the editor grabs them: at height `y`, running `from` to `to` across. */
+/** The Brake's two band lines on the screen, where the editor grabs them: at height `y`, running `from` to `to` across. */
 export const bandLines = (l: ScreenLayout) =>
   BANDED.flatMap((b) => {
     const p = l[b];

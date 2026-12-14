@@ -76,6 +76,76 @@ describe("the Screen layout's places", () => {
     expect(DEFAULT_LAYOUT.pause.w).toBeGreaterThanOrEqual(SMALLEST.w);
   });
 
+  it("start the hop button at the top, in the middle of the strip between the Pads, big enough for a thumb", () => {
+    // The Pads are each side's outer 36%: the strip between them runs from 36 to 64, and the button is 8.5 wide.
+    expect(DEFAULT_LAYOUT.hop).toEqual({ x: 45.75, y: 3.08, w: 8.5, h: 10.77 });
+    expect(px(DEFAULT_LAYOUT.hop)).toMatchObject({ w: 72, h: 42 });
+    expect(DEFAULT_LAYOUT.hop.w).toBeGreaterThanOrEqual(SMALLEST.w);
+    expect(DEFAULT_LAYOUT.hop.h).toBeGreaterThanOrEqual(SMALLEST.h);
+    expect(overlaps(DEFAULT_LAYOUT)).toEqual([]);
+    expect(overlaps(shown(DEFAULT_LAYOUT, true))).toEqual([]);
+  });
+
+  describe("a file saved before the hop button", () => {
+    /** Gabriel's layout as it was saved before the button: the Pads the full height, the pause button top middle. */
+    const before = (pause: Place) => ({
+      pads: {
+        hands: { place: { x: 1.66, y: 0, w: 34.34, h: 96.41 }, sections: { steerLeft: { x: 0, y: 0, w: 50, h: 100 }, steerRight: { x: 50, y: 0, w: 50, h: 100 } } },
+        feet: {
+          place: { x: 61.9, y: 0, w: 38.1, h: 100 },
+          sections: { brake: { x: 0, y: 0, w: 13.123, h: 100 }, kick: { x: 13.123, y: 0, w: 28.556, h: 100 }, throttle: { x: 41.68, y: 0, w: 30.735, h: 100 }, handbrake: { x: 72.415, y: 0, w: 27.585, h: 100 } },
+        },
+      },
+      pause,
+    });
+
+    it("gets it beside the pause button, in its row, on the side with more room between the Pads", () => {
+      // The Pads end at 36 and begin at 61.9, and with Mirror they trade sides, so what is clear either way
+      // runs from 38.1 to 61.9. The pause button is 47.61 to 54.61: 9.51 of room on its left, 7.29 on its right.
+      const out = parseLayout(before({ x: 47.61, y: 2.58, w: 7, h: 10.77 }));
+      // Half a share off the pause button's left edge: 47.61 - 0.5 - 8.5.
+      expect(out.hop).toEqual({ x: 38.61, y: 2.58, w: 8.5, h: 10.77 });
+      // Further left, the room is on the pause button's right: 40 + 7 + 0.5.
+      expect(parseLayout(before({ x: 40, y: 2.58, w: 7, h: 10.77 })).hop).toEqual({ x: 47.5, y: 2.58, w: 8.5, h: 10.77 });
+    });
+
+    it("is clear of both Pads and the pause button, with Mirror on or off, and a thumb's size", () => {
+      const out = parseLayout(before({ x: 47.61, y: 2.58, w: 7, h: 10.77 }));
+      expect(overlaps(out)).toEqual([]);
+      expect(overlaps(shown(out, true))).toEqual([]);
+      expect(out.hop.w).toBeGreaterThanOrEqual(SMALLEST.w);
+      expect(out.hop.h).toBeGreaterThanOrEqual(SMALLEST.h);
+    });
+
+    it("keeps it clear of the Gauges and the pedals' guide: it is in the pause button's own row, the Gauges hang below that row and the pedals stand at the screen's foot", () => {
+      const out = parseLayout(before({ x: 47.61, y: 2.58, w: 7, h: 10.77 }));
+      expect(out.hop.y).toBe(out.pause.y);
+      expect(out.hop.y + out.hop.h).toBeCloseTo(out.pause.y + out.pause.h, 6);
+    });
+
+    it("with the pause button not between the Pads (a fresh layout has it in the top left corner), gets it in the middle of the strip, in the pause button's row", () => {
+      const { hop: _, ...fresh } = copy(DEFAULT_LAYOUT);
+      expect(parseLayout(fresh).hop).toEqual(DEFAULT_LAYOUT.hop);
+    });
+
+    it("with no room for it between the Pads, still loads with it on the screen beside the pause button, to be placed by hand", () => {
+      const tight = before({ x: 45, y: 2.58, w: 7, h: 10.77 });
+      tight.pads.hands.place.w = 42;
+      tight.pads.feet.place = { x: 54, y: 0, w: 46, h: 100 };
+      const out = parseLayout(tight);
+      expect(out.hop.w).toBe(8.5);
+      expect(out.hop.x).toBeGreaterThanOrEqual(0);
+      expect(out.hop.x + out.hop.w).toBeLessThanOrEqual(100);
+      expect(overlaps(out).some(([a, b]) => a === "pause" && b === "hop")).toBe(false);
+    });
+
+    it("is not the game's own any more: screenLayout.json keeps the button's place, clear of everything", () => {
+      expect((saved as { hop?: Place }).hop).toEqual({ x: 38.61, y: 2.58, w: 8.5, h: 10.77 });
+      expect(overlaps(parseLayout(saved))).toEqual([]);
+      expect(overlaps(shown(parseLayout(saved), true))).toEqual([]);
+    });
+  });
+
   it("refuse a file missing a part, with a place not a number, off the screen, or too small for a thumb", () => {
     const { kick, ...noKick } = copy(DEFAULT_LAYOUT);
     expect(() => parseLayout(noKick)).toThrow(/kick/);
@@ -95,6 +165,7 @@ describe("Mirror", () => {
     expect(m.steerLeft.x).toBeLessThan(m.steerRight.x);
     expect(px(m.steerRight)).toMatchObject({ x: 685, w: 145 });
     expect(m.pause).toEqual(DEFAULT_LAYOUT.pause);
+    expect(m.hop).toEqual(DEFAULT_LAYOUT.hop);
   });
 
   it("undoes itself, so a change made on the mirrored screen maps back", () => {
@@ -106,7 +177,7 @@ describe("Mirror", () => {
 describe("the layout's CSS", () => {
   it("places every part, and again under Mirror, as shares of the screen inside its safe area", () => {
     const css = layoutCss(DEFAULT_LAYOUT);
-    for (const sel of [".steer.left", ".steer.right", ".brake", ".kick", ".throttle", ".handbrake", ".pause-btn"]) {
+    for (const sel of [".steer.left", ".steer.right", ".brake", ".kick", ".throttle", ".handbrake", ".pause-btn", ".hop-btn"]) {
       expect(css).toContain(`.btn${sel} {`);
       expect(css).toContain(`.mirror .btn${sel} {`);
     }
@@ -283,72 +354,98 @@ describe("the steering's middle line", () => {
   });
 });
 
-describe("the bands of the Throttle and the Brake", () => {
+describe("the Brake's bands, the only button cut into them", () => {
   const L = DEFAULT_LAYOUT;
 
   it("start as thirds, and a file without them reads as thirds", () => {
-    expect(L.bands).toEqual({ throttle: THIRDS, brake: THIRDS });
+    expect(L.bands).toEqual({ brake: THIRDS });
     const { bands: _, ...flat } = copy(L);
     expect(parseLayout(flat).bands).toEqual(L.bands);
+    expect(parseLayout({ ...flat, bands: {} }).bands).toEqual(L.bands);
   });
 
   it("are saved and read back", () => {
-    const l = bandMoved(L, "throttle", "low", 20);
-    expect(parseLayout(JSON.parse(layoutText(l))).bands.throttle).toEqual({ low: 20, mid: 66.67 });
+    const l = bandMoved(L, "brake", "low", 20);
+    expect(parseLayout(JSON.parse(layoutText(l))).bands).toEqual({ brake: { low: 20, mid: 66.67 } });
   });
 
   it("refuse lines out of order or off the button", () => {
-    expect(() => parseLayout({ ...copy(L), bands: { throttle: { low: 70, mid: 40 }, brake: THIRDS } })).toThrow(/throttle/);
-    expect(() => parseLayout({ ...copy(L), bands: { throttle: THIRDS, brake: { low: -5, mid: 50 } } })).toThrow(/brake/);
+    expect(() => parseLayout({ ...copy(L), bands: { brake: { low: 70, mid: 40 } } })).toThrow(/brake/);
+    expect(() => parseLayout({ ...copy(L), bands: { brake: { low: -5, mid: 50 } } })).toThrow(/brake/);
   });
 
   it("each line dragged stops where a band would be smaller than a thumb", () => {
-    // The Throttle is 82% of the screen tall: a thumb's 9% is 10.97% of it.
-    expect(bandMoved(L, "throttle", "low", 0).bands.throttle.low).toBeCloseTo(10.97, 1);
-    expect(bandMoved(L, "throttle", "mid", 20).bands.throttle.mid).toBeCloseTo(33.33 + 10.97, 1);
-    expect(bandMoved(L, "throttle", "mid", 100).bands.throttle.mid).toBeCloseTo(100 - 10.97, 1);
-    expect(bandMoved(L, "throttle", "mid", 80).bands.brake).toEqual(THIRDS);
+    // The Brake is 82% of the screen tall: a thumb's 9% is 10.97% of it.
     expect(bandMoved(L, "brake", "low", 0).bands.brake.low).toBeCloseTo(10.97, 1);
+    expect(bandMoved(L, "brake", "mid", 20).bands.brake.mid).toBeCloseTo(33.33 + 10.97, 1);
+    expect(bandMoved(L, "brake", "mid", 100).bands.brake.mid).toBeCloseTo(100 - 10.97, 1);
+    expect(bandMoved(L, "brake", "mid", 80).bands.brake.low).toBe(33.33);
   });
 
-  it("are lines on the screen where the editor can grab them", () => {
+  it("are lines on the screen where the editor can grab them, and the Throttle has none", () => {
     const lines = bandLines(L);
-    const low = lines.find((b) => b.button === "throttle" && b.line === "low")!;
-    expect(low.y).toBeCloseTo(L.throttle.y + L.throttle.h * (1 - 33.33 / 100));
-    expect([low.from, low.to]).toEqual([L.throttle.x, L.throttle.x + L.throttle.w]);
-    expect(lines.find((b) => b.button === "brake")!.from).toBe(L.brake.x);
+    expect(lines.map((b) => [b.button, b.line])).toEqual([["brake", "low"], ["brake", "mid"]]);
+    const low = lines[0]!;
+    // Light runs a third up the Brake, so its line is two thirds down it: 14.36 + 82.05 × 0.6667.
+    expect(low.y).toBeCloseTo(69.06, 2);
+    expect([low.from, low.to]).toEqual([L.brake.x, L.brake.x + L.brake.w]);
   });
 
-  it("are drawn as each band's share of its button", () => {
-    expect(layoutCss(bandMoved(L, "throttle", "low", 20))).toContain('.throttle .band[data-band="low"] { flex: 0 0 20%; }');
+  it("are drawn as each band's share of its button, and the Throttle is drawn whole", () => {
+    const css = layoutCss(bandMoved(L, "brake", "low", 20));
+    expect(css).toContain('.brake .band[data-band="low"] { flex: 0 0 20%; }');
+    expect(css).toContain('.brake .band[data-band="mid"] { flex: 0 0 46.67%; }');
+    expect(css).not.toContain(".throttle .band");
   });
 
   it("stay at least a thumb tall when their button is made smaller", () => {
-    const wide = { ...L, bands: { ...L.bands, throttle: { low: 15, mid: 85 } } };
-    const short = { ...wide, throttle: { ...wide.throttle, y: 76.41, h: 20 } };
-    const { low, mid } = bandsFitted(short).bands.throttle;
+    const wide = { ...L, bands: { brake: { low: 15, mid: 85 } } };
+    const short = { ...wide, brake: { ...wide.brake, y: 76.41, h: 20 } };
+    const { low, mid } = bandsFitted(short).bands.brake;
     // A thumb's 9% of the screen is 45% of a button 20% tall, past a third: each band takes a third.
     expect([low, mid]).toEqual([33.33, 66.67]);
     expect(bandsFitted(L)).toBe(L);
   });
 
   it("never pass the top of their button, whatever the file held", () => {
-    const odd = { ...L, bands: { ...L.bands, throttle: { low: 90, mid: 95 } } };
-    const out = bandMoved(odd, "throttle", "mid", 99);
-    expect(out.bands.throttle.mid).toBeLessThan(100);
-    expect(out.bands.throttle.low).toBeLessThan(out.bands.throttle.mid);
+    const odd = { ...L, bands: { brake: { low: 90, mid: 95 } } };
+    const out = bandMoved(odd, "brake", "mid", 99);
+    expect(out.bands.brake.mid).toBeLessThan(100);
+    expect(out.bands.brake.low).toBeLessThan(out.bands.brake.mid);
     expect(() => parseLayout(JSON.parse(layoutText(out)))).not.toThrow();
+  });
+});
+
+describe("a file saved when the Throttle had bands", () => {
+  const L = DEFAULT_LAYOUT;
+  const old = { ...copy(L), bands: { throttle: { low: 23.02, mid: 52.31 }, brake: { low: 20, mid: 50 } } };
+
+  it("still loads, the Throttle's lines dropped and the Brake's kept", () => {
+    expect(parseLayout(old).bands).toEqual({ brake: { low: 20, mid: 50 } });
+  });
+
+  it("loads whatever its Throttle's lines were, since nothing reads them", () => {
+    expect(parseLayout({ ...copy(L), bands: { throttle: { low: 70, mid: 40 } } }).bands).toEqual({ brake: THIRDS });
+    expect(parseLayout({ ...copy(L), bands: { throttle: "thirds", brake: THIRDS } }).bands).toEqual({ brake: THIRDS });
+  });
+
+  it("is written back without them", () => {
+    expect(JSON.parse(layoutText(parseLayout(old))).bands).toEqual({ brake: { low: 20, mid: 50 } });
+    expect(layoutText(parseLayout(old))).toContain('"bands": {"brake":{"low":20,"mid":50}}');
+  });
+
+  it("is no longer the game's own: screenLayout.json holds only the Brake's", () => {
+    expect(Object.keys((saved as { bands: object }).bands)).toEqual(["brake"]);
   });
 });
 
 describe("putting a button back", () => {
   const L = DEFAULT_LAYOUT;
-  const moved = { ...padMoved(L, "feet", -10, 0), bands: { throttle: { low: 20, mid: 50 }, brake: { low: 20, mid: 50 } } };
+  const moved = { ...padMoved(L, "feet", -10, 0), bands: { brake: { low: 20, mid: 50 } } };
 
-  it("puts back a Section's whole Pad, and the bands of the buttons in it", () => {
+  it("puts back a Section's whole Pad, and the Brake's bands with the Pad it is in", () => {
     const out = putBack(moved, "kick");
     for (const id of SIDES.feet) expect(out[id]).toEqual(L[id]);
-    // The Throttle and the Brake are both in the feet's Pad.
     expect(out.bands).toEqual(L.bands);
     expect(putBack(moved, "steerLeft").bands.brake).toEqual({ low: 20, mid: 50 });
   });
@@ -471,7 +568,7 @@ describe("the rulers at the screen's edges, showing where the invisible buttons 
   it("mark every line of each Pad along the bottom, and its level lines up the screen's side nearest it", () => {
     expect(rulers(DEFAULT_LAYOUT)).toEqual([
       { side: "hands", edge: "left", across: [1.66, 18.83, 36], down: [14.36, 96.41], bands: [] },
-      { side: "feet", edge: "right", across: [64, 72.2, 80.4, 90.15, 98.35], down: [14.36, 96.41], bands: [69.06, 41.71, 69.06, 41.71] },
+      { side: "feet", edge: "right", across: [64, 72.2, 80.4, 90.15, 98.35], down: [14.36, 96.41], bands: [69.06, 41.71] },
     ]);
   });
 
@@ -481,12 +578,12 @@ describe("the rulers at the screen's edges, showing where the invisible buttons 
     expect(feet!.edge).toBe("left");
   });
 
-  it("mark the Throttle's and the Brake's band lines up the side, as the bottom marks the columns", () => {
-    const l = parseLayout(saved);
-    const t = l.bands.throttle, b = l.bands.brake;
-    const [hands, feet] = rulers(l);
+  it("mark the Brake's two band lines up the side, as the bottom marks the columns, and none for the Throttle", () => {
+    // The feet's Pad the whole screen tall, so a line 25% up the Brake is 75% down the screen.
+    const tall = padSized(DEFAULT_LAYOUT, "feet", { ...padOf(DEFAULT_LAYOUT, SIDES.feet), y: 0, h: 100 });
+    const [hands, feet] = rulers({ ...tall, bands: { brake: { low: 25, mid: 60 } } });
     expect(hands!.bands).toEqual([]);
-    expect(feet!.bands).toEqual([100 - t.low, 100 - t.mid, 100 - b.low, 100 - b.mid].map((v) => Math.round(v * 100) / 100));
+    expect(feet!.bands).toEqual([75, 40]);
   });
 
   it("mark a line once, however many Sections meet on it", () => {

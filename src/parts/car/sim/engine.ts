@@ -26,6 +26,6 @@ export const engineTorque = (e: Engine, rpm: number, throttle: number) => {
   return drive - (e.frictionNm + e.frictionPerKrpm * krpm + (1 - throttle) * e.pumpingPerKrpm * krpm);
 };
 
-/** The whole ratio from the engine to the rear wheels in a gear: -1 reverse, 0 neutral, 1 to 6. */
+/** The whole ratio from the engine to the rear wheels in a gear: -1 reverse, 0 neutral, 1 to the gearbox's top (as many gears as it has ratios). */
 export const ratio = (box: Tuning["car"]["gearbox"], gear: number) =>
   gear === 0 ? 0 : (gear < 0 ? box.reverse : box.ratios[gear - 1]!) * box.finalDrive;

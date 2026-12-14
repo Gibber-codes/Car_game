@@ -5,7 +5,7 @@ import { withRoads } from "../src/parts/map/drawn";
 import { barriers, heightAt, pastBarrier, surfaceAt, type Place } from "../src/parts/map/place";
 import { parseRoads, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";
-import tuningJson from "../src/tuning.json";
+import tuningJson from "../src/cars/drift-car.json";
 
 // A tilt on each dot (DSM-48): `{ "t": 10 }` is how far the road leans there, degrees, its left edge up
 // (left of the way its dots run; a minus lifts the right). The road's middle keeps the dot's height.

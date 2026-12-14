@@ -1,11 +1,13 @@
 import { AmbientLight, CircleGeometry, Color, DirectionalLight, Mesh, MeshStandardMaterial, PerspectiveCamera, Scene, Vector3 } from "three";
+import type { CarLook } from "./look";
 import { makeCar, WHEEL_NAMES, type CarShape } from "./model";
 
 /**
- * The game's own car on a turntable, to look at: steer its fronts, roll all four, and turn the camera
- * round it. No renderer here, so it is tested without a page; the design page draws it.
+ * One of the game's own cars on a turntable, to look at: steer its fronts, roll all four, and turn the camera
+ * round it; `change` puts another car on it. No renderer here, so it is tested without a page; the design
+ * page draws it. With no look said it is the first car's.
  */
-export const makeCarView = (shape: CarShape & { steerLockDeg: number }) => {
+export const makeCarView = (first: CarShape, look?: CarLook) => {
   const scene = new Scene();
   scene.background = null;
   scene.add(new AmbientLight("#ffffff", 1.1));
@@ -17,8 +19,9 @@ export const makeCarView = (shape: CarShape & { steerLockDeg: number }) => {
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
 
-  const { car, wheels } = makeCar(shape);
-  scene.add(car);
+  let shape = first;
+  let model = makeCar(shape, look);
+  scene.add(model.car);
 
   const camera = new PerspectiveCamera(35, 4 / 3, 0.1, 100);
   const target = new Vector3(0, 0.6, 0);
@@ -35,21 +38,32 @@ export const makeCarView = (shape: CarShape & { steerLockDeg: number }) => {
   };
   place();
 
-  const lock = (shape.steerLockDeg * Math.PI) / 180;
-
   return {
     scene,
     camera,
-    car,
-    wheels,
-    /** Turns the fronts: -1 full right, +1 full left, as the Player's wheel. */
+    /** The car on the turntable now, and its wheels. */
+    get car() {
+      return model.car;
+    },
+    get wheels() {
+      return model.wheels;
+    },
+    /** Puts another car on the turntable in place of this one, built round its own measurements with its own look; the camera stays where it is. */
+    change(next: CarShape, nextLook?: CarLook) {
+      scene.remove(model.car);
+      shape = next;
+      model = makeCar(shape, nextLook);
+      scene.add(model.car);
+    },
+    /** Turns the fronts: -1 full right, +1 full left, as the Player's wheel, to this car's own full lock. */
     steer(amount: number) {
-      wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = Math.max(-1, Math.min(1, amount)) * lock;
+      const { wheels } = model;
+      wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = (Math.max(-1, Math.min(1, amount)) * shape.steerLockDeg * Math.PI) / 180;
     },
     /** Rolls all four wheels for `dt` seconds as if at `speed` m/s, forward for +. */
     roll(speed: number, dt: number) {
       for (const name of WHEEL_NAMES) {
-        const spinner = wheels[name].spinner;
+        const spinner = model.wheels[name].spinner;
         spinner.rotation.z = (spinner.rotation.z - (speed / shape.wheelRadius) * dt) % (2 * Math.PI);
       }
     },

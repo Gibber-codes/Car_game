@@ -8,7 +8,7 @@ import { mapRoads } from "./mapRoads";
 import { recordings } from "./recordings";
 import { serviceWorker } from "./serviceWorker";
 import { testRunner } from "./testRunner";
-import { tuningSave } from "./tuningSave";
+import { carsSave, tuningSave } from "./tuningSave";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -25,7 +25,7 @@ const hubName = (): Plugin => ({
 });
 
 export default defineConfig({
-  plugins: [hubName(), designSystem(), mapRoads(), hudLayout(), recordings(), testRunner(), tuningSave(), serviceWorker()],
+  plugins: [hubName(), designSystem(), mapRoads(), hudLayout(), recordings(), testRunner(), tuningSave(), carsSave(), serviceWorker()],
   // The game, the Style guide beside it, and a page for each part (src/parts/<part>/page.ts), opened from This hub's rail.
   // The Tests page (tests.html) is the dev server's only, as it runs the tests there (testRunner.ts): never built.
   build: {

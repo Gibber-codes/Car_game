@@ -49,14 +49,22 @@ const quads = (count: number) => {
 };
 
 /**
- * The car's tyre marks and tyre smoke for the game's scene: one mesh each, so two draw calls however
- * much rubber is down, with `effects.ts`'s caps on both. `update` reads a snapshot; the scene adds the
- * two meshes to itself (they are in the world's frame, not the car's).
+ * The tyre marks and tyre smoke for the game's scene: one mesh each, so two draw calls however
+ * much rubber is down and however many cars there are, with `effects.ts`'s caps on both. `update` reads a
+ * snapshot of the car being driven; the scene adds the two meshes to itself (they are in the world's frame,
+ * not the car's). `shape` is the car they are laid under unless `update` is told another.
  */
 export const makeEffects = (shape: CarShape) => {
   const marks = createMarks();
   const smoke = createSmoke();
-  const tyres = wheelPlaces(shape);
+  // Each car's tyres are where its own measurements put them, worked out once a car.
+  const places = new WeakMap<CarShape, ReturnType<typeof wheelPlaces>>();
+  const tyresOf = (car: CarShape) => {
+    let at = places.get(car);
+    if (!at) places.set(car, (at = wheelPlaces(car)));
+    return at;
+  };
+  let under = shape;
 
   const ground = quads(marks.cap);
   ground.geometry.setDrawRange(0, 0);
@@ -115,8 +123,21 @@ export const makeEffects = (shape: CarShape) => {
     air.at.needsUpdate = air.shade.needsUpdate = true;
   };
 
-  /** Draws a snapshot's marks and smoke; `dt` is the frame's seconds, and the camera must already be placed. */
-  const update = (snap: Snapshot, dt: number, camera: Camera) => {
+  /**
+   * Draws a snapshot's marks and smoke; `dt` is the frame's seconds, and the camera must already be placed.
+   * `car` is the car the snapshot is of, when the Player has changed car: its tyres are where its own
+   * measurements put them. What is already down stays; no mark runs from the last car's tyres to this one's.
+   */
+  const update = (snap: Snapshot, dt: number, camera: Camera, car: CarShape = under) => {
+    if (car !== under) {
+      under = car;
+      // Each tyre is lifted, as one that grips is: its next mark starts afresh where this car's tyre is.
+      for (let k = 0; k < WHEEL_NAMES.length; k++) {
+        marks.lay(k, 0, 0, 0);
+        smoke.emit(k, 0, 0, 0, 0, 0, 0);
+      }
+    }
+    const tyres = tyresOf(car);
     const { x, y, yaw } = snap.drawn;
     const cos = Math.cos(yaw), sin = Math.sin(yaw);
     // The car's velocity over the ground, for the smoke to carry a little of.

@@ -1,4 +1,4 @@
-import { BANK_RUN, BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, isOpen, edgeLine, edgeLines, junctionMarks, offsetLine, roadBelow, stretches, widthAt, type Path, type Place, type Point } from "./place";
+import { BANK_RUN, BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, isOpen, edgeLine, edgeLines, junctionMarks, offsetLine, roadBelow, stretches, widthAt, type Garage, type Path, type Place, type Point } from "./place";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, its patches of grass, every path's apron, grass
@@ -7,7 +7,8 @@ import { BANK_RUN, BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, isOpen, edgeLi
  * place's +y (left) is up the page. A concrete road is drawn in concrete under the tarmac ones, with
  * yellow dashes along its edges and no centreline. A raised road is told from the floor's by its bank,
  * shaded beside it and wider the higher it is, and where it passes over a road it is drawn again on top
- * as a bridge, a parapet line down each side. Pure, so it is tested without a page.
+ * as a bridge, a parapet line down each side. The Garage, if the place has one, is its walls, its floor and
+ * a numbered box for each bay, over the roads, so a road drawn through it is seen to be. Pure, so it is tested without a page.
  */
 
 const TARMAC = "#3b3c40";
@@ -122,6 +123,36 @@ const bridge = (place: Place, path: Path) => {
   );
 };
 
+/** A painted floor, as the Garage's is. */
+const FLOOR = "#4b5158";
+
+/**
+ * The Garage from above: each wall, its floor (`data-garage`), and for each bay a dashed box where a car
+ * stands and its number (`data-bay`), turned as the Garage is.
+ */
+const garagePlan = (g: Garage) => {
+  /** A box `length` along `yaw` and `width` across it about (x, y), as an SVG path. */
+  const box = (s: { x: number; y: number; yaw: number; length: number; width: number }) => {
+    const [c, sn] = [Math.cos(s.yaw), Math.sin(s.yaw)];
+    const corners = ([[1, 1], [1, -1], [-1, -1], [-1, 1]] as const).map(([a, b]): Point => [s.x + (a * s.length * c - b * s.width * sn) / 2, s.y + (a * s.length * sn + b * s.width * c) / 2]);
+    return `${polyline(corners)}Z`;
+  };
+  // Text reads along the Garage's front, from the left of someone looking in.
+  const turn = n(90 - (g.yaw * 180) / Math.PI);
+  const bay = g.width / g.bays.length;
+  return (
+    g.walls.map((w) => `<path data-garage-wall d="${box(w)}" fill="${RUBBER}"/>`).join("") +
+    `<path data-garage="${g.bays.length} bays" d="${box({ ...g, length: g.depth })}" fill="${FLOOR}"/>` +
+    g.bays
+      .map(
+        (b, i) =>
+          `<path data-bay="${i + 1}" d="${box({ ...b, length: g.depth - 1.6, width: bay - 0.8 })}" fill="none" stroke="${WHITE}" stroke-width="0.15" stroke-dasharray="0.6 0.4"/>` +
+          `<text x="${n(b.x)}" y="${n(-b.y)}" dy="0.7" font-size="2" text-anchor="middle" fill="${WHITE}" transform="rotate(${turn} ${n(b.x)} ${n(-b.y)})">${i + 1}</text>`,
+      )
+      .join("")
+  );
+};
+
 /** How long a path's centreline is, metres. */
 const lengthOf = (path: Path) => stretches(path).reduce((sum, [a, b]) => sum + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
 
@@ -220,6 +251,9 @@ export const planOf = (place: Place, frame: Place = place) => {
       `<path data-bumper d="${polyline(b)}" fill="none" stroke="${RUBBER}" stroke-width="${BUMPER_DEPTH}" stroke-linejoin="round"/>` +
         `<path d="${polyline(b)}" fill="none" stroke="${WHITE}" stroke-width="${n(BUMPER_DEPTH * 0.5)}" stroke-dasharray="1.5 1.5" stroke-linejoin="round"/>`,
     );
+
+  // The Garage, over the roads and under the tyre wall its back is against.
+  if (place.garage) parts.push(garagePlan(place.garage));
 
   if (wall)
     parts.push(

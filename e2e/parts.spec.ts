@@ -14,15 +14,68 @@ test("the Map page draws every road of the track", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test("the Car page shows the car to spin, steer and roll", async ({ page }) => {
+test("the Car page shows each of the game's cars to spin, steer and roll: picking one changes the turntable and the sizes", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/car.html");
   await expect(page.getByTestId("car-view").locator("canvas")).toBeVisible();
   await page.getByRole("button", { name: "Full left" }).click();
   await expect(page.getByTestId("steer-out")).toContainText("left");
+  // The Muscle car, the one the game starts in, is the one picked at first; every car has a button.
+  const pick = (name: string) => page.getByTestId("car-picks").getByRole("button", { name });
+  for (const name of ["Road car", "Coupé", "Hatchback", "Muscle car", "Pickup"]) await expect(pick(name)).toBeVisible();
+  await expect(pick("Muscle car")).toHaveAttribute("aria-pressed", "true");
+  await expect(pick("Road car")).toHaveAttribute("aria-pressed", "false");
+  // The Pickup, from src/cars.json: 3.2 m between its axles, 1,900 kg, five gears, 42° of lock.
+  const sizes = page.getByTestId("car-figures");
+  await expect(sizes).toContainText("2.3 m");
+  await expect(sizes).not.toContainText("3.2 m");
+  await pick("Pickup").click();
+  await expect(pick("Pickup")).toHaveAttribute("aria-pressed", "true");
+  await expect(pick("Muscle car")).toHaveAttribute("aria-pressed", "false");
+  await expect(sizes).toContainText("3.2 m");
+  await expect(sizes).toContainText("1900 kg");
+  await expect(page.getByTestId("steer-out")).toHaveText("42° left");
+  // And the Muscle car: the drift car's 52° on a Miata's 2.3 m.
+  await pick("Muscle car").click();
+  await expect(sizes).toContainText("2.3 m");
+  await expect(sizes).not.toContainText("3.2 m");
+  await expect(page.getByTestId("steer-out")).toHaveText("52° left");
+  await expect(page.getByTestId("car-view").locator("canvas")).toBeVisible();
   await expect(page.getByTestId("plan")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("a number changed while a Save is on its way is not called saved, and Save waits for it", async ({ page }) => {
+  // The built game has no dev server to save to: the answer is given here, once the second number is changed.
+  const sent: { car: string; changes: { path: (string | number)[]; value: number }[] }[] = [];
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route("**/api/cars", async (route) => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length === 1) await held;
+    await route.fulfill({ json: { saved: true } });
+  });
+  await page.goto("/drives.html");
+  const field = (knob: string) => page.locator(`input[type="number"][data-knob="${knob}"]`);
+  const [mass, grip] = [field("car.mass"), field("car.tyre.grip")];
+  const save = page.getByTestId("save"), status = page.getByTestId("save-status");
+  await mass.fill("1300");
+  await save.click();
+  await expect.poll(() => sent.length).toBe(1);
+  await grip.fill("1.3");
+  answer();
+  await expect(status).toContainText("not what you changed since");
+  await expect(save).toBeEnabled();
+  await expect(grip).toHaveValue("1.3");
+  await expect(page.locator(".drives-knob.is-changed")).toHaveCount(1);
+  await save.click();
+  await expect(status).toContainText("Saved: the game drives");
+  await expect(save).toBeDisabled();
+  expect(sent).toEqual([
+    { car: "muscle", changes: [{ path: ["car", "mass"], value: 1300 }] },
+    { car: "muscle", changes: [{ path: ["car", "tyre", "grip"], value: 1.3 }] },
+  ]);
 });
 
 test("on the HUD page each frame sits on its button, inside the iPhone's safe area as the game has it", async ({ page }) => {
@@ -30,7 +83,7 @@ test("on the HUD page each frame sits on its button, inside the iPhone's safe ar
   // A built page can only press, which hides the frames; they are still placed, so show them to measure.
   await page.addStyleTag({ content: ".hud-editor .hud-frames { display: block !important; }" });
   await page.locator("select[data-phone]").selectOption({ label: "iPhone 14 · 844 × 390" });
-  const parts = { steerLeft: "steer-left", steerRight: "steer-right", brake: "brake", kick: "clutch-kick", throttle: "throttle", handbrake: "handbrake", pause: "pause" };
+  const parts = { steerLeft: "steer-left", steerRight: "steer-right", brake: "brake", kick: "clutch-kick", throttle: "throttle", handbrake: "handbrake", pause: "pause", hop: "hop" };
   const stage = (await page.getByTestId("hud-stage").boundingBox())!;
   const k = stage.width / 844;
   for (const [part, id] of Object.entries(parts)) {
@@ -60,7 +113,8 @@ test("the HUD page shows faked gauges and what each button sends", async ({ page
   const box = (await throttle.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
-  await expect(page.getByTestId("sends")).toContainText("throttle 0.65");
+  // The Throttle is one button, on or off: full wherever it is pressed.
+  await expect(page.getByTestId("sends")).toHaveText("throttle 1");
   await page.mouse.up();
   await expect(page.getByTestId("sends")).toHaveText("nothing pressed");
   expect(errors).toEqual([]);
@@ -69,6 +123,9 @@ test("the HUD page shows faked gauges and what each button sends", async ({ page
 test("the Test drives page plays the Launch, and a heavier car is measured slower beside the saved one", async ({ page }) => {
   await page.goto("/drives.html");
   await expect(page.getByTestId("readout")).toContainText("km/h");
+  // It tunes the car the game starts in, the Muscle car.
+  await expect(page.getByText("The Muscle car's numbers")).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { drives: { car: string } }).drives.car)).toBe("muscle");
   const before = await page.evaluate(() => (window as unknown as { drives: { measures(): { to100: number } } }).drives.measures().to100);
   await expect(page.getByTestId("measures")).not.toContainText("This car");
   const mass = page.locator('input[type="number"][data-knob="car.mass"]');

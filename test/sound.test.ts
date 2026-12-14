@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { figureEight } from "../src/parts/map/place";
 import { createSim, readSim, type Snapshot } from "../src/parts/car/sim";
 import { createSound, soundMix, type Store } from "../src/sound";
-import tuning from "../src/tuning.json";
+import tuning from "../src/cars/drift-car.json";
 
 const REDLINE = 7000;
 
@@ -112,5 +112,83 @@ describe("the sound's mix", () => {
     const rolling = revving(2000);
     const wheels = Object.fromEntries(Object.entries(rolling.wheels).map(([k, w]) => [k, { ...w, slipAngle: 0.6, surface: "grass" as const }])) as Snapshot["wheels"];
     expect(soundMix({ ...rolling, speed: 15, wheels }, REDLINE).squealGain).toBe(0);
+  });
+});
+
+describe("the sound with more than one car, and the Player on foot", () => {
+  /**
+   * A stand-in for the phone's speaker: an AudioContext that is running, and keeps what the game asks of it,
+   * every level a volume was set to and how many one-off sounds (a clunk, a thump) were started.
+   */
+  const speaker = () => {
+    const heard = { levels: [] as number[], hits: 0 };
+    const param = (log?: number[]) => ({ value: 0, setTargetAtTime: (v: number) => void log?.push(v), setValueAtTime: () => {}, exponentialRampToValueAtTime: () => {} });
+    const node = <T extends object>(more: T) => ({ connect: <N>(to: N) => to, start: () => {}, ...more });
+    const ctx = {
+      state: "running",
+      currentTime: 0,
+      sampleRate: 8,
+      destination: node({}),
+      createGain: () => node({ gain: param(heard.levels) }),
+      createBiquadFilter: () => node({ type: "", frequency: param(), Q: param() }),
+      createOscillator: () => node({ type: "", frequency: param() }),
+      createBuffer: () => ({ getChannelData: () => new Float32Array(8) }),
+      // The squeal's hiss loops for good; anything else started is a one-off.
+      createBufferSource: () => {
+        const source = { connect: <N>(to: N) => to, buffer: null, loop: false, start: () => void (source.loop || heard.hits++) };
+        return source;
+      },
+      resume: () => Promise.resolve(),
+      suspend: () => Promise.resolve(),
+    };
+    const sound = createSound(phone(), () => ctx as unknown as AudioContext);
+    sound.setEnabled(true);
+    sound.unlock();
+    return { sound, heard };
+  };
+  const inGear = (gear: number, rpm = 2000): Snapshot => {
+    const snap = revving(rpm);
+    return { ...snap, engine: { ...snap.engine, gear } };
+  };
+
+  it("from outside the car the engine is heard quietly, at the same note: about a third as loud as from the seat", () => {
+    // Idling at 900 with the Throttle shut, from the seat: 0.05 + 0.05 × 900 / 7000 = 0.0564.
+    const seat = soundMix(revving(900, 0), REDLINE), outside = soundMix(revving(900, 0), REDLINE, true);
+    expect(seat.engineGain).toBeCloseTo(0.0564, 4);
+    expect(outside.engineGain).toBeCloseTo(0.35 * 0.0564, 4);
+    expect(outside.engineHz).toBe(seat.engineHz);
+  });
+
+  it("is told the redline of the car being driven: the Pickup's lazy six at its 4,800 is as loud as it gets", () => {
+    const { sound, heard } = speaker();
+    // Full Throttle at 4,800 rpm. Against the 7,000 the sound was made with: 0.05 + 0.1 + 0.05 × 4800 / 7000 = 0.1843.
+    sound.update(revving(4800, 1));
+    expect(heard.levels.some((v) => Math.abs(v - 0.1843) < 1e-4)).toBe(true);
+    expect(heard.levels.some((v) => Math.abs(v - 0.2) < 1e-4)).toBe(false);
+    // Against its own 4,800 it is at its redline: 0.05 + 0.1 + 0.05 = 0.2.
+    sound.update(revving(4800, 1), { redlineRpm: 4800 });
+    expect(heard.levels.some((v) => Math.abs(v - 0.2) < 1e-4)).toBe(true);
+  });
+
+  it("clunks on a gear change in the car, and not for the gear of a car the Player has just got into", () => {
+    const { sound, heard } = speaker();
+    sound.update(inGear(1));
+    sound.update(inGear(2));
+    expect(heard.hits).toBe(1);
+    // Out on foot, the car left in second; then into another car stood in first: no gear was changed.
+    sound.update(inGear(2), { onFoot: true });
+    sound.update(inGear(1), { onFoot: true });
+    sound.update(inGear(1));
+    expect(heard.hits).toBe(1);
+    // In that car, its own next change clunks as ever.
+    sound.update(inGear(2));
+    expect(heard.hits).toBe(2);
+  });
+
+  it("on foot the engine is set to its quiet level", () => {
+    const { sound, heard } = speaker();
+    sound.update(revving(900, 0), { onFoot: true });
+    expect(heard.levels.some((v) => Math.abs(v - 0.35 * 0.0564) < 1e-4)).toBe(true);
+    expect(heard.levels.some((v) => Math.abs(v - 0.0564) < 1e-4)).toBe(false);
   });
 });

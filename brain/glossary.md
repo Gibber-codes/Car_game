@@ -45,12 +45,28 @@ standstill, so the rear tyres spin into a **Burnout**.
 
 **Anti-lock**:
 The front brakes letting a wheel slip only a little on the Brake, so it keeps turning and the car still
-steers (decision 0018).
+steers (decision 0018), in a **Drift** too (decision 0026).
 _Avoid_: ABS on screen
 
 **Brake override**:
 The **Driver** shutting the Throttle while the Brake is held, driving on grip. Off once the rears are
-loose, so the **Player** can brake against the Throttle in a **Drift** (decision 0018).
+loose, so the **Player** can brake against the Throttle in a **Drift** (decision 0018). That is the **Drift
+car**'s; in the **Road car** the Light band shuts the Throttle whole, always (decision 0022).
+
+**Road car**:
+`src/tuning.json`'s car, the game's first, and the one the Test drives page tuned, until 2026-12-11: a normal car, calm and hard to upset, with no **Feint** and no
+**Line lock**; it still slides when the **Player** asks with the Handbrake or a **Clutch kick**
+([decision 0022](decisions/0022-the-road-car.md)).
+
+**Stability help**:
+The **Road car**'s catch for a slide the **Player** did not ask for: past a few degrees of rear slip the
+**Driver** eases the Throttle and steers toward the slide. It stands aside once the Player lets the rears loose,
+until they grip again.
+_Avoid_: stability control, ESC
+_Avoid_: normal car on screen, default car
+
+**Drift car**:
+The car the game had until 2026-12-10, kept whole in `src/cars/drift-car.json`; the Garage's Coupé.
 
 ## The controls
 
@@ -96,8 +112,9 @@ In the game the buttons are faint outlines, and the **Pedals** are also drawn at
 screen (Clutch, Brake, Gas, and a Handbrake lever) as a guide, each filling as the car is driven.
 
 **Band**:
-One of the three heights of the Throttle (Low, Mid, High) or the Brake (Light, Firm, Hard): the higher
-the thumb, the harder it opens or presses. The lines between them are placed on the HUD page.
+One of the three heights of the Brake (Light, Firm, Hard): the higher the thumb, the harder it presses. The
+lines between them are placed on the HUD page. The Throttle had Bands (Low, Mid, High) until 2026-12-09; it is
+one plain button now, on or off ([decision 0023](decisions/0023-the-throttle-is-one-button.md)).
 _Avoid_: level, zone, step
 
 **Clutch kick button**:
@@ -149,7 +166,14 @@ _Avoid_: clutch dump, kick button
 Swinging the steering across after only a moment the other way, at speed with Throttle on, to throw the back out and
 start a **Drift**, as a rally driver's Scandinavian flick does. One of the three ways the **Player**
 breaks the car loose, with the **Clutch kick** and the Handbrake ([decision 0012](decisions/0012-road-grip-until-broken-loose.md)).
+In the Muscle car above 47 km/h the swing is a **Held turn** the other way instead, thrown out and caught.
 _Avoid_: flick (that is the **Gear flick**), swing, pendulum
+
+**Held turn**:
+In the Muscle car, a Steer button held past a tap at speed with the Throttle down: the front wheels turn well in and throw
+the back out at once, and the **Driver** catches it at about 30° and holds it there until it is let go, so holding turns the car more than a tap. In a **Drift** begun with the Handbrake or a
+**Clutch kick** it takes over too, and the car goes round tighter ([decision 0027](decisions/0027-tap-to-turn-hold-to-drift.md)).
+_Avoid_: auto drift, Drift hold (that is the counter-steer once the steering is let go)
 
 **Road grip**:
 One of the **Driver**'s helps: driving on grip, the rear tyres hold a little better than their own, as a road
@@ -160,6 +184,11 @@ _Avoid_: stability control, ESC, traction control (that is the wheelspin limit)
 **Burnout**:
 The rear tyres spinning on the spot, or far faster than the car moves. The **Player** holds Brake
 and Throttle together and the **Line lock** does the rest.
+
+**Circle Burnout**:
+A **Burnout** with a Steer button held too, in first gear and slowly: the car swings round its nose while the
+**Driver** holds it near the spot with the front brakes ([decision 0026](decisions/0026-the-brake-never-takes-the-steering-and-the-circle-burnout.md)).
+_Avoid_: donut (that is one on Throttle alone, wider)
 
 ## On screen
 
@@ -274,12 +303,45 @@ A marker to drift round; one that is hit tips over. None on the figure-8 for now
 off), though the game still supports them.
 
 **Garage**:
-The screen where the **Player** changes the car and picks a **Driver**: tuning, **Engine swaps**,
-**Setups**.
-_Avoid_: tuning menu, debug panel
+The building at the bottom middle of the **Stadium**, its back to the wall and its front open, where the cars
+not being driven stand, one in each **Bay**. The **Player** drives or walks in and changes car there
+([decision 0024](decisions/0024-cars-and-a-garage-to-walk-into.md)). Until 2026-12-09 this word meant a
+tuning screen (**Engine swaps**, **Setups**) that was never built; if it is, it wants another name.
+_Avoid_: pits, car park, menu
+
+**Bay**:
+One car's place in the **Garage**, numbered on the floor: where it stands at the start and after Reset car.
+
+**Solid**:
+Anything on the ground that stops a car and the **Player**, as a box: each of the **Garage**'s walls, each
+car standing about.
+_Avoid_: obstacle, collider
+
+**On foot**:
+The **Player** out of the car, seen through their own eyes (first person). The **Joystick** on the left half
+walks them, the **Look pad** on the right half turns their view; the **Pads**, the **Gauges**, the **Pedals**'
+guide and the **Drift meter** are hidden.
+
+**Joystick**:
+On foot, the ring that comes to a thumb put down on the left half of the screen (the right with Mirror):
+pushed, it walks the Player forwards, backwards or to the side.
+
+**Look pad**:
+On foot, the right half of the screen: a finger dragged on it turns the Player and tilts their view.
+
+**Get out, Get in**:
+The one button (or F) that takes the **Player** out of a car going slower than a walk, and, **on foot**
+beside a car, into it. In the code it is the hop.
+_Avoid_: enter, exit, swap car
+
+**The cars**:
+The Road car, the Coupé (the **Drift car**), the Hatchback, the Muscle car (the drift car on a shorter
+wheelbase, the one the game starts in, [decision 0025](decisions/0025-the-muscle-car-is-the-short-drift-car-you-start-in.md))
+and the Pickup; `src/cars.json`.
 
 **Engine swap**:
-Fitting one of the three engines (2.0 turbo four, 5.0 V8, 1.6 four) into the car.
+Fitting one of the engines (2.0 turbo four, 5.0 V8, 1.6 four) into the car. Not built: each of **the cars**
+has its own.
 
 **Setup**:
 One saved set of the car's tuning and engine, in one of three slots. It holds the car only, never

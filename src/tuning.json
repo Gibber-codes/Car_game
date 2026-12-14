@@ -1,5 +1,5 @@
 {
-  "note": "Every number here is a first guess, to be tuned by feel on a phone. Tuned ones say so in brain/log.md.",
+  "note": "The road car: a normal car, the one the game started in until 2026-12-11 (decisions 0022 and 0025). The drift car it replaced is kept whole in src/cars/drift-car.json. Every number here is a first guess, to be tuned by feel on a phone. Tuned ones say so in brain/log.md.",
   "car": {
     "mass": 1200,
     "yawInertia": 2500,
@@ -11,29 +11,32 @@
     "slopePull": 1,
     "wheelRadius": 0.33,
     "wheelInertia": 1.2,
-    "steerLockDeg": 52,
+    "steerLockDeg": 40,
     "steerSpeedDeg": 260,
     "steerFullLockSpeed": 1,
     "steerSlipDeg": 3,
-    "steerGripDeg": 8,
-    "brakeNm": 3400,
-    "brakeBias": 0.7,
+    "steerGripDeg": 7,
+    "steerGripEase": 1,
+    "brakeNm": 5700,
+    "brakeBias": 0.76,
     "absSlip": 0.1,
-    "handbrakeNm": 1500,
-    "engine": "2.0T_4cyl",
+    "absSlideSlip": 0,
+    "absRearSlip": 0.07,
+    "handbrakeNm": 1000,
+    "engine": "2.4_NA_4cyl",
     "gearbox": {
       "ratios": [3.5, 2.19, 1.53, 1.15, 0.92, 0.74],
       "reverse": -3.42,
       "finalDrive": 4.1,
       "efficiency": 0.9
     },
-    "clutchNm": 450,
-    "diff": "locked",
+    "clutchNm": 300,
+    "diff": "open",
     "airDrag": 0.4,
     "rollingResistance": 0.015,
     "crawlSpeed": 0.3,
     "tyre": {
-      "grip": 1.05,
+      "grip": 1.3,
       "rearGrip": 1,
       "peakSlipDeg": 8,
       "slideGrip": 0.86,
@@ -49,29 +52,42 @@
     "pedalOutPerSecond": 8,
     "clutchOffRpm": 1100,
     "biteRpm": 2200,
-    "upshiftRpm": 6300,
-    "downshiftRpm": 2600,
+    "upshiftRpm": 5200,
+    "downshiftRpm": 2300,
     "shiftSeconds": 0.18,
-    "reverseHoldSeconds": 0.5,
+    "reverseHoldSeconds": 1.5,
     "settleSeconds": 0.5,
     "clutchInPerSecond": 4,
     "kickInPerSecond": 40,
     "launchRpm": 2600,
-    "lowThrottle": 0.7,
+    "lowThrottle": 0.6,
     "lowRevCap": 5000,
-    "burnoutRpm": 4000,
+    "burnoutRpm": 0,
+    "burnoutCircleSpeed": 0,
     "blipRpm": 500,
+    "heldTurn": {
+      "deg": 0,
+      "afterSeconds": 0.2,
+      "buildSeconds": 0.1,
+      "fromSpeed": 8,
+      "fullSpeed": 13,
+      "throwGrip": 2,
+      "grip": 1.5
+    },
     "helps": {
       "fromSpeed": 5,
       "selfAlign": 0.6,
       "spinGuard": 0.3,
       "spinGuardDeg": 45,
       "wheelspinLimit": 0.08,
-      "tractionOffDeg": 10,
+      "tractionOffDeg": 90,
       "tractionHoldSeconds": 1,
-      "roadRearGrip": 1.15,
-      "feintSeconds": 0.7,
-      "feintSpeed": 8
+      "roadRearGrip": 2,
+      "feintSeconds": 0,
+      "feintSpeed": 8,
+      "stability": 1,
+      "stabilityDeg": 6,
+      "overrideAt": 0.3
     }
   },
   "wall": {
@@ -102,6 +118,23 @@
     "scoreRate": 1
   },
   "engines": {
+    "2.4_NA_4cyl": {
+      "idleRpm": 850,
+      "redlineRpm": 6800,
+      "inertia": 0.18,
+      "frictionNm": 14,
+      "frictionPerKrpm": 3.1,
+      "pumpingPerKrpm": 6,
+      "curve": [
+        [1000, 170],
+        [2000, 205],
+        [3000, 222],
+        [4500, 235],
+        [5500, 232],
+        [6300, 222],
+        [6800, 205]
+      ]
+    },
     "2.0T_4cyl": {
       "idleRpm": 900,
       "redlineRpm": 6800,
@@ -147,6 +180,22 @@
         [5500, 140],
         [7000, 135],
         [7800, 120]
+      ]
+    },
+    "4.0_I6": {
+      "idleRpm": 700,
+      "redlineRpm": 5200,
+      "inertia": 0.35,
+      "frictionNm": 22,
+      "frictionPerKrpm": 3.1,
+      "pumpingPerKrpm": 6,
+      "curve": [
+        [700, 300],
+        [1300, 370],
+        [2200, 385],
+        [3400, 380],
+        [4400, 350],
+        [5200, 300]
       ]
     }
   }

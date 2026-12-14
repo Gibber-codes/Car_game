@@ -2,6 +2,8 @@ import { onCurb, type Place } from "../../map/place";
 import { advance, putDown, spawnBody, wheelPlaces, WHEELS, type Body, type Wheel, type WheelName } from "./car";
 import { drive, startingGear, type Seen } from "./driver";
 import { RPM } from "./engine";
+
+export { footprint, type Footprint } from "./car";
 import { driftAngle, meterAtRest, stepMeter, type MeterState } from "./meter";
 
 /** One engine: its revs, flywheel, friction, and torque curve as [rpm, Nm] points. */
@@ -40,6 +42,8 @@ export interface Tuning {
     steerSlipDeg: number;
     /** At speed, how far past the way the front axle travels the Player's full wheel may still turn the fronts, degrees: near the tyres' peak slip, so full lock corners at the limit of grip. */
     steerGripDeg: number;
+    /** How the slip a Steer button asks for grows as the wheel is wound: 0, all of steerGripDeg at once; 1, in step with the wheel, so a tap is a nudge. */
+    steerGripEase: number;
     /** All four service brakes at full pedal, Nm, shared front and rear by brakeBias. */
     brakeNm: number;
     brakeBias: number;
@@ -47,10 +51,15 @@ export interface Tuning {
     slopePull: number;
     /** Anti-lock: the most a front wheel slips on the Brake (0.1 is a tenth slower than its road), so it still steers; 0 is off. */
     absSlip: number;
+    /** The same in a slide the Player let loose, where all the Brake is on the fronts (0.2: a fifth slower), so the Brake and Steer together still turn the car; 0 locks them there. */
+    absSlideSlip: number;
+    /** Anti-lock on the rears: the most a rear wheel slips on the Brake, as absSlip is the fronts'; 0 is off. Never for the Handbrake. */
+    absRearSlip: number;
     /** Each rear wheel's handbrake, Nm. */
     handbrakeNm: number;
     /** Which of the engines is fitted. */
     engine: string;
+    /** One ratio for each forward gear, first to top: a car has as many gears as it has ratios here. */
     gearbox: { ratios: number[]; reverse: number; finalDrive: number; efficiency: number };
     /** The most torque the clutch passes fully engaged, Nm. */
     clutchNm: number;
@@ -109,10 +118,28 @@ export interface Tuning {
     lowThrottle: number;
     /** ...and eases it off to keep the revs under this, rpm, so Low pulls briskly but never screams. */
     lowRevCap: number;
-    /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. */
+    /** In a Line lock the clutch bites around these revs, so a Burnout revs first and then breaks the rears loose. 0: this car has no Line lock. */
     burnoutRpm: number;
+    /** A circle Burnout (Brake and Throttle in first with a Steer button held): the Driver eases the front brakes to hold the car at about this speed, m/s, so it swings round its nose. It begins under twice this. 0: none. */
+    burnoutCircleSpeed: number;
     /** Mid-shift, how far the revs may fall short of the new gear's before the Driver's blip is full throttle, rpm: smaller blips harder. */
     blipRpm: number;
+    /** A Held turn (decision 0027): a Steer button kept held at speed, with the Throttle down, throws the back out and holds it there, so the car turns more; in a slide the Player started too. */
+    heldTurn: {
+      /** How far the back is held out, degrees of Drift angle. 0: this car has none. */
+      deg: number;
+      /** How long the button is held before it begins, seconds: less is a turn on grip. */
+      afterSeconds: number;
+      /** How long it then takes to ask for the whole angle, seconds. */
+      buildSeconds: number;
+      /** None at the first speed or slower, all of it from the second, m/s. */
+      fromSpeed: number;
+      fullSpeed: number;
+      /** How hard the fronts bite as the back is thrown out, times their grip in it, fading to none as the back reaches `deg`: more throws it out sooner. 1: no harder. */
+      throwGrip: number;
+      /** How much better than their own the tyres hold in it, all four, so the path tightens as well as the nose: 1.2 is a fifth. 1: no better. */
+      grip: number;
+    };
     /** The Driver's helps (decision 0005), each 0 to 1, acting only at the edge. */
     helps: {
       /** The self-aligning steer and the spin guard act only faster than this, m/s. */
@@ -129,9 +156,19 @@ export interface Tuning {
       tractionHoldSeconds: number;
       /** Driving on grip, the rears hold this much better than their own grip, as a road car's stability control keeps its tail in line; back to their own as they are let loose, and again over tractionHoldSeconds once they grip. Off with the wheelspin limit. 1 is off. */
       roadRearGrip: number;
-      /** A Feint: the wheel swung across after no more than feintSeconds on the other side, faster than feintSpeed m/s, also lets the rears loose. */
+      /** A Feint: the wheel swung across after no more than feintSeconds on the other side, faster than feintSpeed m/s, also lets the rears loose. 0: this car has no Feint. */
       feintSeconds: number;
       feintSpeed: number;
+      /**
+       * A road car's stability help, 0 to 1: driving on grip, past stabilityDeg of the rear axle's slip, how much it
+       * eases the throttle and steers toward the slide, so a slide the Player did not ask for is caught at a few
+       * degrees. Once the Player lets the rears loose (a Clutch kick, the Handbrake) it stands aside, the spin guard
+       * above is the only one, and the slide is the Player's until the rears are back under stabilityDeg. 0 is off.
+       */
+      stability: number;
+      stabilityDeg: number;
+      /** A road car's Brake override: the Throttle is all shut by this much Brake (0.3 is the Light band), and in a slide too. 0 shuts it only by the Brake's own share, and not once the rears are loose. */
+      overrideAt: number;
     };
   };
   /** The tyre wall: each of the car's corners pushed back by a soft spring and damper, and dragged along it. */
@@ -181,13 +218,15 @@ export interface Driven {
   throttle: number;
   brake: number;
   handbrake: number;
-  /** -1 reverse, 0 neutral, 1 to 6. */
+  /** -1 reverse, 0 neutral, 1 to the car's top gear (as many as its gearbox has ratios). */
   gear: number;
   /** 0 out, 1 fully engaged. */
   clutch: number;
   lineLock: boolean;
   /** How much better than their own the rears grip: the Driver's road grip (helps.roadRearGrip), 1 once let loose. */
   rearGrip: number;
+  /** The same for the fronts: more than 1 only in a Held turn. */
+  frontGrip: number;
   /** Seconds left that the road grip stays off after the Player lets the rears loose (a Clutch kick, the Handbrake, a Feint, the Line lock). */
   freed: number;
   /** The Driver's own memory: time left in a shift, time braked at a standstill, the shift buttons last substep. */
@@ -209,6 +248,10 @@ export interface Driven {
   /** The side the wheel was last turned to (+1 left, -1 right, 0 never), and seconds since it came onto that side, for the Feint. */
   steerSide: number;
   sideAge: number;
+  /** Seconds a Steer button has been held on that side, 0 once let go; how much of a Held turn is asked for (-1..1, + left); and whether the Driver is holding the car in one, or bringing it back in line after. */
+  steerHeld: number;
+  turn: number;
+  holding: boolean;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -284,12 +327,13 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   for (const [name, value] of Object.entries(spawn))
     if (!Number.isFinite(value)) throw new Error(`The spawn's ${name} is ${value}, not a number`);
   if (tuning.car.diff !== "locked" && tuning.car.diff !== "open") throw new Error(`No diff "${tuning.car.diff}": the Tuning's car.diff is "locked" or "open"`);
+  if (!tuning.car.gearbox.ratios.length) throw new Error("The Tuning's car.gearbox has no ratios: a car needs a gear to drive in");
   const speed = spawn.speed ?? 0;
   const gear = startingGear(tuning.car, tuning.driver, speed);
   const body = putDown(spawnBody(tuning.car, engineOf(tuning), gear, spawn.x, spawn.y, spawn.yaw, speed, spawn.travel ?? spawn.yaw), tuning.car, place, spawn.z);
   const driven: Driven = {
-    steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, freed: 0,
-    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, pulling: false, settling: false, loose: 0, steerSide: 0, sideAge: 0,
+    steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, frontGrip: 1, freed: 0,
+    shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, pulling: false, settling: false, loose: 0, steerSide: 0, sideAge: 0, steerHeld: 0, turn: 0, holding: false,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
@@ -304,6 +348,12 @@ const see = (b: Body, car: Tuning["car"]): Seen => {
   const left = -b.vx * s + b.vy * c;
   const ahead = Math.abs(forward);
   const roll = ((b.spin.rearLeft + b.spin.rearRight) / 2) * car.wheelRadius;
+  // An open diff's rears turn apart, so each is measured against its own road (the inner slower in a turn, the
+  // outer faster) and the one spinning least counts: in any turn on Throttle the inner one spins up, unloaded,
+  // and the average read that as wheelspin, so the wheelspin limit shut the Throttle and the rears counted as
+  // lit after the slide was over.
+  const half = b.yawRate * (car.trackWidth / 2);
+  const own = (spin: number, road: number) => (spin * car.wheelRadius - road) / Math.max(ahead, 3);
   return {
     forward,
     speed: Math.hypot(forward, left),
@@ -311,12 +361,16 @@ const see = (b: Body, car: Tuning["car"]): Seen => {
     frontTravel: Math.atan2(left + b.yawRate * car.wheelbase * (1 - car.frontWeight), ahead),
     rearTravel: Math.atan2(left - b.yawRate * car.wheelbase * car.frontWeight, ahead),
     bodySlip: Math.atan2(left, forward),
+    slipRate: (b.ay * forward - b.ax * left) / Math.max(9, forward * forward + left * left) - b.yawRate,
     // Against at least the tyre's slip floor, so a launch from rest isn't counted as endless wheelspin;
     // and, at a crawl, against the outer rear wheel's road, since the locked diff turns the inner one
     // faster than its own in a turn: at full lock that read as wheelspin, and the throttle was held back
     // until the engine bogged (Gabriel's recording, 2026-12-02). Faster, the corners' grip was tuned
     // without it (decision 0012), so it fades out between the slip floor and twice it.
-    rearSpin: (roll - forward - Math.sign(forward) * crawl(ahead, car) * Math.abs(b.yawRate) * (car.trackWidth / 2)) / Math.max(ahead, 3),
+    rearSpin:
+      car.diff === "open"
+        ? Math.min(own(b.spin.rearLeft, forward - half), own(b.spin.rearRight, forward + half))
+        : (roll - forward - Math.sign(forward) * crawl(ahead, car) * Math.abs(b.yawRate) * (car.trackWidth / 2)) / Math.max(ahead, 3),
   };
 };
 

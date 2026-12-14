@@ -11,7 +11,8 @@ const seen = (page: Page) =>
 const until = (page: Page, pick: (now: Awaited<ReturnType<typeof seen>>) => number) => expect.poll(async () => pick(await seen(page)), { timeout: 10000 });
 
 test("a Burnout smokes, a Handbrake turn leaves tyre marks, and the smoke clears while the marks stay", async ({ page }) => {
-  await page.goto("/");
+  // In the Coupé, the drift car, named so this test does not hang on which car the game starts in.
+  await page.goto("/?car=coupe");
   expect(await seen(page)).toMatchObject({ marks: 0, smoke: 0 });
 
   // Brake and Throttle at a standstill: the Line lock spins the rears.

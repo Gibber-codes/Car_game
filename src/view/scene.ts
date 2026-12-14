@@ -13,7 +13,10 @@ import {
 import type { Place } from "../parts/map/place";
 import type { Snapshot } from "../parts/car/sim";
 import { makeEffects } from "../parts/car/effectsView";
+import type { CarLook } from "../parts/car/look";
 import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
+import { makePerson } from "../parts/person/model";
+import type { Person } from "../parts/person/walk";
 import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
 import tuning from "../tuning.json";
 
@@ -24,12 +27,23 @@ export const MAX_TURN_PER_FRAME = 1.2;
 const CHASE = tuning.chase;
 
 /**
+ * On foot the camera is the Player's eyes (first person, Gabriel, 2026-12-11): this many metres over the
+ * ground they stand on, looking the way they face and as far up as they look (the walk's `pitch`).
+ */
+export const EYE = 1.65;
+
+/**
  * How far the body leans on its springs, radians per m/s² of the car's acceleration: it rolls away from
  * a turn and squats under Throttle, dives under Brake, so the car is seen to carry its weight (decision 0012).
  * About 6° of roll and 3° of pitch at 1 g, twice a road car's, so it reads from the Chase cam (Gabriel's
  * recording, 2026-12-08: "I should have more weight transfer, at least more of a visual indicator"); at most `LEAN.most`.
+ * The roll grows faster than the turn (to the power `rollCurve`), so a slight bend leans it under a degree and a
+ * Drift fully: doubled straight through, a gentle bend leaned it 2° ("way too exaggerated", Gabriel, 2026-12-08).
+ * These are the first car's: each car leans its own look's `lean` times as far, its most too (a soft, tall
+ * Pickup 1.6 times).
  */
-export const LEAN = { roll: 0.011, pitch: 0.0056, most: 0.12 };
+export const LEAN = { roll: 0.011, rollCurve: 1.7, pitch: 0.0056, most: 0.12 };
+const G = 9.81;
 
 /** The simulation's ISO frame (x forward, y left, z up) in three.js (y up): (x, y, z) becomes (x, z, -y). */
 const toThree = (o: Object3D, x: number, y: number, yaw: number, z = 0) => {
@@ -65,11 +79,36 @@ const makeCone = () => {
   return holder;
 };
 
+/** A car as the scene builds it: its measurements, in its Tuning, and its look. One of the game's cars (a `CarSpec`) is one. */
+export interface SceneCar {
+  look?: CarLook;
+  tuning: { car: CarShape };
+}
+
 /**
- * The scene the game draws: the track, the sky, its Cones, the car, its tyre marks and smoke, and the Chase cam. No renderer, so tests can use it.
- * `shape` is the simulated car's measurements (the sim's `tuning.car`), so the car drawn is the car driven.
+ * What the scene draws in a frame: each car's snapshot, in the order the scene was given the cars; which
+ * the Player is in (null on foot) and which they were in last; and the Player on foot (null in a car). The
+ * world's `readWorld` gives exactly this.
  */
-export const createScene = (place: Place, aspect: number, shape: CarShape) => {
+export interface Seen {
+  cars: readonly { snapshot: Snapshot }[];
+  driving: number | null;
+  last: number;
+  person: Person | null;
+}
+
+const isList = (cars: CarShape | readonly SceneCar[]): cars is readonly SceneCar[] => Array.isArray(cars);
+
+/**
+ * The scene the game draws: the track, the sky, its Cones, every car, the Player on foot, the tyre marks and smoke, and the Chase cam. No renderer, so tests can use it.
+ * `cars` is the game's cars, each built round its own measurements (its sim's `tuning.car`) with its own look, so
+ * each car drawn is the car driven; or one car's measurements alone, for a scene with the first car's look
+ * and no other. `show` draws the world; `update` draws one snapshot, of the first car with the Player in it.
+ */
+export const createScene = (place: Place, aspect: number, cars: CarShape | readonly SceneCar[]) => {
+  const specs: readonly SceneCar[] = isList(cars) ? cars : [{ tuning: { car: cars } }];
+  if (!specs.length) throw new Error("The scene has no car to draw");
+  const shape = specs[0]!.tuning.car;
   const scene = new Scene();
   const track = makeTrack(place);
   scene.background = new Color(track.horizon);
@@ -85,14 +124,21 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     return cone;
   });
 
-  const { car, body, wheels } = makeCar(shape);
-  // Turned to its heading first, then pitched and rolled to the ground it stands on.
-  car.rotation.order = "YZX";
-  scene.add(car);
-  // Tyre marks and tyre smoke: left in the world where the tyres slid, so in the scene, not on the car.
+  const models = specs.map((spec) => {
+    const model = makeCar(spec.tuning.car, spec.look);
+    // Turned to its heading first, then pitched and rolled to the ground it stands on.
+    model.car.rotation.order = "YZX";
+    scene.add(model.car);
+    return { ...model, shape: spec.tuning.car, lean: spec.look?.lean ?? 1 };
+  });
+  const { car, body, wheels } = models[0]!;
+  // The Player on foot: not drawn while they are in a car.
+  const figure = makePerson();
+  figure.person.visible = false;
+  scene.add(figure.person);
+  // Tyre marks and tyre smoke: left in the world where the tyres slid, so in the scene, not on a car.
   const effects = makeEffects(shape);
   scene.add(effects.marks, effects.smoke);
-  const lock = (shape.steerLockDeg * Math.PI) / 180;
 
   // The sun lights the scene from where the sky draws it, so the road's sheen sits under it.
   const sun = new DirectionalLight("#fff3e0", 2.6);
@@ -101,9 +147,11 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
 
   const camera = new PerspectiveCamera(60, aspect, 0.1, 1500);
   let camYaw: number | null = null;
+  /** Which car the Player was in on the last frame drawn (null on foot); not yet known before the first. */
+  let wasIn: number | null | undefined;
 
-  /** Draws a snapshot; `dt` is the frame's seconds, and 0 puts the Chase cam straight behind it (see chaseHeading). */
-  const update = (snap: Snapshot, dt: number) => {
+  /** Draws one car where its snapshot says: on its wheels' ground, leaning on its springs, its fronts turned and all four rolling. A car standing in its bay has nothing to lean from or roll with, so it stands. */
+  const drawCar = ({ car, body, wheels, shape, lean }: (typeof models)[number], snap: Snapshot, dt: number) => {
     const { x, y, z, yaw } = snap.drawn;
     toThree(car, x, y, yaw, z);
     // It sits on its four wheels' ground: nose up where the fronts are higher, the top to the right where the left are.
@@ -111,10 +159,12 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
     car.rotation.z = Math.atan2((w.frontLeft.z + w.frontRight.z - w.rearLeft.z - w.rearRight.z) / 2, shape.wheelbase);
     car.rotation.x = Math.atan2((w.frontLeft.z + w.rearLeft.z - w.frontRight.z - w.rearRight.z) / 2, shape.trackWidth);
     // The car's frame has z to its right, so a turn left (accel.left +) rolls the top that way, and Throttle lifts the nose.
-    body.rotation.x = clamp(snap.accel.left * LEAN.roll, -LEAN.most, LEAN.most);
-    body.rotation.z = clamp(snap.accel.forward * LEAN.pitch, -LEAN.most, LEAN.most);
-    // The fronts show the Player's wheel times full lock (the snapshot has no front wheel angle yet).
-    wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = snap.driven.steer * lock;
+    const sideways = snap.accel.left, most = LEAN.most * lean;
+    body.rotation.x = clamp(Math.sign(sideways) * G * LEAN.roll * lean * (Math.abs(sideways) / G) ** LEAN.rollCurve, -most, most);
+    body.rotation.z = clamp(snap.accel.forward * LEAN.pitch * lean, -most, most);
+    // The fronts show the sim's own angle, which at speed points only a little past the front axle's travel,
+    // not the Player's wheel times full lock: in a Drift those were far apart (Gabriel, 2026-12-08).
+    wheels.frontLeft.pivot.rotation.y = wheels.frontRight.pivot.rotation.y = snap.steerAngle;
     for (const name of WHEEL_NAMES) {
       const spinner = wheels[name].spinner;
       // The spoke looks the same every half turn, so past a quarter turn a frame it would seem to
@@ -122,21 +172,52 @@ export const createScene = (place: Place, aspect: number, shape: CarShape) => {
       const turned = Math.max(-MAX_TURN_PER_FRAME, Math.min(MAX_TURN_PER_FRAME, snap.wheels[name].spin * dt));
       spinner.rotation.z = (spinner.rotation.z - turned) % (2 * Math.PI);
     }
-    const aim = chaseHeading(snap);
-    camYaw = camYaw === null || dt === 0 ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
-    // As high over the car's ground as it is over flat ground.
-    camera.position.set(x - Math.cos(camYaw) * CHASE.distance, z + CHASE.height, -(y - Math.sin(camYaw) * CHASE.distance));
-    camera.lookAt(x, z + CHASE.lookHeight, -y);
+  };
+
+  /**
+   * Draws the world: every car where its snapshot says, and the camera: the Chase cam behind the car the
+   * Player drives, or on foot their own eyes. Their figure is never drawn: on foot it would fill the view.
+   * `dt` is the frame's seconds, and 0 puts the Chase cam straight behind (see chaseHeading); so does
+   * getting into a car, rather than swing it across.
+   */
+  const show = (seen: Seen, dt: number) => {
+    models.forEach((model, i) => {
+      const snap = seen.cars[i]?.snapshot;
+      if (snap) drawCar(model, snap, dt);
+    });
+    const me = seen.person;
+    figure.person.visible = false;
+    // The car the Player drives, or on foot the one they left: the gauges', the marks' and the smoke's.
+    const mine = Math.min(seen.driving ?? seen.last, models.length - 1);
+    const snap = seen.cars[mine]!.snapshot;
+    const hopped = seen.driving !== wasIn;
+    wasIn = seen.driving;
+    if (me) {
+      // Their eyes: straight along the way they face, tilted as they look, turned with them this frame.
+      const pitch = me.pitch ?? 0;
+      camera.position.set(me.x, me.z + EYE, -me.y);
+      camera.lookAt(me.x + Math.cos(pitch) * Math.cos(me.yaw), me.z + EYE + Math.sin(pitch), -(me.y + Math.cos(pitch) * Math.sin(me.yaw)));
+      camYaw = null;
+    } else {
+      const at = snap.drawn, aim = chaseHeading(snap);
+      camYaw = camYaw === null || dt === 0 || hopped ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
+      // As high over the ground they are on as it is over flat ground.
+      camera.position.set(at.x - Math.cos(camYaw) * CHASE.distance, at.z + CHASE.height, -(at.y - Math.sin(camYaw) * CHASE.distance));
+      camera.lookAt(at.x, at.z + CHASE.lookHeight, -at.y);
+    }
     sky.position.copy(camera.position);
     camera.updateMatrixWorld();
-    effects.update(snap, dt, camera);
+    effects.update(snap, dt, camera, models[mine]!.shape);
     scene.updateMatrixWorld();
   };
+
+  /** Draws one snapshot, of the first car with the Player in it, as the game with one car did; `dt` as for `show`. */
+  const update = (snap: Snapshot, dt: number) => show({ cars: [{ snapshot: snap }], driving: 0, last: 0, person: null }, dt);
 
   const resize = (next: number) => {
     camera.aspect = next;
     camera.updateProjectionMatrix();
   };
 
-  return { scene, camera, car, body, wheels, cones, effects, update, resize };
+  return { scene, camera, car, body, wheels, cars: models, person: figure.person, cones, effects, show, update, resize };
 };

@@ -1,3 +1,4 @@
+import { garageAt } from "./garage";
 import { smooth, smoothHigh, type Path, type Place, type Point } from "./place";
 import { joins, parseRoads, ROAD_KINDS, type Road } from "./roads";
 import saved from "./roads.json";
@@ -63,5 +64,15 @@ export const emptyLot: Place = {
   spawn: { x: 30 * Math.cos(SPLAY), y: -30 * Math.sin(SPLAY), yaw: Math.PI - SPLAY },
 };
 
-/** The track the game drives, the Stadium: the empty lot with what is drawn laid on it. */
-export const theTrack: Place = withRoads(emptyLot, drawnRoads);
+/**
+ * The Stadium's Garage: at the bottom middle, its back against the tyre wall (which is at y -64 there, the
+ * back wall's inner face at -61.5), facing up into the Stadium. Five bays, one for each of the game's cars; the 8's nearest edge is about
+ * 21 m from its front, and no road is drawn near it: the plan marks it so none is.
+ */
+export const theGarage = garageAt(0, -57.75, Math.PI / 2, 5);
+
+/** The Stadium as it stands before any road is laid: the empty lot with its Garage, whose walls are solid. The Map page draws on this. */
+export const theLot: Place = { ...emptyLot, garage: theGarage, solids: theGarage.walls };
+
+/** The track the game drives, the Stadium: the lot and its Garage with what is drawn laid on it. */
+export const theTrack: Place = withRoads(theLot, drawnRoads);

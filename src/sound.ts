@@ -15,13 +15,18 @@ const SOUND_DEFAULT = false;
 const SQUEAL_START = 0.12;
 const SQUEAL_FULL = 0.5;
 
+/** How loud the engine is to the Player stood outside the car, beside how loud it is from the seat. */
+const FROM_OUTSIDE = 0.35;
+
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 /**
  * What the sound should be for a snapshot, with no Web Audio in it: the engine's note (Hz, the firing
- * frequency of a four, rpm / 30) and loudness, and the tyres' squeal loudness and pitch.
+ * frequency of a four, rpm / 30) and loudness, and the tyres' squeal loudness and pitch. `redlineRpm` is
+ * the snapshot's own car's. `onFoot`, the Player is out of the car and it is the one they left: its engine
+ * is heard at the same note, quietly.
  */
-export const soundMix = (snap: Snapshot, redlineRpm: number) => {
+export const soundMix = (snap: Snapshot, redlineRpm: number, onFoot = false) => {
   const rpm = Math.max(0, snap.engine.rpm);
   const revs = clamp01(rpm / redlineRpm);
   let slide = 0;
@@ -30,7 +35,7 @@ export const soundMix = (snap: Snapshot, redlineRpm: number) => {
   const squeal = clamp01((slide - SQUEAL_START) / SQUEAL_FULL) * clamp01(snap.speed / 4);
   return {
     engineHz: rpm / 30,
-    engineGain: 0.05 + 0.1 * snap.driven.throttle + 0.05 * revs,
+    engineGain: (0.05 + 0.1 * snap.driven.throttle + 0.05 * revs) * (onFoot ? FROM_OUTSIDE : 1),
     squealGain: squeal * 0.3,
     squealHz: 900 + 500 * squeal,
     /** A hit on the tyre wall this frame, 0 to 1 by how hard; below 1 m/s, none. */
@@ -114,6 +119,7 @@ const createRig = (ctx: AudioContext) => {
  * The game's sound, behind the Player's Sound setting, kept on this phone and off by default.
  * `makeContext` makes the AudioContext; it is only called from `unlock`, on a tap after Sound is on,
  * because a phone lets a page play sound only from a tap. Returns null where there is no Web Audio.
+ * `redlineRpm` is the redline of the car the game starts in; `update` is told another car's.
  */
 export const createSound = (store: Store, makeContext: () => AudioContext | null, redlineRpm = 7000) => {
   let on = (() => {
@@ -167,11 +173,20 @@ export const createSound = (store: Store, makeContext: () => AudioContext | null
       if (hidden || !on) void ctx.suspend();
       else void ctx.resume();
     },
-    update: (snap: Snapshot) => {
+    /**
+     * A frame's sound, for the snapshot of the car being driven. `heard` says what the game's one car never
+     * needed said: that car's own redline, and whether the Player is on foot, the snapshot being of the car
+     * they left (its engine quiet, and no gear's clunk: nor one on getting in, whatever gear the car they
+     * get into stands in).
+     */
+    update: (snap: Snapshot, heard: { redlineRpm?: number; onFoot?: boolean } = {}) => {
       const r = playing();
-      if (gear !== null && snap.engine.gear !== gear) r?.clunk();
-      gear = snap.engine.gear;
-      const mix = soundMix(snap, redlineRpm);
+      if (heard.onFoot) gear = null;
+      else {
+        if (gear !== null && snap.engine.gear !== gear) r?.clunk();
+        gear = snap.engine.gear;
+      }
+      const mix = soundMix(snap, heard.redlineRpm ?? redlineRpm, heard.onFoot);
       r?.set(mix, snap.driven.throttle);
       if (mix.thump > 0) r?.thump(mix.thump);
     },

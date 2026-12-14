@@ -2,7 +2,7 @@ import "./drives.css";
 import { WebGLRenderer, type Mesh, type Object3D } from "three";
 import type { Tuning } from "../parts/car/sim";
 import { dragStrip, launch, type Frame, type LaunchMeasures } from "../parts/car/testDrive";
-import saved from "../tuning.json";
+import { startCar, theCars } from "../parts/car/cars";
 import { createScene } from "../view/scene";
 import { allowed, changesOf, keyOf, knobGroups, knobsOf, rangeOf, read, withValue } from "./knobs";
 
@@ -23,12 +23,17 @@ const dispose = (root: Object3D) =>
 
 /**
  * The Test drives page (`/drives.html`, on This hub's rail): the car does a scripted drive (the Launch,
- * `testDrive.ts`) and plays it back in 3D, beside what it measured against the saved car. The car's numbers
- * can be changed beside it, which runs the drive again; Save writes them to `src/tuning.json`
- * (`tuningSave.ts`), which the game drives with.
+ * `testDrive.ts`) and plays it back in 3D, beside what it measured against the saved car. The car is the one the
+ * game starts in (`startCar`, the Muscle car). Its numbers can be changed beside it, which runs the drive again;
+ * Save writes them where that car's are, which the game drives with: the cars file (`src/cars.json`, `carsSave`)
+ * for a Garage car, `src/tuning.json` (`tuningSave`) for the Road car.
  */
 export const showDrives = (root: HTMLElement) => {
-  let base = saved as Tuning;
+  const spec = theCars.find((c) => c.id === startCar)!;
+  /** The Road car's numbers are tuning.json's; every other car's are its own in the cars file. */
+  const save = spec === theCars[0] ? { route: "/api/tuning", file: "tuning.json", event: "tuning:saved", car: {} } : { route: "/api/cars", file: "cars.json", event: "cars:saved", car: { car: spec.id } };
+  const drawn = (t: Tuning) => [{ look: spec.look, tuning: t }];
+  let base: Tuning = spec.tuning;
   let now = base;
   let baseRun: Run = launch(base);
   let run: Run = baseRun;
@@ -41,7 +46,7 @@ export const showDrives = (root: HTMLElement) => {
     <section class="section">
       <div class="section-head">
         <h3 class="section-title">Test drives</h3>
-        <p class="section-lede">The car drives itself, the same way every time. Change its numbers on the right and the drive runs again, measured against the saved car. Save puts them in the game.</p>
+        <p class="section-lede">The ${esc(spec.name)}, the car the game starts in, drives itself, the same way every time. Change its numbers on the right and the drive runs again, measured against the saved car. Save puts them in the game.</p>
       </div>
       <div class="drives-pick">
         <label>Drive <select data-testid="drive"><option value="launch">Launch and shifts: full Throttle from a standstill, shifting near the redline, 15 s on a straight</option></select></label>
@@ -68,7 +73,7 @@ export const showDrives = (root: HTMLElement) => {
       </div>
       <div class="drives-right">
         <div class="drives-actions">
-          <h4>The car's numbers</h4>
+          <h4>The ${esc(spec.name)}'s numbers</h4>
           <button type="button" class="primary" data-testid="save" disabled>Save to the game</button>
           <button type="button" class="primary is-tonal" data-testid="put-back" disabled>Put them back</button>
           <span class="drives-status" data-testid="save-status" role="status"></span>
@@ -84,7 +89,7 @@ export const showDrives = (root: HTMLElement) => {
   const renderer = new WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   box.prepend(renderer.domElement);
-  let view = createScene(dragStrip, 16 / 9, now.car);
+  let view = createScene(dragStrip, 16 / 9, drawn(now));
   const fit = () => {
     const { width, height } = box.getBoundingClientRect();
     renderer.setSize(width, height, false);
@@ -133,7 +138,7 @@ export const showDrives = (root: HTMLElement) => {
   };
   const restart = () => {
     dispose(view.scene);
-    view = createScene(dragStrip, 16 / 9, now.car);
+    view = createScene(dragStrip, 16 / 9, drawn(now));
     fit();
     at = 0;
     shownIndex = -1;
@@ -251,21 +256,27 @@ export const showDrives = (root: HTMLElement) => {
   });
   $("save").addEventListener("click", async () => {
     $("save-status").textContent = "Saving…";
+    // What is sent: a number changed while the answer is waited for is not in it, and stays unsaved.
+    const sent = now;
     try {
       // Only the knobs changed: the server puts them into the file as it is now, keeping any other change.
-      const res = await fetch("/api/tuning", { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": me }, body: JSON.stringify({ changes: changesOf(base, now) }) });
+      const res = await fetch(save.route, { method: "PUT", headers: { "Content-Type": "application/json", "x-drives-page": me }, body: JSON.stringify({ ...save.car, changes: changesOf(base, sent) }) });
       const out = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) return void ($("save-status").textContent = `Not saved: ${out.error ?? res.status}`);
       // The drive of these numbers, not the last one shown, which a change still waiting to run may not be.
       clearTimeout(pending);
       // The file had changes from outside this page, which the Save kept: load it whole, so the saved car is the file's.
-      if (stale) return location.reload();
-      base = now;
-      baseRun = run = launch(now);
+      // Not over a number changed since: it would be lost, so the next Save loads it.
+      const more = changesOf(sent, now).length > 0;
+      if (stale && !more) return location.reload();
+      base = sent;
+      baseRun = run = launch(sent);
+      if (more) run = launch(now);
+      else now = base;
       drawKnobs();
       measures();
       chart();
-      $("save-status").textContent = "Saved: the game drives with these numbers now.";
+      $("save-status").textContent = more ? "Saved, but not what you changed since: Save again to keep it." : "Saved: the game drives with these numbers now.";
     } catch {
       $("save-status").textContent = "Not saved: no dev server.";
     }
@@ -273,11 +284,11 @@ export const showDrives = (root: HTMLElement) => {
 
   // The file saved by someone else (a hand edit, a pull, another Test drives tab): load it, unless numbers
   // here are unsaved; then the Save keeps those changes and loads the file after.
-  import.meta.hot?.on("tuning:saved", ({ by }: { by: string }) => {
+  import.meta.hot?.on(save.event, ({ by }: { by: string }) => {
     if (by === me) return;
     if (now === base) return location.reload();
     stale = true;
-    $("save-status").textContent = "tuning.json changed outside this page: Save keeps those changes and then loads them; until then the drive here uses the numbers it opened with.";
+    $("save-status").textContent = `${save.file} changed outside this page: Save keeps those changes and then loads them; until then the drive here uses the numbers it opened with.`;
   });
 
   drawKnobs();
@@ -287,5 +298,5 @@ export const showDrives = (root: HTMLElement) => {
   fit();
   requestAnimationFrame(frame);
   // For the tests and the console: what was run and what it measured.
-  Object.assign(window, { drives: { measures: () => run.measures, tuning: () => now } });
+  Object.assign(window, { drives: { car: spec.id, measures: () => run.measures, tuning: () => now } });
 };

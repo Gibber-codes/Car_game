@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import tuning from "../src/tuning.json";
+import tuning from "../src/cars/drift-car.json";
 import { tyreForce } from "../src/parts/car/sim/tyre";
 
 const tyre = tuning.car.tyre;

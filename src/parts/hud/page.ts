@@ -29,7 +29,9 @@ const PANEL = `
 /**
  * The HUD page: the editor filling the window (editor.ts), with the HUD on a phone-shaped screen whose
  * buttons are moved and sized there on the dev server, and pressed anywhere. Under Try it, sliders fake
- * what the car would show, and the readout says what each button sends.
+ * what the car would show, and the readout says what each button sends: the Throttle 1 or nothing, the
+ * Brake by its band, the Clutch kick alone, and the Handbrake with the light Throttle that keeps the
+ * engine revving (thumb.ts's `HAND_REVS`).
  */
 export const showHud = (root: HTMLElement) => {
   const editor = hudEditor(root, savedLayout(), import.meta.env.DEV);
@@ -81,7 +83,8 @@ export const showHud = (root: HTMLElement) => {
   const pedals = createPedals(hud.pedals);
   const tick = () => {
     const c = controls.read();
-    // Here the pedals follow the buttons straight, with no Driver to ease them: a Clutch kick is the clutch out.
+    // Here the pedals follow the buttons straight, with no Driver to ease them: a Clutch kick is the clutch out,
+    // with no Gas (in the game the Driver revs it), and the Handbrake shows its light Throttle on the Gas.
     pedals.show(pedalsOf({ throttle: c.throttle, brake: c.brake, handbrake: c.handbrake, clutch: c.clutchKick ? 0 : 1 }));
     const on = Object.entries(c).filter(([k, v]) => k !== "manualGears" && v !== 0 && v !== false);
     sends.textContent = on.length ? on.map(([k, v]) => `${k} ${v === true ? "on" : v}`).join("\n") : "nothing pressed";

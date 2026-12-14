@@ -5,9 +5,15 @@ export interface Frame {
   dt: number;
   controls: Controls;
   snapshot: Snapshot;
+  /** The Player was out of the car this frame: the controls walked them, and the car stood as it was left. */
+  onFoot?: true;
 }
 
-/** A drive saved for Claude to read (plan DSM-P1): the Tuning once, every frame, and where the Player pressed Reset. */
+/**
+ * A drive saved for Claude to read (plan DSM-P1): the Tuning once, every frame, and where the Player pressed Reset.
+ * It is one car's: the Tuning is the car's that was being driven when Record was pressed, and every frame is
+ * of that car, standing where it was left while the Player is out of it on foot.
+ */
 export interface Recording {
   kind: "drift-sim recording";
   version: 1;
@@ -32,22 +38,29 @@ export const BIGGEST = 64 * 1024 * 1024;
 /** The biggest Voice it takes, bytes: many times what LONGEST of talk comes to. */
 export const BIGGEST_VOICE = 16 * 1024 * 1024;
 
+/** `tuning` is the car recorded when `start` is told no other: the one the game starts in. */
 export const createRecorder = (tuning: Tuning, now = () => new Date()) => {
   let rec: Recording | null = null;
   let seconds = 0;
   return {
-    start() {
-      rec = { kind: "drift-sim recording", version: 1, startedAt: now().toISOString(), tuning, frames: [], resets: [] };
+    /** Record pressed: `car` is the Tuning of the car being driven, which the Recording keeps. */
+    start(car: Tuning = tuning) {
+      rec = { kind: "drift-sim recording", version: 1, startedAt: now().toISOString(), tuning: car, frames: [], resets: [] };
       seconds = 0;
     },
     recording: () => rec !== null,
     seconds: () => seconds,
-    /** Adds a frame; false once the drive has run past LONGEST and stopped taking frames. */
-    add(dt: number, controls: Controls, snapshot: Snapshot) {
+    /**
+     * Adds a frame; false once the drive has run past LONGEST and stopped taking frames, or when `car`, the
+     * Tuning of the car this frame is of, is not the one the Recording began with: the Player got into a
+     * different car, and a Recording is one car's. Either way the game stops and saves what it has.
+     */
+    add(dt: number, controls: Controls, snapshot: Snapshot, car?: Tuning, onFoot = false) {
       if (!rec) return false;
       if (seconds >= LONGEST) return false;
+      if (car && car !== rec.tuning) return false;
       // Copied, since the controls object may be reused next frame.
-      rec.frames.push({ dt, controls: { ...controls }, snapshot });
+      rec.frames.push({ dt, controls: { ...controls }, snapshot, ...(onFoot && { onFoot: true as const }) });
       seconds += dt;
       return true;
     },

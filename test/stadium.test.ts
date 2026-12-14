@@ -4,7 +4,7 @@ import { emptyLot, theTrack } from "../src/parts/map/drawn";
 import { barriers, BARRIER_FROM, BRIDGE_FROM, CLEAR, columns, distanceTo, heightAt, insideWall, pastBarrier, stretches, surfaceAt, widthAt, type Path } from "../src/parts/map/place";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { makeTrack } from "../src/parts/map/track";
-import tuningJson from "../src/tuning.json";
+import tuningJson from "../src/cars/drift-car.json";
 
 // The Stadium as re-laid (DSM-48, decision 0017): what the game drives. The 8 at the first figure 8's
 // size, flat on the floor where it crosses itself, each loop rising to its far end and leaning inward

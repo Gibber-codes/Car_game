@@ -1,25 +1,30 @@
 import { WebGLRenderer } from "three";
 import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
+import { createFoot } from "./parts/hud/foot";
+import { createHop } from "./parts/hud/hop";
 import { mountHud } from "./parts/hud/hud";
 import { createPedals, pedalsOf } from "./parts/hud/pedals";
 import { createPause } from "./parts/hud/pause";
 import { lockLandscapeOnFirstTouch } from "./landscape";
 import { stopZoom } from "./noZoom";
 import { setUpInstall, stayAwake } from "./install";
+import { startCar, theCars } from "./parts/car/cars";
+import type { Tuning } from "./parts/car/sim";
 import { theTrack } from "./parts/map/drawn";
-import { createSim, readSim, stepSim, type Tuning } from "./parts/car/sim";
-import tuning from "./tuning.json";
 import { createRecorder, recordingText } from "./recording";
 import { createSound, type Store } from "./sound";
 import { browserMic, createVoice } from "./voice";
 import { createScene } from "./view/scene";
+import { createWorld, hop, hopOf, readWorld, resetWorld, startingIn, stepWorld } from "./world";
 
 // On the dev server, a road saved on the Map page (mapRoads.ts), a Screen layout saved on the HUD page
-// (hudLayout.ts), or the car's numbers saved on the Test drives page (tuningSave.ts), loads the game again with it.
+// (hudLayout.ts), or a car's numbers saved on the Test drives page (tuningSave.ts: the Road car's tuning.json, or
+// the cars file, cars.json, for the rest), loads the game again with it.
 import.meta.hot?.on("map:roads", () => location.reload());
 import.meta.hot?.on("hud:layout", () => location.reload());
 import.meta.hot?.on("tuning:saved", () => location.reload());
+import.meta.hot?.on("cars:saved", () => location.reload());
 
 stopZoom();
 lockLandscapeOnFirstTouch();
@@ -31,7 +36,18 @@ const renderer = new WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 document.body.prepend(renderer.domElement);
 
-const view = createScene(theTrack, innerWidth / innerHeight, (tuning as Tuning).car);
+// The world: every car, each with a sim of its own, and the Player, who starts in the first at the spawn
+// and may get out, walk to the Garage and get into another (world.ts).
+// The address may name the car to start in (`/?car=coupe`); none named, the one cars.json starts in, the Muscle car.
+let world = createWorld(theTrack, startingIn(startingIn(theCars, startCar), new URLSearchParams(location.search).get("car")));
+/** The car the Player is in, or on foot the one they left: the one the Gauges, the Sound and a Recording are of. */
+const mine = () => {
+  const seen = readWorld(world);
+  return seen.cars[seen.last]!;
+};
+const redlineOf = (tuning: Tuning) => tuning.engines[tuning.car.engine]!.redlineRpm;
+
+const view = createScene(theTrack, innerWidth / innerHeight, world.cars);
 const fit = () => {
   renderer.setSize(innerWidth, innerHeight);
   view.resize(innerWidth / innerHeight);
@@ -39,14 +55,13 @@ const fit = () => {
 addEventListener("resize", fit);
 fit();
 
-const spawn = theTrack.spawn;
-let sim = createSim(tuning as Tuning, theTrack, spawn);
 let last = performance.now();
 let first = true;
 
-const recorder = createRecorder(tuning as Tuning);
+const recorder = createRecorder(mine().spec.tuning);
+// Reset car: the car the Player is in, or left, back at the spawn as new with them in it, and every other car in its bay.
 const reset = () => {
-  sim = createSim(tuning as Tuning, theTrack, spawn);
+  world = resetWorld(world);
   first = true;
   recorder.reset();
 };
@@ -87,14 +102,16 @@ const sendRecording = async () => {
 };
 const toggleRecord = () => {
   if (recorder.recording()) return void sendRecording();
-  recorder.start();
+  // A Recording is one car's: the one being driven now, or on foot the one just left.
+  recorder.start(mine().spec.tuning);
   showRecording();
   // The drive records at once; the Voice joins it when the Player allows the microphone, if they do.
   void voice.start(() => recorder.voiceBegan()).then(() => recorder.recording() && showRecording());
 };
 addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
-const gauges = createGauges(hud.gauges, (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm);
+// The Gauges and the Sound are made with the first car's redline, and told each frame the redline of the car driven.
+const gauges = createGauges(hud.gauges, redlineOf(mine().spec.tuning));
 const pedals = createPedals(hud.pedals);
 
 // Sound: off until the Player turns it on in Settings, and kept on this phone. A phone blocking saved settings gets none kept.
@@ -111,7 +128,7 @@ const sound = createSound(
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     return Ctx ? new Ctx() : null;
   },
-  (tuning as Tuning).engines[tuning.car.engine]!.redlineRpm,
+  redlineOf(mine().spec.tuning),
 );
 const soundBox = hud.sound;
 soundBox.checked = sound.enabled();
@@ -136,6 +153,15 @@ document.addEventListener("visibilitychange", () => {
   voice.pause(document.hidden || pause.paused());
 });
 
+// The hop button, or F: out of the car when it is stopped, and on foot into the car beside the Player. Not while paused.
+// On foot, first person: the joystick and the look pad (foot.ts).
+const feet = createFoot(hud.foot);
+let wasOnFoot = false;
+
+const hopButton = createHop(hud.hop, () => {
+  if (!pause.paused()) world = hop(world);
+});
+
 const frame = (now: number) => {
   // A long pause (a hidden tab) is not driven through all at once.
   const dt = Math.min(0.1, (now - last) / 1000);
@@ -145,19 +171,44 @@ const frame = (now: number) => {
     return requestAnimationFrame(frame);
   }
   const pressed = controls.read();
-  sim = stepSim(sim, pressed, dt);
-  const snap = readSim(sim);
-  // Past the longest drive it stops and saves by itself.
-  if (recorder.recording() && !recorder.add(dt, pressed, snap)) void sendRecording();
-  view.update(snap, first ? 0 : dt);
+  // In a car the controls drive it; on foot the joystick walks the Player and the look pad turns their eyes,
+  // the keys too (world.ts). Read every frame, so a drag in a car is not turned by on getting out.
+  const asked = feet.read();
+  world = stepWorld(world, pressed, dt, world.person ? asked : undefined);
+  const seen = readWorld(world);
+  // The car driven, or on foot the one left standing: what the Gauges, the Sound and a Recording follow.
+  const { spec, snapshot: snap } = seen.cars[seen.last]!;
+  const onFoot = seen.driving === null;
+  // Past the longest drive it stops and saves by itself; and when the Player gets into a different car, since a Recording is one car's.
+  if (recorder.recording() && !recorder.add(dt, pressed, snap, spec.tuning, onFoot)) void sendRecording();
+  view.show(seen, first ? 0 : dt);
   first = false;
-  gauges.show(snap);
+  const redlineRpm = redlineOf(spec.tuning);
+  if (!onFoot && wasOnFoot) feet.reset();
+  wasOnFoot = onFoot;
+  hud.onFoot(onFoot);
+  gauges.show(snap, redlineRpm);
   pedals.show(pedalsOf(snap.driven));
-  sound.update(snap);
+  hopButton.show(hopOf(world));
+  sound.update(snap, { redlineRpm, onFoot });
   renderer.render(view.scene, view.camera);
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
 
+/** The world as the phone tests read it: where each car is, which is driven (its id, null on foot), the Player on foot, and what the hop button would do. */
+const worldSeen = () => {
+  const seen = readWorld(world);
+  const ask = hopOf(world);
+  return {
+    cars: seen.cars.map(({ spec, snapshot }) => ({ id: spec.id, name: spec.name, x: snapshot.position.x, y: snapshot.position.y, yaw: snapshot.yaw, speed: snapshot.speed })),
+    driving: seen.driving === null ? null : seen.cars[seen.driving]!.spec.id,
+    last: seen.cars[seen.last]!.spec.id,
+    person: seen.person,
+    hop: { can: ask.can, car: ask.car?.id ?? null, why: ask.why ?? null },
+  };
+};
+
 // A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit on demand.
-Object.assign(window, { driftSim: { controls: () => controls.peek(), snapshot: () => readSim(sim), effects: view.effects.seen, thump: sound.thump } });
+// `snapshot` is the car driven, or on foot the one last driven.
+Object.assign(window, { driftSim: { controls: () => controls.peek(), snapshot: () => mine().snapshot, world: worldSeen, effects: view.effects.seen, thump: sound.thump } });

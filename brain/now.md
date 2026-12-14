@@ -1,17 +1,91 @@
 # Now
 
-_Updated 2026-12-08._
+_Updated 2026-12-12._
 
 The board is **Drift-sim** on SilkBoards (key `DSM`, Silk Web Games); the work's status lives on its
 cards and plans, and this page keeps the few lines.
 
 ## Where it stands
 
+**Tap to turn, hold to drift, 2026-12-12 (no card, `main`, not committed):** Gabriel: "the turning radius maxes out less
+and less the faster i go", and "if you hold it, it like turns more". In the Muscle car a tap is a small turn on grip, and held
+longer above about 35 km/h the fronts turn well in, the back is thrown out at once and caught at about 30°
+([decision 0027](decisions/0027-tap-to-turn-hold-to-drift.md), `driver.heldTurn`). The throw is from his next words: "yanked the
+steering to one side the tires would turn more and throw the car out"; then he asked for it "at slower speeds" and "turning further whale your drifting as well", so it starts
+lower, turns tighter, and takes over a Drift begun with the Handbrake or a Clutch kick. 792 unit and 61 phone tests pass.
+**Not yet driven like this.** To try: whether it throws hard enough (`throwGrip`), whether 0.2 s is the right wait, 30° the right angle, how much speed it costs, and whether a
+long fast bend wants to be a Drift. If he likes it: the Coupé too?
+
+**The Brake no longer takes the steering, and a circle Burnout, 2026-12-12 (no card, `main`, not committed):** Gabriel,
+on the car he starts in: "when I hit the brakes, I'm unable to turn", and "one of those circle burnouts" in first. In a
+let-loose slide the fronts now keep an Anti-lock (`car.absSlideSlip`), and Brake, Throttle and Steer held in first swing
+the car round its nose (`driver.burnoutCircleSpeed`), in the Muscle car and the Coupé
+([decision 0026](decisions/0026-the-brake-never-takes-the-steering-and-the-circle-burnout.md)). 778 unit and 61 phone
+tests pass. Gabriel: "looks good". Still to try: how quick and how tight the circle is, how much he can steer on the Brake in a
+Drift, and whether three fingers reach on the phone.
+
+**The Muscle car is a short drift car, and the game starts in it, 2026-12-11 (no card, `main`, not committed):**
+Gabriel: "make the muscle car the car that you start with, but make it a little bit shorter, like a Miata, and give
+it a locked rear differential... Give it its physics, and then we'll work from there." It is the Coupé's physics
+on a 2.3 m wheelbase (3.9 m long); `src/cars.json`'s `"start"` names it; the Road car is in the Garage
+([decision 0025](decisions/0025-the-muscle-car-is-the-short-drift-car-you-start-in.md)). 765 unit and 59 phone
+tests pass. Gabriel has driven it (2026-12-12, below). The Test drives page now tunes it too: Save puts a changed number among
+its own in `cars.json`. Reviewed 2026-12-12 and all six findings fixed; 773 unit and 60 phone tests pass, and the Save
+was tried on a copy of the project (the server stays up, the game is told), not yet from the page itself.
+
+**One Throttle button, five cars and a Garage to walk into, 2026-12-10 (DSM-50, in review, `main`, not committed):**
+Gabriel asked for one gas button, more cars "just different", and a garage at the side of the stadium to hop
+out, walk around and hop into another. The Throttle has no Bands ([decision 0023](decisions/0023-the-throttle-is-one-button.md)).
+Five cars (`src/cars.json`): the Road car, the Coupé (the drift car), the Hatchback, the Muscle car and the
+Pickup, each its own body and numbers. The Garage stands at the bottom middle of the Stadium with five bays;
+Get out (or F) under 2 m/s, then on foot in first person: the Joystick on the left walks, a drag on the right looks round (2026-12-11), Get in beside a car
+([decision 0024](decisions/0024-cars-and-a-garage-to-walk-into.md)). After "regular cars still drift" and then
+"i didnt want drifting to be completely removed", the Hatchback and Pickup grip until the Handbrake
+asks, then slide the way steered. Since 2026-12-11 the game starts in the Muscle car, the drift car on a shorter
+wheelbase ([decision 0025](decisions/0025-the-muscle-car-is-the-short-drift-car-you-start-in.md)), so the Coupé and it drift by themselves and the Road car waits in a bay. `/?car=coupe` starts in a
+car. Reviewed and its findings fixed; 765 unit and 59 phone tests pass (2026-12-11). **Not yet driven by Gabriel.** To
+try: the walk's speed, the button's place under a thumb, whether the Hatchback and Pickup feel different enough (their
+cornering measures close), and the way to the Garage (on foot the 8's raised edge holds the Player, so it is
+forward to the flat crossing and round). Open: the two grip cars'
+brakes are the drift car's, long beside the Road car's; a Clutch kick hardly moves the Hatchback's or the
+Pickup's tail.
+**First person's review, not yet fixed (2026-12-12):** a thumb held on a Pad when getting out may stay held, as the
+Pads are hidden (walks the Player by itself); the Joystick never lets go on a lost capture or a hidden page; a look
+drag during pause is turned by at once on Resume; no phone test of the keys on foot; the root `CLAUDE.md`'s
+test list lacks `stick.ts`.
+
+**The game's car is a road car, 2026-12-10 (no card, `main`, not committed):** Gabriel: "save the current car and
+then make it just drive like a normal car". The drift car is kept whole as `src/cars/drift-car.json` (the cars
+list's Coupé), and `src/tuning.json` is now the road car: about 165 hp, an open diff, sticky tyres (1.25 g),
+stronger brakes with Anti-lock on all four, and the drift helps turned into a stability help (no Feint, no Line
+lock, a spin guard that bites at 6° of rear slip). Five switches in the sim, all off in the drift car
+([decision 0022](decisions/0022-the-road-car.md)). He drove the first cut: "the turning is really bad i cant even
+turn at higher speeds", so it got the grip and a quicker wheel, and now turns further than the drift car did at 100
+to 180 km/h. He drove that and recorded it: "i didnt want drifting to be completely removed... im holding down
+left and when i try to slide i go the other way": the stability help was winding the wheel against a Handbrake
+turn. It now stands aside once the Handbrake or a Clutch kick lets the rears loose, and the slide is the Player's
+until they grip; this third cut is not yet driven. Since then, from three reviewers and the cars session's sweep: the
+help no longer stays away for seconds after a slide on the open diff, nor comes back mid-slide when the car is
+fully sideways; a held Throttle is no longer shut for seconds rolling backwards or as the slide ends; a fast
+weave stays in line (`roadRearGrip` 2); a half-second Handbrake pull swings and comes back (`handbrakeNm` 1000),
+a pull of 0.9 s or more still spins it. "Regular cars still drift": the Garage's Hatchback, Muscle car and
+Pickup, laid over the drift car: done by the cars session, above. The drift tests read the drift
+car; `test/roadCar.test.ts` holds the road car (36 tests). The phone test that drifted the starting car now starts in the Coupé.
+
+**The front wheels drawn as the sim turns them, 2026-12-08 (no card, `main`, not committed):** Gabriel: "the tires
+don't line up correctly with how the steering direction is". The scene drew the fronts at the Player's wheel times
+full lock, but at speed the sim lets them point only `steerGripDeg` past the front axle's travel, so in a Drift they
+were drawn at full opposite lock while the sim's were near straight. They now show the snapshot's `steerAngle`. The lean in a slight turn was "way too exaggerated": the roll now
+grows to the power 1.7 of the turn (`LEAN.rollCurve`), so a 0.3 g bend leans it under a degree (2° before)
+and a 1 g Drift still about 6°; the pitch is as it was.
+The Clutch kick question (higher revs on each band, or a heavier flywheel) waits on his answer; nothing changed
+for it. 471 tests pass; not driven.
+
 **Test drives side by side, 2026-12-08 (no card, `main`, committed as `07dcf3e` with the 5 December review fixes, and the seven fixes below as `9397de9`; not pushed):** the car's numbers sit to the right of
 the drive, each side scrolling on its own, so a change is made with the drive in view (stacked under 900 px wide
 or 600 px tall). The `/code-review` of all the uncommitted work found seven faults, all fixed (see the log).
 
-**The Handbrake swings the back out, 2026-12-08 (no card, `main`, committed as `2c3c2b2`, not pushed):** from three of Gabriel's
+**The Handbrake swings the back out, 2026-12-08 (no card, `main`, committed as `2c3c2b2` and pushed):** from three of Gabriel's
 recordings. Let go of the wheel while the Handbrake is held, the wheel goes to centre instead of self-aligning
 (it counter-steered 30° against the swing: "it should be spinning out my back end"). Standing on the Handbrake on
 Low, the revs are held at `launchRpm`, not 4,300, so let go it pulls away as from rest ("it's hard to start
@@ -20,7 +94,7 @@ sometimes"). The body leans twice as far (`LEAN` in `view/scene.ts`, "more weigh
 and put back to 1.15: a replay of his drive showed it caused an unwanted slide on Low in a tight turn. `steerGripDeg`
 12 was tried and stays 8 (the 3 December "turning isn't sharp enough"). In a slide the Player let loose the Brake
 now locks the fronts, all of it on them, so the car straightens ([decision 0018](decisions/0018-brakes-that-steer-and-concrete-that-grips.md)'s
-addendum); on grip it keeps its Anti-lock. 468 tests pass; not driven.
+addendum; undone 2026-12-12 in all but the Road car, decision 0026); on grip it keeps its Anti-lock. 468 tests pass; not driven.
 All recordings before 08:55 were moved to the Recycle Bin at his word.
 
 **A bridge's low end is walled across, 2026-12-08 (no card, follows DSM-49; `main`, committed as `48eb33a` and pushed):** `/code-review`

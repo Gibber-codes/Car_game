@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import { figureEight, type Place } from "../src/parts/map/place";
 import { createSim, readSim, stepSim } from "../src/parts/car/sim";
 import tuning from "../src/tuning.json";
-import { createScene, MAX_TURN_PER_FRAME } from "../src/view/scene";
+import { theCars } from "../src/parts/car/cars";
+import { theTrack } from "../src/parts/map/drawn";
+import { createWorld, hop, readWorld } from "../src/world";
+import { createScene, EYE, MAX_TURN_PER_FRAME } from "../src/view/scene";
 import { BARRIER_HIGH, makeTrack, tyreStacks } from "../src/parts/map/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
@@ -47,6 +50,19 @@ describe("the 3D view", () => {
     expect(drawn({ forward: 0, left: 9 }, roof).z).toBeGreaterThan(0.05);
     expect(drawn({ forward: 6, left: 0 }, nose).y).toBeGreaterThan(nose.y + 0.025);
     expect(drawn({ forward: -8, left: 0 }, nose).y).toBeLessThan(nose.y - 0.03);
+  });
+
+  it("a slight turn barely leans it, a hard one leans it fully (Gabriel, 2026-12-08: way too exaggerated)", () => {
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    const roll = (left: number) => {
+      view.update({ ...at(0, 0, 0), accel: { forward: 0, left } }, 0);
+      return view.body.rotation.x / (Math.PI / 180);
+    };
+    // About 0.3 g, a gentle bend at speed: under a degree.
+    expect(roll(3)).toBeLessThan(1);
+    // 1 g, a Drift: still about 6 degrees, either way.
+    expect(roll(9.81)).toBeGreaterThan(5.5);
+    expect(roll(-9.81)).toBeCloseTo(-roll(9.81), 9);
   });
 
   it("the Chase cam turns the short way when the car's heading wraps past half a turn", () => {
@@ -122,10 +138,10 @@ describe("the tyre wall", () => {
 });
 
 describe("the car", () => {
-  /** A snapshot with the Player's wheel turned to `steer` (-1..1, +1 left). */
+  /** A snapshot with the front wheels turned to `steer` of full lock (-1..1, +1 left). */
   const steered = (steer: number) => {
     const snap = at(0, 0, 0);
-    return { ...snap, driven: { ...snap.driven, steer } };
+    return { ...snap, steerAngle: (steer * tuning.car.steerLockDeg * Math.PI) / 180 };
   };
 
   it("has four wheels, the fronts ahead of the rears and the lefts on its left", () => {
@@ -147,6 +163,16 @@ describe("the car", () => {
     expect(view.wheels.rearLeft.pivot.rotation.y).toBe(0);
     view.update(steered(-1), 1 / 60);
     expect(view.wheels.frontLeft.pivot.rotation.y).toBeLessThan(-0.2);
+  });
+
+  it("turns its front wheels as far as the simulation's, not the Player's wheel times full lock", () => {
+    // In a Drift the Player holds full opposite lock, but the sim lets the fronts point only a little past
+    // where the front axle travels (Gabriel, 2026-12-08: "the tires don't line up with the steering").
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    const snap = at(0, 0, 0);
+    view.update({ ...snap, steerAngle: -0.3, driven: { ...snap.driven, steer: 1 } }, 1 / 60);
+    expect(view.wheels.frontLeft.pivot.rotation.y).toBeCloseTo(-0.3, 6);
+    expect(view.wheels.frontRight.pivot.rotation.y).toBeCloseTo(-0.3, 6);
   });
 
   it("spins each wheel by its own spin from the simulation, rolling forward", () => {
@@ -291,5 +317,170 @@ describe("a raised road in the 3D view (DSM-39)", () => {
     for (let v = 0; v < puffs.count; v++) puffs.getY(v) === 0 ? 0 : puffs.getY(v) < 2.5 ? low++ : high++;
     expect(low).toBe(0);
     expect(high).toBeGreaterThan(0);
+  });
+});
+
+describe("the world in the 3D view: every car, and the Player on foot", () => {
+  const world = createWorld(theTrack, theCars);
+  const seen = readWorld(world);
+  const car = (id: string) => theCars.findIndex((c) => c.id === id);
+
+  it("draws every car where its own snapshot says: the first at the spawn, each other in its bay, nose out", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    view.show(seen, 0);
+    expect(view.cars).toHaveLength(theCars.length);
+    const first = view.cars[0]!.car;
+    expect(first.position.x).toBeCloseTo(theTrack.spawn.x, 6);
+    expect(first.position.z).toBeCloseTo(-theTrack.spawn.y, 6);
+    theCars.slice(1).forEach((_, k) => {
+      const bay = theTrack.garage!.bays[k + 1]!, drawn = view.cars[k + 1]!.car;
+      expect(drawn.position.x, theCars[k + 1]!.id).toBeCloseTo(bay.x, 6);
+      expect(drawn.position.z, theCars[k + 1]!.id).toBeCloseTo(-bay.y, 6);
+      expect(drawn.rotation.y, theCars[k + 1]!.id).toBeCloseTo(bay.yaw, 6);
+    });
+    // The view's `car`, `body` and `wheels` are still the first car's, as the game's one car was.
+    expect(view.car).toBe(first);
+  });
+
+  it("builds each car round its own measurements: the axles are its own wheelbase apart", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    view.show(seen, 0);
+    const wheelbase = (i: number) => {
+      const { car: group, wheels } = view.cars[i]!;
+      const at = (name: "frontLeft" | "rearLeft") => group.worldToLocal(wheels[name].pivot.getWorldPosition(new Vector3())).x;
+      return at("frontLeft") - at("rearLeft");
+    };
+    // From src/cars.json: the Muscle car short as a Miata, the Hatchback a little longer, the Pickup longest.
+    expect(wheelbase(car("muscle"))).toBeCloseTo(2.3, 6);
+    expect(wheelbase(car("hatch"))).toBeCloseTo(2.45, 6);
+    expect(wheelbase(car("pickup"))).toBeCloseTo(3.2, 6);
+  });
+
+  it("leans each car by its own look: the Pickup, soft and tall, 1.6 times as far as the Road car in the same turn", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    const rollOf = (i: number, left: number) => {
+      const cars = seen.cars.map((c, k) => (k === i ? { ...c, snapshot: { ...c.snapshot, accel: { forward: 0, left } } } : c));
+      view.show({ ...seen, cars, driving: i, last: i }, 0);
+      return view.cars[i]!.body.rotation.x;
+    };
+    // 5 m/s² to the left, about half a g: 0.011 × 9.81 × (5 / 9.81)^1.7 is 0.0343 radians for a look that says no lean.
+    expect(rollOf(car("road"), 5)).toBeCloseTo(0.0343, 4);
+    expect(rollOf(car("pickup"), 5)).toBeCloseTo(1.6 * 0.0343, 4);
+    // And its most is 1.6 times the Road car's 0.12 radians.
+    expect(rollOf(car("road"), 40)).toBeCloseTo(0.12, 6);
+    expect(rollOf(car("pickup"), 40)).toBeCloseTo(0.192, 6);
+  });
+
+  it("on foot it is first person: the Player's figure is not drawn, in a car or out", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    view.show(seen, 0);
+    expect(view.person.visible).toBe(false);
+    view.show(readWorld(hop(world)), 1 / 60);
+    expect(view.person.visible).toBe(false);
+  });
+
+  /** The Player stood on the Garage's apron, facing `yaw`, looking `pitch` up. */
+  const standing = (yaw: number, pitch = 0) => ({ x: 10, y: -40, z: 0, yaw, pitch, speed: 0, side: 0, stride: 0 });
+  /** Where the camera is from a spot on the map, in the map's own frame: how far behind along `yaw`, how far to the side, how high. */
+  const camFrom = (view: ReturnType<typeof createScene>, at: { x: number; y: number }, yaw: number) => {
+    const dx = view.camera.position.x - at.x, dy = -view.camera.position.z - at.y;
+    return { behind: -(dx * Math.cos(yaw) + dy * Math.sin(yaw)), aside: -dx * Math.sin(yaw) + dy * Math.cos(yaw), up: view.camera.position.y };
+  };
+  /** Which way the camera looks, in the map's frame: its heading and how far up. */
+  const lookOfCam = (view: ReturnType<typeof createScene>) => {
+    const d = new Vector3();
+    view.camera.getWorldDirection(d);
+    return { yaw: Math.atan2(-d.z, d.x), pitch: Math.asin(d.y) };
+  };
+
+  it("on foot the camera is the Player's eyes: where they stand, EYE high, looking the way they face and as far up as they look", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    const person = standing(0.5, 0.3);
+    view.show({ ...seen, driving: null, person }, 0);
+    expect(camFrom(view, person, 0.5)).toEqual({ behind: expect.closeTo(0, 6), aside: expect.closeTo(0, 6), up: expect.closeTo(EYE, 6) });
+    expect(lookOfCam(view).yaw).toBeCloseTo(0.5, 6);
+    expect(lookOfCam(view).pitch).toBeCloseTo(0.3, 6);
+    // On a bridge, as high as the ground they stand on.
+    view.show({ ...seen, driving: null, person: { ...person, z: 5 } }, 1 / 60);
+    expect(view.camera.position.y).toBeCloseTo(5 + EYE, 6);
+  });
+
+  it("turned, the view turns with them that frame, not eased round after: the finger is the head", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    view.show(seen, 0);
+    const person = standing(theTrack.spawn.yaw + 2.5);
+    view.show({ ...seen, driving: null, person }, 1 / 60);
+    expect(lookOfCam(view).yaw).toBeCloseTo(Math.atan2(Math.sin(person.yaw), Math.cos(person.yaw)), 6);
+    const turned = { ...person, yaw: person.yaw + 1 };
+    view.show({ ...seen, driving: null, person: turned }, 1 / 60);
+    expect(lookOfCam(view).yaw).toBeCloseTo(Math.atan2(Math.sin(turned.yaw), Math.cos(turned.yaw)), 6);
+  });
+
+  it("into a car again, the Chase cam is straight behind its nose at once, at the car's own distance", () => {
+    const view = createScene(theTrack, 16 / 9, theCars);
+    const spawn = theTrack.spawn;
+    view.show(seen, 0);
+    view.show({ ...seen, driving: null, person: standing(spawn.yaw + 2.5) }, 1 / 60);
+    view.show(seen, 1 / 60);
+    const back = camFrom(view, spawn, spawn.yaw);
+    expect(back.behind).toBeCloseTo(tuning.chase.distance, 6);
+    expect(back.aside).toBeCloseTo(0, 6);
+    expect(back.up).toBeCloseTo(seen.cars[0]!.snapshot.drawn.z + tuning.chase.height, 6);
+  });
+
+  describe("tyre marks", () => {
+    const xs = Array.from({ length: 201 }, (_, i) => -100 + i);
+    /** A wide flat strip of tarmac with no Garage, the two cars side by side on it, 3 m apart. */
+    const strip: Place = {
+      paths: [{ name: "strip", points: xs.map((x) => [x, 0] as const), closed: false, width: 80, curb: 0, grass: 0 }],
+      grassGrip: 0.55,
+      cones: [],
+      spawn: { x: 0, y: 0, yaw: 0 },
+    };
+    const two = [theCars[car("road")]!, theCars[car("pickup")]!];
+    const parked = [readSim(createSim(two[0]!.tuning, strip, { x: 0, y: 3, yaw: 0 })), readSim(createSim(two[1]!.tuning, strip, { x: 0, y: 0, yaw: 0 }))];
+    /** Car `i` at `x` along the strip with its rear tyres locked and sliding flat out, the other parked. */
+    const sliding = (i: number, x: number) => {
+      const snap = parked[i]!;
+      const locked = (w: (typeof snap.wheels)["rearLeft"]) => ({ ...w, slipRatio: -1, slipAngle: 0, rub: 20, surface: "tarmac" as const });
+      const moved = { ...snap, drawn: { ...snap.drawn, x }, wheels: { ...snap.wheels, rearLeft: locked(snap.wheels.rearLeft), rearRight: locked(snap.wheels.rearRight) } };
+      return { cars: parked.map((s, k) => ({ snapshot: k === i ? moved : s })), driving: i, last: i, person: null };
+    };
+    /** Every corner of the marks drawn so far, as [along the strip, across it to the left]. */
+    const corners = (view: ReturnType<typeof createScene>) => {
+      const at = view.effects.marks.geometry.getAttribute("position");
+      return Array.from({ length: view.effects.seen().marks * 4 }, (_, v) => [at.getX(v), -at.getZ(v)] as const);
+    };
+
+    it("are laid under the wheels of the car being driven, by its own measurements", () => {
+      const view = createScene(strip, 16 / 9, two);
+      for (const x of [0, 0.5, 1]) view.show(sliding(1, x), 1 / 60);
+      // Two pieces behind each rear tyre. The Pickup's rear axle is 0.6 of its 3.2 m wheelbase behind its
+      // middle, 1.92 m, and its tyres 0.825 m either side (the Road car's: 1.3 m and 0.75 m); a mark is 0.22 m wide.
+      expect(view.effects.seen().marks).toBe(4);
+      for (const [along, across] of corners(view)) {
+        expect([-1.92, -1.42, -0.92].some((x) => Math.abs(along - x) < 1e-4), `along ${along}`).toBe(true);
+        expect([0.715, 0.935].some((y) => Math.abs(Math.abs(across) - y) < 1e-4), `across ${across}`).toBe(true);
+      }
+    });
+
+    it("stay down when the Player changes car, and no mark joins the one car's tyres to the other's", () => {
+      const view = createScene(strip, 16 / 9, two);
+      for (const x of [0, 0.5, 1]) view.show(sliding(1, x), 1 / 60);
+      const before = corners(view);
+      // The very next frame the Road car, 3 m to the side, is the one driven and sliding. Its tyres are nearer
+      // the Pickup's than a Reset's jump, but they were never there: its first frame lays nothing.
+      view.show(sliding(0, 0.2), 1 / 60);
+      expect(view.effects.seen().marks).toBe(4);
+      view.show(sliding(0, 0.7), 1 / 60);
+      expect(view.effects.seen().marks).toBe(6);
+      const now = corners(view);
+      expect(now.slice(0, 16)).toEqual(before);
+      // The new pieces are under the Road car's own rear tyres: 1.3 m behind it, 0.75 m either side of y = 3.
+      for (const [along, across] of now.slice(16)) {
+        expect([-1.1, -0.6].some((x) => Math.abs(along - x) < 1e-4), `along ${along}`).toBe(true);
+        expect([0.64, 0.86].some((y) => Math.abs(Math.abs(across - 3) - y) < 1e-4), `across ${across}`).toBe(true);
+      }
+    });
   });
 });

@@ -8,24 +8,40 @@ type Json = null | boolean | number | string | Json[] | { [k: string]: Json };
 
 const isObject = (v: unknown): v is Record<string, Json> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** The Tuning as its file's text. */
-export const tuningText = (value: unknown): string => {
-  const write = (v: Json, pad: string): string => {
+/** Not a group or a list of them: a number, a word, or a list of numbers. */
+const flat = (v: Json) => !isObject(v) && !(Array.isArray(v) && v.some((x) => Array.isArray(x) || isObject(x)));
+
+/**
+ * A file's text: a list of numbers on one line, a list of lists one to a line. With `width`, a group of flat
+ * values is written on one line too while that line, with its comma, fits in `width`.
+ */
+const jsonText = (value: unknown, width = 0): string => {
+  const write = (v: Json, pad: string, lead: number): string => {
     if (Array.isArray(v)) {
       if (v.every((x) => !Array.isArray(x) && !isObject(x))) return `[${v.map((x) => JSON.stringify(x)).join(", ")}]`;
       const inner = pad + "  ";
-      return `[\n${v.map((x) => inner + write(x, inner)).join(",\n")}\n${pad}]`;
+      return `[\n${v.map((x) => inner + write(x, inner, inner.length)).join(",\n")}\n${pad}]`;
     }
     if (isObject(v)) {
       const inner = pad + "  ";
       const keys = Object.keys(v);
       if (!keys.length) return "{}";
-      return `{\n${keys.map((k) => `${inner}${JSON.stringify(k)}: ${write(v[k]!, inner)}`).join(",\n")}\n${pad}}`;
+      if (width && Object.values(v).every(flat)) {
+        const line = `{ ${keys.map((k) => `${JSON.stringify(k)}: ${write(v[k]!, "", 0)}`).join(", ")} }`;
+        if (lead + line.length + 1 <= width) return line;
+      }
+      return `{\n${keys.map((k) => `${inner}${JSON.stringify(k)}: ${write(v[k]!, inner, inner.length + JSON.stringify(k).length + 2)}`).join(",\n")}\n${pad}}`;
     }
     return JSON.stringify(v);
   };
-  return write(value as Json, "") + "\n";
+  return write(value as Json, "", 0) + "\n";
 };
+
+/** The Tuning as its file's text. */
+export const tuningText = (value: unknown): string => jsonText(value);
+
+/** The cars file's text (`src/cars.json`), for a Garage car's numbers saved from the Test drives page (`carSave.ts`). */
+export const carsText = (value: unknown): string => jsonText(value, 120);
 
 /**
  * `next` if it is the Tuning `now` with only numbers changed: the same keys in every object, the same

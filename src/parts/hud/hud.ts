@@ -1,5 +1,6 @@
 import "./hud.css";
 import type { Buttons } from "./controls";
+import type { FootParts } from "./foot";
 import type { GaugeParts } from "./gauges";
 import type { PauseParts } from "./pause";
 import saved from "./screenLayout.json";
@@ -18,13 +19,14 @@ const MARKUP = `
     <span class="band" data-band="mid">Firm<small>brake</small></span>
     <span class="band" data-band="low">Light<small>brake</small></span>
   </div>
-  <div class="btn area throttle" data-testid="throttle" aria-label="Throttle">
-    <span class="band" data-band="high">High<small>burnout</small></span>
-    <span class="band" data-band="mid">Mid<small>drift</small></span>
-    <span class="band" data-band="low">Low<small>drive</small></span>
-  </div>
+  <div class="btn area throttle" data-testid="throttle">Throttle</div>
   <div class="btn area kick" data-testid="clutch-kick">Clutch kick</div>
+  <div class="foot" data-testid="foot">
+    <div class="stick-zone" data-testid="stick-zone"><div class="stick" data-testid="stick" aria-hidden="true"><div class="knob"></div></div></div>
+    <div class="look-zone" data-testid="look-zone"><span class="look-hint" aria-hidden="true">Drag to look</span></div>
+  </div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
+  <div class="btn hop-btn" data-testid="hop" role="button"><span>Get out</span><small></small></div>
   <div class="rev-arc" data-testid="rpm" data-rpm="0" aria-hidden="true">
     <svg viewBox="0 0 120 120"><path class="track" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /><path class="redline" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /><path class="fill" pathLength="100" d="M14 120 A106 106 0 0 1 120 14" /></svg>
     <small>revs</small>
@@ -70,26 +72,42 @@ const MARKUP = `
       <p>Hold the car sideways round the Stadium. The further sideways and the faster, the more a Drift scores.</p>
       <h3>Thumbs</h3>
       <ul>
-        <li><b>Left thumb:</b> ◀ and ▶ steer.</li>
+        <li><b>Left thumb:</b> ◀ and ▶ steer. In the Muscle car, tap for a small turn and hold for a tight one; with the Throttle down above about 35 km/h, holding throws the back out into a Drift, and in a Drift it turns you tighter. Let go and it straightens up.</li>
         <li><b>Right thumb:</b> Brake, Clutch kick, Throttle and Handbrake, side by side. Slide between them without lifting.</li>
-        <li><b>Throttle and Brake</b> push harder the higher your thumb is on them. Brake held at a stop reverses (see Gears).</li>
+        <li><b>Throttle</b> is on or off: hold it anywhere for full power.</li>
+        <li><b>Brake</b> presses harder the higher your thumb is on it. For reverse, see Gears.</li>
       </ul>
       <h3>Gears</h3>
       <ul>
-        <li>The gear is shown beside the speed. With <b>Manual gears</b> on (Settings, on at first), flick a thumb up or down on the steering and lift to change up or down; E and Q on a keyboard.</li>
-        <li>With Manual gears off, the car changes gear itself.</li>
-        <li>Hold Brake at a standstill for a moment and the gear shows R: keep holding Brake to back up, and Throttle to stop. Throttle at a standstill goes forward again.</li>
+        <li>The gear is shown beside the speed. With <b>Manual gears</b> on (Settings, on at first), flick a thumb up or down on the steering and lift to change up or down; E and Q on a keyboard. Stopped in first, a flick down is R: the Throttle backs up and the Brake stops; a flick up is first again.</li>
+        <li>With Manual gears off, the car changes gear itself: hold the Brake, Firm or Hard, at a standstill for a moment and the gear shows R. Keep holding it to back up, and Throttle to stop; Throttle at a standstill goes forward again.</li>
       </ul>
       <h3>Handbrake</h3>
       <ul>
-        <li>Locks the rear wheels, and holds the clutch out while it is held so the engine keeps revving.</li>
+        <li>Locks the rear wheels, and holds the clutch out while it is held; its button keeps the engine revving a little, ready for when you let go.</li>
         <li>Pull it going into a corner to swing the back out, then let go and catch the slide with the steering and Throttle.</li>
+      </ul>
+      <h3>Burnouts</h3>
+      <ul>
+        <li>In the Muscle car or the Coupé, stopped or rolling slowly in first: hold Brake (Firm or Hard) and Throttle together and the rear tyres spin on the spot.</li>
+        <li>Hold ◀ or ▶ as well and the car swings round its nose in a circle for as long as you hold them. Let go of the Brake to drive out of it.</li>
       </ul>
       <h3>Clutch kick</h3>
       <ul>
-        <li>Hold it and the clutch dips: the engine revs free, higher the higher your thumb is on it.</li>
-        <li>Slide your thumb down onto Throttle and the clutch snaps back in: the jolt of revs spins the rear wheels and kicks the back out into a Drift, or keeps one going when it runs out of steam.</li>
+        <li>Hold it and the clutch dips: the engine revs free, up to the limiter.</li>
+        <li>Slide your thumb across onto Throttle and the clutch snaps back in: the jolt of revs spins the rear wheels and kicks the back out into a Drift, or keeps one going when it runs out of steam.</li>
         <li>Lift off without sliding and the kick just ends, with no Throttle.</li>
+      </ul>
+      <h3>Cars and the Garage</h3>
+      <ul>
+        <li>The <b>Garage</b> is at the side of the Stadium, by the wall: behind you and to the left at the start. Four more cars stand in it.</li>
+        <li>Stop, and tap <b>Get out</b> (or F). On foot you see through your own eyes: a thumb on the left half is a joystick that walks you, and a finger dragged on the right half looks around (on a keyboard, W and S walk, A and D turn, or drag with the mouse).</li>
+        <li>Beside a car, tap <b>Get in</b>. Reset car puts you back at the start, in the car you last drove.</li>
+        <li><b>Muscle car:</b> the one you start in: short, like a little roadster, and a drift car, with the Coupé's engine and locked diff. A quick left-right, a Clutch kick or the Handbrake lets its rears loose, and on the Handbrake its back swings out a touch quicker than the Coupé's.</li>
+        <li><b>Road car:</b> the plain one. It grips and stays in line, until you pull the Handbrake or kick the clutch.</li>
+        <li><b>Coupé:</b> the first drift car, made to hold sideways. A quick left-right, a Clutch kick or the Handbrake lets its rears loose.</li>
+        <li><b>Hatchback:</b> light, with a small engine that needs its revs. Slow and tidy. It grips until you pull the Handbrake: then its back swings out quickly, and comes back by itself.</li>
+        <li><b>Pickup:</b> tall, long and heavy, with a lazy engine. It leans and runs wide in a bend. It grips, and slides when you pull the Handbrake: slow to swing out, slow to come back.</li>
       </ul>
       <h3>Scoring</h3>
       <ul>
@@ -98,7 +116,7 @@ const MARKUP = `
         <li>After a spin or a curb, drive straight for a moment before the next Drift can start.</li>
       </ul>
       <h3>Keys</h3>
-      <p>W A S D or the arrows drive, Space the Handbrake, Shift or C the Clutch kick, E and Q change gear, R resets the car, Esc pauses.</p>
+      <p>W A S D or the arrows drive, Space the Handbrake, Shift or C the Clutch kick, E and Q change gear, F gets out of the car and into one, R resets the car, Esc pauses.</p>
       <button type="button" data-testid="close-how-to-play">Back</button>
     </div>
   </div>
@@ -122,7 +140,7 @@ const ACROSS = "(100% - var(--safe-l) - var(--safe-r))", DOWN = "(100% - var(--s
 const at = (v: number) => +(v / 100).toFixed(4);
 /**
  * The rulers at the screen's edges (`rulers`), as marks placed in the safe area: along the bottom for
- * each Pad, and up the side nearest it with the band lines too; one set for each way Mirror can be,
+ * each Pad, and up the side nearest it with the Brake's band lines too; one set for each way Mirror can be,
  * hud.css showing the one that is.
  */
 const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
@@ -143,7 +161,7 @@ const rulersHtml = (l: ScreenLayout, mirrored: boolean) =>
 
 /**
  * Puts the HUD (the buttons, the Gauges, the Drift meter, the pause menu and the Settings sheet) at the start of `root`,
- * its buttons where the Screen layout places them, and hands back its parts and `place`, to move them.
+ * its buttons where the Screen layout places them, and hands back its parts, `place`, to move them, and `onFoot`.
  */
 export const mountHud = (root: HTMLElement) => {
   root.insertAdjacentHTML("afterbegin", MARKUP);
@@ -151,7 +169,7 @@ export const mountHud = (root: HTMLElement) => {
   sheet.dataset.screenLayout = "";
   document.head.append(sheet);
   const el = <E extends HTMLElement = HTMLElement>(id: string) => root.querySelector<E>(`[data-testid="${id}"]`)!;
-  // The band lines go on their buttons too, where controls.ts reads them to tell which band a thumb is in.
+  // The Brake's band lines go on the button too, where controls.ts reads them to tell which band a thumb is in.
   const place = (layout: ScreenLayout) => {
     sheet.textContent = layoutCss(layout);
     el("rulers").innerHTML = [false, true].map((m) => rulersHtml(m ? shown(layout, true) : layout, m)).join("");
@@ -200,6 +218,12 @@ export const mountHud = (root: HTMLElement) => {
     pause,
     sound: el<HTMLInputElement>("sound"),
     record: el("record"),
+    /** The hop button, Get out and Get in (hop.ts). */
+    hop: el("hop"),
+    /** On foot, the joystick and the look pad (foot.ts). */
+    foot: { stickZone: el("stick-zone"), stick: el("stick"), knob: el("stick").querySelector<HTMLElement>(".knob")!, look: el("look-zone") } satisfies FootParts,
+    /** The Player is out of the car, or back in one: on foot nothing of the car is shown (the Pads, the speed and gear, the revs, the pedals' guide, the Drift meter; hud.css), and the joystick and the look pad are. */
+    onFoot: (on: boolean) => void root.classList.toggle("on-foot", on),
     install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
     /** The sheet that asks once, on a phone's first visit, to install the game. */
     installAsk: { sheet: el("install-ask"), install: el("install-ask-install"), ios: el("install-ask-ios"), later: el("install-ask-later") },

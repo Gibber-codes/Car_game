@@ -4,11 +4,17 @@ import { expect, test, type Page } from "@playwright/test";
 const driven = (page: Page) =>
   page.evaluate(() => (window as unknown as { driftSim: { snapshot(): { driven: { kickHeld: boolean; handbrake: number; gear: number }; speed: number } } }).driftSim.snapshot());
 
+/** What the keys send, before the Driver eases it. */
+const sent = (page: Page) =>
+  page.evaluate(() => (window as unknown as { driftSim: { controls(): { throttle: number; handbrake: number; clutchKick: boolean } } }).driftSim.controls());
+
 test("on the keys: Shift is the Clutch kick, as C is, Space the Handbrake, and E and Q change gear", async ({ page }) => {
   await page.goto("/");
   for (const key of ["Shift", "c"]) {
     await page.keyboard.down(key);
     await expect.poll(async () => (await driven(page)).driven.kickHeld, { message: key }).toBe(true);
+    // The kick has no Throttle of its own: W is its own key, and the Driver revs the kick.
+    expect(await sent(page), key).toMatchObject({ clutchKick: true, throttle: 0 });
     await page.keyboard.up(key);
     await expect.poll(async () => (await driven(page)).driven.kickHeld, { message: key }).toBe(false);
   }
@@ -26,5 +32,7 @@ test("on the keys: Shift is the Clutch kick, as C is, Space the Handbrake, and E
 
   await page.keyboard.down(" ");
   await expect.poll(async () => (await driven(page)).driven.handbrake).toBe(1);
+  // Space sends no Throttle with it, unlike the Handbrake button, whose thumb has left the Throttle.
+  expect(await sent(page)).toMatchObject({ handbrake: 1, throttle: 0 });
   await page.keyboard.up(" ");
 });

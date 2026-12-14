@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandAt, BRAKE, brakeAt, fillAt, FLICK, flickOf, GAS, gasAt, pick, REACH, THIRDS, type Box, type Sample } from "../src/parts/hud/thumb";
+import { bandAt, BRAKE, brakeAt, fillAt, FLICK, flickOf, gasOf, HAND_REVS, pick, REACH, THIRDS, type Box, type Sample } from "../src/parts/hud/thumb";
 
 // The hands' side on a phone held sideways: ◀ and ▶ at the bottom, the Handbrake across both above.
 const hands: Box[] = [
@@ -62,40 +62,24 @@ describe("a Gear flick, read as the thumb lifts", () => {
   });
 });
 
-describe("how far the Throttle opens", () => {
-  const throttle = { top: 100, bottom: 400 };
-
-  it("is Low on its bottom third, for driving", () => {
-    expect(bandAt(throttle, 390)).toBe("low");
-    expect(gasAt(throttle, 320)).toBe(GAS.low);
+describe("the Throttle the right pad sends", () => {
+  it("is full with a thumb on the Throttle, as W is on the keys, and nothing with none", () => {
+    expect(gasOf({ throttle: true, handbrake: false })).toBe(1);
+    expect(gasOf({ throttle: false, handbrake: false })).toBe(0);
   });
 
-  it("is Mid on its middle third, for drifting", () => {
-    expect(bandAt(throttle, 250)).toBe("mid");
-    expect(gasAt(throttle, 220)).toBe(GAS.mid);
+  it("is a light one on the Handbrake, only to keep the engine revving while the clutch is out", () => {
+    expect(HAND_REVS).toBe(0.35);
+    expect(gasOf({ throttle: false, handbrake: true })).toBe(0.35);
   });
 
-  it("is High on its top third, for burnouts, so a thumb slid down from the Clutch kick lands there", () => {
-    expect(bandAt(throttle, 110)).toBe("high");
-    expect(gasAt(throttle, 190)).toBe(GAS.high);
+  it("stays under half on the Handbrake, where the Driver reads a light Throttle and holds the revs", () => {
+    expect(HAND_REVS).toBeGreaterThan(0);
+    expect(HAND_REVS).toBeLessThan(0.5);
   });
 
-  it("rises band by band, and holds the nearest band for a thumb just off it", () => {
-    expect(GAS.low).toBeLessThan(GAS.mid);
-    expect(GAS.mid).toBeLessThan(GAS.high);
-    expect(gasAt(throttle, 430)).toBe(GAS.low);
-    expect(gasAt(throttle, 70)).toBe(GAS.high);
-  });
-
-  it("follows its lines where they are dragged, each a share of its height from the bottom", () => {
-    const lines = { low: 50, mid: 90 };
-    // 300 px tall: Low runs up to 250, Mid to 130, High above.
-    expect(bandAt(throttle, 260, lines)).toBe("low");
-    expect(bandAt(throttle, 240, lines)).toBe("mid");
-    expect(bandAt(throttle, 120, lines)).toBe("high");
-    expect(gasAt(throttle, 200, lines)).toBe(GAS.mid);
-    expect(fillAt("mid", lines)).toBe("90%");
-    expect(fillAt("low", THIRDS)).toBe("33.33%");
+  it("stays full when a second finger pulls the Handbrake with the Throttle still held", () => {
+    expect(gasOf({ throttle: true, handbrake: true })).toBe(1);
   });
 });
 
@@ -116,5 +100,27 @@ describe("how hard the Brake presses", () => {
 
   it("is past half from Firm up, so a held Brake still reverses at a standstill", () => {
     expect(BRAKE.mid).toBeGreaterThan(0.5);
+  });
+
+  it("is Light, Firm and Hard by thirds of its height, the nearest band held for a thumb just off it", () => {
+    expect(bandAt(brake, 350)).toBe("low");
+    expect(bandAt(brake, 210)).toBe("mid");
+    expect(bandAt(brake, 70)).toBe("high");
+    expect(bandAt(brake, 30)).toBe("high");
+  });
+
+  it("follows its lines where they are dragged, each a share of its height from the bottom", () => {
+    const lines = { low: 50, mid: 90 };
+    // 300 px tall, from 360 up to 60: Light runs up to 210, Firm to 90, Hard above.
+    expect(bandAt(brake, 220, lines)).toBe("low");
+    expect(bandAt(brake, 200, lines)).toBe("mid");
+    expect(bandAt(brake, 80, lines)).toBe("high");
+    expect(brakeAt(brake, 150, lines)).toBe(BRAKE.mid);
+  });
+
+  it("fills up to its band's line, and to the top on Hard", () => {
+    expect(fillAt("mid", { low: 50, mid: 90 })).toBe("90%");
+    expect(fillAt("low", THIRDS)).toBe("33.33%");
+    expect(fillAt("high", THIRDS)).toBe("100%");
   });
 });

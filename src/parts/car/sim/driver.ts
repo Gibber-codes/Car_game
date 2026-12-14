@@ -12,6 +12,23 @@ const WHEELSPIN_BAND = 0.1;
 const LAUNCH_BAND = 500;
 // On a light Throttle the Driver eases the throttle shut over this many rpm below lowRevCap.
 const LOW_EASE = 600;
+// In a Held turn the Driver holds the angle with the rears' grip: how much comes off (or goes on) for each radian
+// the back is short of (or past) where it should be, and for each radian a second it is swinging, between these two.
+const HELD_PER_RADIAN = 3;
+const HELD_PER_SWING = 1;
+const HELD_LEAST_GRIP = 0.4;
+const HELD_MOST_GRIP = 1.5;
+// As the back is thrown out the fronts are turned this many times as far past the way they travel as on grip, so they are seen to turn.
+const HELD_THROW_STEER = 2;
+// The throw eases off by where the back will be this many seconds on, so it never overshoots.
+const HELD_THROW_AHEAD = 0.2;
+// Swung across from one side to the other, the rears grip all they can with the back this far out on the old side, radians, and less as it comes in.
+const HELD_ACROSS = 15 * DEG;
+// Let go, a Held turn is gone in this many seconds, and the Driver has the car until the back is in by this much, radians.
+const HELD_OUT_SECONDS = 0.15;
+const HELD_IN_LINE = 3 * DEG;
+// How much of their best slip the fronts keep as it is let go.
+const HELD_LET_GO = 0.4;
 
 /**
  * What the Driver can see of the car: its speed along where it points (m/s, forward +), its whole
@@ -26,6 +43,8 @@ export interface Seen {
   frontTravel: number;
   rearTravel: number;
   bodySlip: number;
+  /** How fast the body slip is changing, radians a second. */
+  slipRate: number;
   rearSpin: number;
 }
 
@@ -51,15 +70,104 @@ export const selfAlign = (helps: Helps, car: Tuning["car"], seen: Seen) => {
   return { to, rate: 1 - edge * (1 - Math.min(1, helps.selfAlign)) };
 };
 
-/** The spin guard: how much of the Player's steer and throttle it takes over, 0..1, only past spinGuardDeg of body slip. */
-const spinGuard = (helps: Helps, seen: Seen, gear: number) => {
-  if (gear < 1 || seen.speed <= helps.fromSpeed) return 0;
+/** The car has a road car's stability help (decision 0022); a drift car has none. */
+const hasStability = (helps: Helps) => helps.stability > 0;
+
+/**
+ * Such a car rolling backwards in a forward gear (spun round, or off a wall): its rears have no slip to go by
+ * and read as spinning, and body slip is past 90 degrees for good. It has no spin guard and no wheelspin limit
+ * there, or they would hold the Throttle shut and the wheel from the Player until the car had all but stopped.
+ */
+const rollingBack = (helps: Helps, seen: Seen) => hasStability(helps) && seen.forward <= 0;
+
+/**
+ * The stability help is at work: the car has it, and the Player has not let the rears loose. From a Clutch kick
+ * or the Handbrake until the slide is over (`freed`) it stands aside: it held full opposite lock and a shut
+ * Throttle against a Handbrake turn (Gabriel's recording, 2026-12-10: "when I try to slide I go the other way").
+ */
+const steady = (helps: Helps, freed: number) => hasStability(helps) && freed === 0;
+
+/** The share of the hold time still left of `left` seconds, 0..1 (0 with no hold time). */
+const holdShare = (helps: Helps, left: number) => (helps.tractionHoldSeconds > 0 ? clamp01(left / helps.tractionHoldSeconds) : 0);
+
+/** Where the stability help starts, radians of the rear axle's slip. A Tuning kept from before the key (a Recording's) went by spinGuardDeg. */
+const stabilityFrom = (helps: Helps) => (helps.stabilityDeg ?? helps.spinGuardDeg) * DEG;
+
+/**
+ * The slip the spin guard goes by. Body slip, for a car that drifts; with the stability help at work, the rear
+ * axle's own slip, so a slow tight turn (13 to 22 degrees of body slip by geometry alone, the rears
+ * gripping) is not taken for a slide and the help can bite early, at a few degrees.
+ */
+const guardSlip = (helps: Helps, seen: Seen, freed: number) => (steady(helps, freed) ? seen.rearTravel : seen.bodySlip);
+
+/**
+ * The spin guard: how much of the Player's steer and throttle it takes over, 0..1. In a slide, past
+ * spinGuardDeg of body slip. With the stability help at work, all of `stability` by a little past
+ * stabilityDeg of the rear axle's slip.
+ */
+const spinGuard = (helps: Helps, seen: Seen, gear: number, freed: number) => {
+  if (gear < 1 || seen.speed <= helps.fromSpeed || rollingBack(helps, seen)) return 0;
+  if (steady(helps, freed)) return Math.min(1, helps.stability) * clamp01((Math.abs(seen.rearTravel) - stabilityFrom(helps)) / GUARD_RAMP);
   return helps.spinGuard * clamp01((Math.abs(seen.bodySlip) - helps.spinGuardDeg * DEG) / GUARD_RAMP);
 };
 
-/** The wheelspin limit: the most throttle the Driver lets through as the rears spin faster than the road; 1 or more is off. */
-const wheelspinCap = (helps: Helps, seen: Seen, loose: number) =>
-  helps.wheelspinLimit >= 1 || loose > 0 ? 1 : clamp01(1 - (seen.rearSpin - helps.wheelspinLimit) / WHEELSPIN_BAND);
+/**
+ * The wheelspin limit: the most throttle the Driver lets through as the rears spin faster than the road; 1 or more
+ * is off. Off while the rears are loose. It goes by the slower rear (`see`), so on an open diff the inner one still
+ * spinning down as a slide ends does not shut a held Throttle (the cars session's sweep, 2026-12-11).
+ */
+const wheelspinCap = (helps: Helps, seen: Seen, loose: number) => {
+  if (helps.wheelspinLimit >= 1 || rollingBack(helps, seen)) return 1;
+  return loose > 0 ? 1 : clamp01(1 - (seen.rearSpin - helps.wheelspinLimit) / WHEELSPIN_BAND);
+};
+
+/**
+ * A Held turn (decision 0027). A tap of a Steer button turns the car on grip; kept held at speed, with the Throttle
+ * down, the Driver lets the back step out to `deg` and holds it there, so holding turns the car more than its
+ * front tyres alone can (Gabriel, 2026-12-12: "if you hold it, it like turns more"). It starts with a throw: the
+ * fronts turn well in and bite `throwGrip` times as hard while the rears let go, until the back is out ("yanked the
+ * steering to one side the tires would turn more and throw the car out"). Then it holds the angle with the
+ * rears' grip and keeps the fronts at their best slip, which past a few degrees is counter-steer. Let go, or the
+ * Brake, the Throttle lifted or the other button, and the same hold brings it back in line. In a slide the
+ * Player started (`freed`) it takes over while the button is held the way the car already turns, so the car goes round
+ * tighter and not only its nose ("have it turning further whale your drifting as well"); steered out of it, or not at all,
+ * the slide is theirs.
+ */
+const heldTurn = (was: Driven, d: Tuning["driver"], car: Tuning["car"], c: Controls, seen: Seen, gear: number, steerHeld: number, h: number) => {
+  const t = d.heldTurn;
+  const none = { turn: 0, holding: false, steer: 0, frontGrip: 1, rearGrip: 1 };
+  // A Tuning kept from before the key (a Recording's) has none.
+  if (!t || t.deg === 0 || gear < 1 || c.clutchKick || c.handbrake > 0 || seen.forward < car.tyre.clampSpeed) return none;
+  const side = Math.sign(c.steer);
+  const fast = clamp01((seen.speed - t.fromSpeed) / (t.fullSpeed - t.fromSpeed));
+  const want = steerHeld >= t.afterSeconds && c.throttle > 0 && c.brake === 0 ? side * fast : 0;
+  // In a slide the Player let loose, only a button held the way it already turns takes it up.
+  if (was.freed > 0 && !was.holding && (want === 0 || -seen.bodySlip * side < HELD_IN_LINE)) return none;
+  const turn = toward(was.turn, want, h / (Math.abs(want) > Math.abs(was.turn) && want * was.turn >= 0 ? t.buildSeconds : HELD_OUT_SECONDS));
+  const holding = turn !== 0 || (was.holding && Math.abs(seen.bodySlip) > HELD_IN_LINE);
+  if (!holding) return none;
+  // Everything below is measured the way the car turns: + is the back out on the outside of the turn.
+  const way = Math.sign(turn) || -Math.sign(seen.bodySlip);
+  const out = -seen.bodySlip * way;
+  const swing = (Math.abs(turn) * t.deg * DEG - out) * HELD_PER_RADIAN + seen.slipRate * way * HELD_PER_SWING;
+  // How much of the throw is still to come: all of it with the back in line, none once it is out, or will be in a moment at the rate it swings.
+  const thrown = side === way ? Math.abs(turn) * clamp01(1 - (out - seen.slipRate * way * HELD_THROW_AHEAD) / (t.deg * DEG)) : 0;
+  // The fronts turned well in for the throw, then at their best slip, less as the back comes too far. Let go, they still pull a little, so the car goes
+  // on round to where its nose points instead of the nose swinging back to where the car was going; but not while the back is still swinging out, let go mid-throw.
+  const ask = side === way ? Math.min(1 + (HELD_THROW_STEER - 1) * thrown, Math.max(0, 1 + swing)) : side === 0 ? HELD_LET_GO * clamp01(1 + seen.slipRate * way) : 0;
+  const bite = 1 + (t.grip - 1) * Math.max(Math.abs(turn), clamp01(out / (t.deg * DEG)));
+  // With the back still out the other way, from the last turn, the rears grip to bring it through straight, and only then let go:
+  // let go too soon nothing pulled it in, and at 50 km/h a half-second flick put it 77 degrees out.
+  const rears = Math.min(HELD_MOST_GRIP, Math.max(HELD_LEAST_GRIP, d.helps.roadRearGrip - swing));
+  const angle = seen.frontTravel * way + ask * car.steerGripDeg * DEG;
+  return {
+    turn,
+    holding,
+    steer: way * (angle > 0 ? ask : Math.max(-1, angle / (car.steerLockDeg * DEG))),
+    frontGrip: bite * (1 + (t.throwGrip - 1) * thrown),
+    rearGrip: bite * (rears + (HELD_MOST_GRIP - rears) * clamp01(-out / HELD_ACROSS)),
+  };
+};
 
 /**
  * The Driver between the Player's buttons and the car. It winds the wheel and eases the pedals; works
@@ -67,15 +175,17 @@ const wheelspinCap = (helps: Helps, seen: Seen, loose: number) =>
  * shift, blipping the throttle to match the revs, and for the Handbrake; and comes back in over a moment),
  * but for the Clutch kick, which is the Player's; chooses gears by the road's speed,
  * never by wheelspin, unless the Player has Manual gears; puts it in reverse when Brake is held at a
- * standstill; and does the Line lock for a Burnout. Its helps (decision 0005) act only at the edge:
+ * standstill; and does the Line lock for a Burnout, and the front brakes of a circle Burnout. Its helps (decision 0005) act only at the edge:
  * self-aligning steer when the Player lets go in a slide, the spin guard past spinGuardDeg of body
- * slip, and the wheelspin limit.
+ * slip, and the wheelspin limit. A road car's stability help catches a slide the Player did not ask for.
  */
 export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning["car"], engine: Engine, seen: Seen, h: number): Driven => {
   const rpm = seen.engineSpin * RPM;
   const stopped = seen.speed < car.crawlSpeed;
   // The revs the road turns the engine to in a gear, whatever the rear wheels are doing.
   const roadRpm = (g: number) => (Math.abs(seen.forward) / car.wheelRadius) * Math.abs(ratio(car.gearbox, g)) * RPM;
+  // The car's top gear: a gearbox has as many as its ratios, four in one car and six in another.
+  const top = car.gearbox.ratios.length;
   let gear = was.gear;
   let shiftLeft = Math.max(0, was.shiftLeft - h);
   let sinceShift = was.sinceShift + h;
@@ -90,17 +200,22 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // which only revs the engine: it never brakes in the Driver's reverse, changes gear or holds a Line lock.
   // Those read the Throttle pressed for itself.
   const pressed = c.clutchKick || c.handbrake > 0.5 ? 0 : c.throttle;
-  const lineLock = gear >= 1 && stopped && pressed > 0.5 && c.brake > 0.5;
+  // A car with no Burnout (burnoutRpm 0) has no Line lock: both held at a standstill, the Brake override holds it.
+  const burnout = d.burnoutRpm > 0 && gear >= 1 && pressed > 0.5 && c.brake > 0.5;
+  // With a Steer button held too, in first and slowly, a circle Burnout: the fronts are let roll a little, steered,
+  // and the spinning rears swing the car round its nose (Gabriel, 2026-12-12: "one of those circle burnouts").
+  const circling = burnout && gear === 1 && c.steer !== 0 && seen.speed < 2 * d.burnoutCircleSpeed;
+  const lineLock = burnout && stopped && !circling;
 
   if (c.manualGears) {
     // The Player's gear: reverse only from first at a standstill, never a downshift the road would over-rev.
-    if (c.shiftUp && !was.upHeld) shift(gear < 0 ? (stopped ? 1 : gear) : Math.min(6, gear + 1));
+    if (c.shiftUp && !was.upHeld) shift(gear < 0 ? (stopped ? 1 : gear) : Math.min(top, gear + 1));
     if (c.shiftDown && !was.downHeld) {
       if (gear > 1 && roadRpm(gear - 1) <= engine.redlineRpm * 1.02) shift(gear - 1);
       else if (gear === 1 && stopped) shift(-1);
     }
-  } else if (gear >= 1 && shiftLeft === 0 && sinceShift >= d.settleSeconds && !lineLock && c.handbrake < 0.5) {
-    if (gear < 6 && roadRpm(gear) > d.upshiftRpm) shift(gear + 1);
+  } else if (gear >= 1 && shiftLeft === 0 && sinceShift >= d.settleSeconds && !lineLock && !circling && c.handbrake < 0.5) {
+    if (gear < top && roadRpm(gear) > d.upshiftRpm) shift(gear + 1);
     else if (gear > 1 && roadRpm(gear) < d.downshiftRpm && roadRpm(gear - 1) < d.upshiftRpm) shift(gear - 1);
   }
 
@@ -115,7 +230,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // In the Driver's reverse the Brake button drives backwards and Throttle brakes; in Manual, the pedals stay as they are.
   const swapped = gear < 0 && !c.manualGears;
   // Past the spin guard's angle it eases the throttle and steers toward the slide, on the Player's inputs.
-  const guard = spinGuard(d.helps, seen, gear);
+  const guard = spinGuard(d.helps, seen, gear, was.freed);
   // The Clutch kick button holds full throttle itself: the thumb has left Throttle to press it. In the
   // Driver's reverse it does nothing, since there Throttle is the brake and a snap would dump redline into reverse.
   const kick = c.clutchKick && !swapped;
@@ -154,10 +269,24 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // Driving on grip, the Brake shuts the Throttle, as a road car's brake override does: on the phone the
   // Throttle thumb stays down while the other brakes, and the engine pushed against the brakes so the car
   // hardly slowed (Gabriel's recording, 2026-12-03: 0.2 g). Once the rears are loose it is the Player's
-  // again, to brake against the Throttle in a Drift; and never in the Line lock, which is both held.
-  const override = d.helps.wheelspinLimit >= 1 || was.loose > 0 || lineLock || kick || c.handbrake > 0.5 ? 0 : clamp01(wantBrake);
+  // again, to brake against the Throttle in a Drift; and never in a Burnout, which is both held.
+  // A road car's (helps.overrideAt): the Throttle is all shut by that much Brake, its lightest band, and in a
+  // slide too: at a share of the Brake, a Low Brake never stopped a car whose Throttle thumb stayed down. It is
+  // its own, so it holds with the wheelspin limit off (the Test drives page can).
+  const brakeOverride = () => {
+    if (lineLock || circling || kick || c.handbrake > 0.5) return 0;
+    if (d.helps.overrideAt > 0) return clamp01(wantBrake / d.helps.overrideAt);
+    return d.helps.wheelspinLimit >= 1 || was.loose > 0 ? 0 : clamp01(wantBrake);
+  };
+  const override = brakeOverride();
+  const side = Math.sign(c.steer);
+  const steerHeld = side !== 0 && side === was.steerSide ? was.steerHeld + h : 0;
+  const turned = heldTurn(was, d, car, c, seen, gear, steerHeld, h);
   const wantThrottle = (kick || c.handbrake > 0.5 ? free : light ? lowOpen : drivePedal) * (1 - guard) * (1 - override);
-  const steerIn = c.steer + (Math.sign(seen.bodySlip) - c.steer) * guard;
+  const steerIn = c.steer + (Math.sign(guardSlip(d.helps, seen, was.freed)) - c.steer) * guard;
+
+  // Circling, the Driver works the front brakes: off at burnoutCircleSpeed, full at twice it, so the car neither stops nor drives away.
+  const brakeTo = lineLock ? 1 : circling ? clamp01(seen.speed / d.burnoutCircleSpeed - 1) : wantBrake;
 
   const pedal = (from: number, to: number) => toward(from, to, (to > from ? d.pedalInPerSecond : d.pedalOutPerSecond) * h);
   // Let go, the wheel goes where self-aligning steer puts it. Back toward centre, or toward the side
@@ -166,10 +295,10 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // is often off the wheel as it is, so the wheel goes back to centre (Gabriel's recording, 2026-12-08: the
   // fronts counter-steered 30° against the swing, "it should be spinning out my back end").
   const align = c.handbrake > 0.5 ? { to: 0, rate: 1 } : selfAlign(d.helps, car, seen);
-  const steerTo = steerIn === 0 ? align.to : steerIn;
+  const steerTo = turned.holding ? turned.steer : steerIn === 0 ? align.to : steerIn;
   const slide = slideOf(car, seen);
   const fast = steerIn === 0 || Math.sign(steerIn) !== Math.sign(was.steer) || (slide !== 0 && Math.sign(steerTo - was.steer) === slide);
-  const steerRate = steerIn === 0 ? d.steerReturnPerSecond * align.rate : fast ? d.steerReturnPerSecond : d.steerWindPerSecond;
+  const steerRate = turned.holding ? d.steerReturnPerSecond : steerIn === 0 ? d.steerReturnPerSecond * align.rate : fast ? d.steerReturnPerSecond : d.steerWindPerSecond;
   const shifting = shiftLeft > 0;
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully. For a Burnout
@@ -202,7 +331,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // with no jolt; or to idle, where the road turns the engine slower than it idles and they fall no further;
   // or until the pedal that drives is pressed (Brake, once the Driver has put it in reverse).
   const settling = !kick && drivePedal === 0 && (letGo || was.settling) && rpm > Math.max(roadRpm(gear), engine.idleRpm) + d.blipRpm;
-  const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock ? dump : bite;
+  const target = kick || settling || shifting || c.handbrake > 0.5 || gear === 0 ? 0 : lineLock || (circling && stopped) ? dump : bite;
   const snapping = !kick && ((letGo && c.throttle > 0) || (was.snapping && was.clutch < target));
   // The snap's rate follows the Throttle on a curve: Low about 5 a second (a fifth of a second to come in),
   // Mid about 12, High kickInPerSecond. Low was 12: "see if it can release slower" (Gabriel, 2026-12-03).
@@ -213,33 +342,46 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // A Feint is the wheel swung across after only a moment on the other side; a correction out of a
   // held bend is not one. A slide counts only rolling forward faster than the tyres' slip floor, where
   // body slip means a slide and not a reverse or a crawl.
-  const side = Math.sign(c.steer);
-  const feint = side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
-  const sliding = seen.forward > car.tyre.clampSpeed && Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
+  // Nor is turning back out of a Held turn, or any swing at a speed where the other button held is one: the Driver throws
+  // the back out and catches it, where a Feint with the button kept held went right round.
+  const throws = was.holding || (c.throttle > 0 && d.heldTurn?.deg > 0 && seen.speed > d.heldTurn.fullSpeed);
+  const feint = !throws && d.helps.feintSeconds > 0 && side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
+  const sliding = !turned.holding && seen.forward > car.tyre.clampSpeed && Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
   // Once loose, the rears stay lit while Throttle holds them spinning, however far round the car swings:
   // a donut goes past sideways, where body slip no longer counts as a slide (Gabriel's recording, 2026-12-02).
   const lit = was.loose > 0 && gear >= 1 && c.throttle > 0.5 && seen.rearSpin > d.helps.wheelspinLimit;
-  const breaking = kick || snapping || feint || c.handbrake > 0.5 || lineLock || sliding || lit;
+  // With the stability help, a slide the Player started is theirs for as long as the rears slide past where the
+  // help would have caught them, and it comes back a moment after they grip again.
+  const rearsSliding = Math.abs(seen.rearTravel) > stabilityFrom(d.helps);
+  // Over the ground, not forwards: a car fully sideways at 50 km/h goes forwards slower than the slip floor, and the
+  // help came back at full strength in the slide and wound the wheel against the held button (the cars session, 2026-12-11).
+  const held = hasStability(d.helps) && was.freed > 0 && seen.speed > car.tyre.clampSpeed && rearsSliding;
+  // What the Player does to let the rears loose, or keeps doing; a slide alone counts only for `loose`, below.
+  const asked = kick || snapping || feint || c.handbrake > 0.5 || lineLock || circling || lit || held;
+  const breaking = asked || sliding;
   const loose = breaking ? d.helps.tractionHoldSeconds : Math.max(0, was.loose - h);
   // Road grip comes off only for what the Player does: a Clutch kick, the Handbrake, a Feint, the Line
   // lock, or Throttle lighting up the rears (a donut on Throttle alone, Gabriel's recording of 2026-12-02).
   // A slide alone keeps it, so a car pushed a little too far is caught, not snapped into a spin; a slide
   // the Player started keeps it off for as long as it lasts.
-  const freeing = kick || snapping || feint || c.handbrake > 0.5 || lineLock || lit || (sliding && was.freed > 0);
+  const freeing = asked || (sliding && was.freed > 0);
   const freed = freeing ? d.helps.tractionHoldSeconds : Math.max(0, was.freed - h);
 
   return {
     steer: toward(was.steer, steerTo, steerRate * h),
     // Mid-shift, the clutch out, it blips the throttle to bring the revs up to the new gear's, so the
     // clutch bites without the engine dragging the rear wheels: a downshift under braking stays straight.
-    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : Math.min(pedal(was.throttle, wantThrottle), lineLock ? 1 : wheelspinCap(d.helps, seen, loose)),
-    brake: pedal(was.brake, lineLock ? 1 : wantBrake),
+    // In a Held turn the wheelspin limit is off: it starved the Throttle and the Drift bogged down to a crawl.
+    throttle: shifting ? clamp01((roadRpm(gear) - rpm) / d.blipRpm) : Math.min(pedal(was.throttle, wantThrottle), lineLock || turned.turn !== 0 ? 1 : wheelspinCap(d.helps, seen, loose)),
+    brake: pedal(was.brake, brakeTo),
     handbrake: c.handbrake,
     gear,
     clutch,
     lineLock,
     // Road grip, the rears held in line until the Player lets them loose; it comes back as `freed` runs out, never at a jump.
-    rearGrip: d.helps.wheelspinLimit >= 1 ? 1 : 1 + (d.helps.roadRearGrip - 1) * clamp01(1 - freed / d.helps.tractionHoldSeconds),
+    // A drift car's comes off with the wheelspin limit; a road car's stays when the Test drives page turns it off.
+    frontGrip: turned.frontGrip,
+    rearGrip: turned.holding ? turned.rearGrip : d.helps.wheelspinLimit >= 1 && !hasStability(d.helps) ? 1 : 1 + (d.helps.roadRearGrip - 1) * (1 - holdShare(d.helps, freed)),
     shiftLeft,
     sinceShift,
     stillFor,
@@ -253,15 +395,19 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     loose,
     freed,
     steerSide: side || was.steerSide,
+    steerHeld,
+    turn: turned.turn,
+    holding: turned.holding,
     sideAge: side !== 0 && side !== was.steerSide ? 0 : was.sideAge + h,
   };
 };
 
-/** The gear a car starts in at a speed: the lowest that keeps the revs under the upshift point. */
+/** The gear a car starts in at a speed: the lowest that keeps the revs under the upshift point, or its top gear if none does. */
 export const startingGear = (car: Tuning["car"], d: Tuning["driver"], speed: number) => {
-  for (let gear = 1; gear <= 6; gear++) {
+  const top = car.gearbox.ratios.length;
+  for (let gear = 1; gear <= top; gear++) {
     const rpm = (speed / car.wheelRadius) * ratio(car.gearbox, gear) * RPM;
     if (rpm <= d.upshiftRpm) return gear;
   }
-  return 6;
+  return top;
 };

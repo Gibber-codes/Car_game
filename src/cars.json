@@ -1,0 +1,125 @@
+{
+  "note": "The cars. The game starts in the one \"start\" names, the Muscle car (Gabriel, 2026-12-11); `/?car=road` starts in another. The first, the Road car, is src/tuning.json's car exactly and says no numbers here. Each of the others says only what makes it itself: its own car and driver numbers, laid over the saved drift car, src/cars/drift-car.json (src/parts/car/cars.ts), so tuning the Road car never shifts them. A key that is not in that Tuning's car or driver is refused. Only the Coupé and the Muscle car drift by themselves. The Hatchback and the Pickup are ordinary cars (the Muscle car was one until 2026-12-11, when it became a drift car) (Gabriel, 2026-12-10: \"regular cars still drift\", and then \"I didn't want drifting to be completely removed\"): they never slide by themselves, and they do slide, the way steered, when the Player asks with the Handbrake or a Clutch kick. So each also says what keeps a car in line until then: no Feint (feintSeconds 0), no Line lock (burnoutRpm 0), the stability help (stability, stabilityDeg), the Brake override (overrideAt), a Steer button that eases in (steerGripEase) and the rears' Anti-lock (absRearSlip). Once the Player lets the rears loose the stability help stands aside and the slide is theirs: these cars have no spin guard (spinGuard 0). At 1 from 3 degrees it wound the wheel hard against a held Steer button and shut the Throttle (\"I'm holding down left and when I try to slide I go the other way\"), and any guard short of that only holds the wheel from lining up when the thumbs are lifted; with none, a wheel let go self-aligns and the car gathers itself up. On grip the rears of both hold twice what the fronts do (tyre.rearGrip times roadRearGrip, 2 as the Road car's is): at 1.5 a weave of the Steer buttons built into a slide from 115 km/h in the Hatchback, and at 1.6 from 145 km/h in the Pickup; at 2 none does, up to 160 km/h. Let loose they have only their own tyres (1.45 and 1.4), each a little above the least that still brings the car back, forwards, when every thumb is lifted after a one-second pull at 80 km/h or the other Steer button is held: about 0.05 less and it goes round backwards. That is also why a Clutch kick does so little in these two: let loose, their rears still hold more than their engines can break. The rears stay loose for two seconds after the last of a slide, where the Coupé's stay one (tractionHoldSeconds): side on, a car goes forwards too slowly for the Driver to count it as sliding, and at one second the stability help was back with the car still doing 40 km/h sideways and wound the wheel against a held Steer button. Held through a whole second's pull with Steer and the Throttle still down, each still goes round past sideways from 55 km/h up: a Handbrake turn. Every number is a first guess, to be tuned by feel on a phone.",
+  "start": "muscle",
+  "cars": [
+    {
+      "id": "road",
+      "name": "Road car",
+      "note": "The plain one, the car the game started in until 2026-12-11: tuning.json's car exactly. Its numbers are there, never here.",
+      "look": { "body": "coupe", "paint": "#e9e7e1" }
+    },
+    {
+      "id": "coupe",
+      "name": "Coupé",
+      "note": "The first drift car (the Muscle car is the other): it says nothing, so it is the saved drift car exactly. A Feint or a Clutch kick lets its rears loose, the Handbrake sends it sideways, Brake and Throttle at a standstill is a Burnout.",
+      "look": { "body": "coupe", "paint": "#d9452b" }
+    },
+    {
+      "id": "hatch",
+      "name": "Hatchback",
+      "note": "An ordinary car, the small one: light, a small engine that needs its revs, an open diff, its weight on its nose. Slow and tidy: about 12 s to 100 km/h, 0.9 g in a bend, and it never slides by itself. Pull the Handbrake with Steer held and its back is out the soonest of the three, some 40 degrees for half a second's pull and 60 to 85 for a second's; its 1.6 cannot hold a slide, so with the Throttle down it is back in line within two or three seconds, and a Clutch kick is only a jolt (a small step out at a crawl in first).",
+      "look": { "body": "hatch", "paint": "#3d7dd8" },
+      "car": {
+        "mass": 1050,
+        "yawInertia": 1800,
+        "wheelbase": 2.45,
+        "frontWeight": 0.6,
+        "trackWidth": 1.45,
+        "cgHeight": 0.52,
+        "wheelRadius": 0.29,
+        "wheelInertia": 0.9,
+        "steerLockDeg": 40,
+        "steerSpeedDeg": 280,
+        "steerGripEase": 1,
+        "brakeNm": 2400,
+        "brakeBias": 0.8,
+        "absRearSlip": 0.07,
+        "handbrakeNm": 1200,
+        "engine": "1.6_NA_4cyl",
+        "gearbox": { "ratios": [3.45, 2.05, 1.45, 1.1, 0.88], "finalDrive": 4.6 },
+        "clutchNm": 220,
+        "diff": "open",
+        "airDrag": 0.36,
+        "tyre": { "grip": 0.95, "rearGrip": 1.45 }
+      },
+      "driver": {
+        "clutchOffRpm": 1300,
+        "biteRpm": 4200,
+        "upshiftRpm": 7100,
+        "downshiftRpm": 3800,
+        "launchRpm": 3800,
+        "lowRevCap": 6000,
+        "burnoutRpm": 0,
+        "helps": {
+          "spinGuard": 0,
+          "tractionOffDeg": 90,
+          "tractionHoldSeconds": 2,
+          "roadRearGrip": 1.379,
+          "feintSeconds": 0,
+          "stability": 1,
+          "stabilityDeg": 6,
+          "overrideAt": 0.3
+        }
+      }
+    },
+    {
+      "id": "muscle",
+      "name": "Muscle car",
+      "note": "The car the game starts in (\"start\", above), and a drift car: the Coupé's physics, the saved drift car exactly, locked diff and all, on a shorter wheelbase, like a Miata's (Gabriel, 2026-12-11: \"make it a little bit shorter, like a Miata, and give it a locked rear differential. Make it like the first car\"). 2.3 m between the axles where the Coupé has 2.5, so its body is 3.9 m long, and its yaw inertia smaller with the length squared, so it turns in and comes round a little quicker. Since 2026-12-12 its steering is tap and hold (decision 0027): a Steer button winds on gradually (steerWindPerSecond, steerGripEase), so a tap under 0.2 s is a small turn on grip, and held longer above about 35 km/h with the Throttle down the fronts turn well in, the back is thrown out at once and it is held at about 30 degrees (heldTurn); in a Drift begun with the Handbrake or a Clutch kick too. Every other number it does not say is the drift car's, to be worked from: the Test drives page tunes this car and saves what is changed here.",
+      "look": { "body": "muscle", "paint": "#f2b632" },
+      "car": { "wheelbase": 2.3, "yawInertia": 2120, "steerGripEase": 1 },
+      "driver": {
+        "steerWindPerSecond": 2.5,
+        "heldTurn": { "deg": 30 }
+      }
+    },
+    {
+      "id": "pickup",
+      "name": "Pickup",
+      "note": "An ordinary car, the big one: tall, long and heavy, a lazy straight six that changes up early. It leans, turns in slowly and runs wide at the front before its tail ever moves by itself. On the Handbrake its back is the slowest of the three to swing out and, let go, the slowest to come back in line; its six holds a slide on the Throttle, and a Clutch kick breaks the rears loose only from a crawl. Its wheelspin limit is 0.15 for its locked diff.",
+      "look": { "body": "pickup", "paint": "#4f8a4c", "lean": 1.6 },
+      "car": {
+        "mass": 1900,
+        "yawInertia": 5700,
+        "wheelbase": 3.2,
+        "frontWeight": 0.6,
+        "trackWidth": 1.65,
+        "cgHeight": 0.72,
+        "wheelRadius": 0.38,
+        "wheelInertia": 2,
+        "steerLockDeg": 42,
+        "steerSpeedDeg": 200,
+        "steerGripEase": 1,
+        "brakeNm": 4900,
+        "brakeBias": 0.78,
+        "absRearSlip": 0.07,
+        "handbrakeNm": 2000,
+        "engine": "4.0_I6",
+        "gearbox": { "ratios": [3.8, 2.2, 1.45, 1.05, 0.8], "reverse": -3.6, "finalDrive": 4.1 },
+        "clutchNm": 520,
+        "airDrag": 0.55,
+        "tyre": { "grip": 0.95, "rearGrip": 1.4 }
+      },
+      "driver": {
+        "clutchOffRpm": 1000,
+        "biteRpm": 2200,
+        "upshiftRpm": 4800,
+        "downshiftRpm": 1700,
+        "launchRpm": 1800,
+        "lowRevCap": 3600,
+        "burnoutRpm": 0,
+        "helps": {
+          "spinGuard": 0,
+          "wheelspinLimit": 0.15,
+          "tractionOffDeg": 90,
+          "tractionHoldSeconds": 2,
+          "roadRearGrip": 1.429,
+          "feintSeconds": 0,
+          "stability": 1,
+          "stabilityDeg": 6,
+          "overrideAt": 0.3
+        }
+      }
+    }
+  ]
+}

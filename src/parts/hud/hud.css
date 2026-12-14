@@ -17,8 +17,9 @@
   font-size: 12px; color: rgba(255, 255, 255, .7); }
 .area.down { filter: none; box-shadow: inset 0 0 0 999px rgba(255, 255, 255, .08); }
 .steer { font-size: 26px; }
-/* Throttle and Brake in three bands, the hardest on top, split by dotted lines; lit up to the thumb's band (controls.ts). */
-.throttle, .brake { display: flex; flex-direction: column; place-items: stretch; }
+/* The Brake in three bands, the hardest on top, split by dotted lines; lit up to the thumb's band (controls.ts).
+   The Throttle is one plain button, filled whole while it is held. */
+.brake { display: flex; flex-direction: column; place-items: stretch; }
 .band { flex: 1; min-height: 0; box-sizing: border-box; display: grid; place-content: center; text-align: center; line-height: 1.1; }
 .band + .band { border-top: 2px dotted rgba(255, 255, 255, .3); }
 .band small { display: block; font-size: 10px; opacity: .7; }
@@ -27,6 +28,34 @@
 /* Two bars, drawn, so every phone shows the same pause sign. */
 .pause-btn { border-radius: 12px; }
 .pause-btn::before { content: ""; width: 14px; height: 18px; box-sizing: border-box; border: solid #fff; border-width: 0 5px; }
+/*
+ * The hop button (hop.ts): Get out, or Get in with the car's name under it; dimmed while it can do nothing
+ * yet (going too fast to get out). Its words wrap, so "Stop to get out" fits a thumb-wide button.
+ */
+.hop-btn { border-radius: 12px; align-content: center; padding: 2px 4px; font: 700 12px/1.1 system-ui, sans-serif; text-align: center; }
+.hop-btn small { font-size: 10px; font-weight: 500; opacity: .85; }
+.hop-btn small:empty { display: none; }
+.hop-btn.dim { opacity: .55; }
+/* On foot (hud.ts's onFoot) nothing of the car is shown: the Pads, the speed and gear, the revs, the pedals' guide and the Drift meter. */
+.on-foot .gauges, .on-foot .rev-arc, .on-foot .pedals, .on-foot .drift-meter, .on-foot .pad, .on-foot .area, .on-foot .rulers { display: none; }
+/* On foot, first person (foot.ts): the joystick's half of the screen and the look pad's, under the pause and hop buttons.
+   The joystick's ring rests at the bottom corner and comes to the thumb that touches its half. */
+.foot { display: none; }
+.on-foot .foot { display: block; }
+.stick-zone, .look-zone { position: fixed; top: 0; bottom: 0; width: 50%; touch-action: none; }
+.stick-zone { left: 0; }
+.look-zone { right: 0; }
+.mirror .stick-zone { left: auto; right: 0; }
+.mirror .look-zone { right: auto; left: 0; }
+.stick { position: absolute; left: calc(var(--safe-l) + 110px); top: calc(100% - var(--safe-b) - 110px); width: 112px; height: 112px;
+  margin: -56px 0 0 -56px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); background: rgba(15, 17, 22, .25); pointer-events: none; }
+.mirror .stick { left: calc(100% - var(--safe-r) - 110px); }
+.stick.held { border-color: rgba(255, 255, 255, .6); }
+.knob { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; border-radius: 50%;
+  background: rgba(255, 255, 255, .45); transform: translate(var(--kx, 0px), var(--ky, 0px)); }
+.look-hint { position: absolute; right: calc(var(--safe-r) + 28px); bottom: calc(var(--safe-b) + 28px); font: 600 12px system-ui, sans-serif;
+  color: rgba(255, 255, 255, .55); text-shadow: 0 1px 3px #000; pointer-events: none; }
+.mirror .look-hint { right: auto; left: calc(var(--safe-l) + 28px); }
 /* The pause menu: the Settings sheet's look, its buttons a column a thumb can reach. */
 .pause-menu h2 { margin: 0; font: 700 18px system-ui, sans-serif; text-align: center; }
 .pause-menu button { min-height: 44px; }
@@ -86,7 +115,9 @@
 .install-ask [hidden] { display: none; }
 .sheet button.quiet { background: transparent; color: #cfd6e4; }
 /* How to play: text to read, so it scrolls on a short phone screen. */
-.how-to-play > div { max-width: min(560px, 92vw); max-height: 90vh; overflow-y: auto; gap: 8px; font-size: 14px; line-height: 1.4; }
+.how-to-play > div { max-width: min(560px, 92vw); max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; gap: 8px; font-size: 14px; line-height: 1.4; }
+/* The page stops every touch gesture (index.html, body *): the sheet and all in it take a finger's scroll back, or its foot is out of reach. */
+.how-to-play > div, .how-to-play > div * { touch-action: pan-y; }
 .how-to-play h2, .how-to-play h3, .how-to-play p, .how-to-play ul { margin: 0; }
 .how-to-play h3 { font-size: 15px; margin-top: 6px; }
 .how-to-play ul { padding-left: 18px; }
@@ -99,9 +130,9 @@
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
 /*
  * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, line between Sections or fill, so the road
- * shows through; only each button's name, faintly (Gabriel, the same day). The bands' lines are marked
+ * shows through; only each button's name, faintly (Gabriel, the same day). The Brake's band lines are marked
  * on the side rulers only. A light under each finger (controls.ts sets --fx, --fy and .lit) shows only on the
- * Section it holds, on the Throttle and the Brake only on its band, so its cut edge shows the line beside
+ * Section it holds, the whole of it; on the Brake only on its band, so its cut edge shows the line beside
  * it; the pedals at the bottom show how far. Last in the sheet, and a step more particular than the
  * Screen layout's dotted lines, so they win.
  */
@@ -110,21 +141,16 @@
 .btn.area.down { box-shadow: none; }
 .band + .band { border-top-color: transparent; }
 /* The names down by the screen's edge, clear of the road ahead: at each button's foot, by the bottom ruler;
-   each band's at its foot. */
+   each of the Brake's bands' at its foot. */
 .btn.area { align-content: end; padding-bottom: 16px; box-sizing: border-box; }
 .btn.area .band { place-content: end center; padding-bottom: 6px; }
-.btn.area.throttle, .btn.area.brake { padding: 0; }
-.btn.area.throttle .band[data-band="low"], .btn.area.brake .band[data-band="low"] { padding-bottom: 16px; }
+.btn.area.brake { padding: 0; }
+.btn.area.brake .band[data-band="low"] { padding-bottom: 16px; }
 .btn.area.lit, .band.lit { background: radial-gradient(70px circle at var(--fx) var(--fy), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
-/* The Clutch kick and the Handbrake beside the Throttle take its bands: lit only on the band the finger is in,
-   behind the button's name (a fixed .btn is its own stacking context). */
-.btn.area.lit.lit-band { background: none; }
-.btn.area.lit.lit-band::before { content: ""; position: absolute; left: 0; right: 0; top: var(--lt); bottom: var(--lb); pointer-events: none; z-index: -1;
-  background: radial-gradient(70px circle at var(--fx) calc(var(--fy) - var(--lt)), rgba(255, 255, 255, .32), rgba(255, 255, 255, .14) 55%, transparent); }
 /*
  * The rulers at the screen's edges (hud.ts, Gabriel 2026-12-03): with the buttons invisible, a faint bar
  * along the bottom under each Pad and up the side beside it, a mark at each of its lines, up the side at
- * the Throttle's and the Brake's band lines too.
+ * the Brake's band lines too.
  */
 .ruler { display: none; pointer-events: none; }
 body:not(.mirror) .ruler.plain, body.mirror .ruler.mirrored { display: contents; }

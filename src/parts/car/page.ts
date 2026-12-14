@@ -1,17 +1,24 @@
 import { WebGLRenderer } from "three";
 import { figure } from "../../design/styles";
-import tuning from "../../tuning.json";
+import { startCar, theCars } from "./cars";
 import { makeCarView } from "./carView";
 
 const m = (v: number) => `${+v.toFixed(2)} m`;
 
-/** The car's section: the game's own model on a turntable, dragged round, steered and rolled. */
+// The cars file saved (by the Test drives page, `tuningSave.ts`, or by hand, which that Save's plugin also
+// announces in place of Vite's own reload): show the cars as they are now.
+import.meta.hot?.on("cars:saved", () => location.reload());
+
+/** The cars' section: each of the game's cars, picked from a row, its own model on a turntable, dragged round, steered and rolled, and its sizes. */
 export const showCar = (root: HTMLElement) => {
   root.innerHTML = `
     <section class="section">
       <div class="section-head">
-        <h3 class="section-title">The car</h3>
-        <p class="section-lede">The game's own model from <code>src/parts/car/model.ts</code>. Drag it round with a finger or the mouse.</p>
+        <h3 class="section-title">The cars</h3>
+        <p class="section-lede">The game's own models from <code>src/parts/car/model.ts</code>, one for each car in <code>src/cars.json</code>. Pick one, and drag it round with a finger or the mouse.</p>
+      </div>
+      <div class="car-picks" data-testid="car-picks">
+        ${theCars.map((c) => `<button type="button" class="primary is-tonal" data-car="${c.id}" aria-pressed="${c.id === startCar}">${c.name}</button>`).join("")}
       </div>
       <div class="car-view" data-testid="car-view"><span class="hint">Drag to turn it round</span></div>
       <div class="knobs">
@@ -38,15 +45,22 @@ export const showCar = (root: HTMLElement) => {
     </section>`;
   const $ = <E extends Element = HTMLElement>(id: string) => root.querySelector<E>(`[data-testid="${id}"]`)!;
 
-  const car = tuning.car;
-  $("car-figures").innerHTML = [
-    figure(m(car.wheelbase), "wheelbase"),
-    figure(m(car.trackWidth), "track"),
-    figure(m(car.wheelRadius), "wheel radius"),
-    figure(`${car.steerLockDeg}°`, "full lock"),
-  ].join("");
+  // The car on the turntable: the one the game starts in, until another is picked.
+  let spec = theCars.find((c) => c.id === startCar)!;
+  const showSizes = () => {
+    const car = spec.tuning.car;
+    $("car-figures").innerHTML = [
+      figure(m(car.wheelbase), "wheelbase"),
+      figure(m(car.trackWidth), "track"),
+      figure(m(car.wheelRadius), "wheel radius"),
+      figure(`${car.steerLockDeg}°`, "full lock"),
+      figure(`${car.mass} kg`, "weight"),
+      figure(String(car.gearbox.ratios.length), "gears"),
+    ].join("");
+  };
+  showSizes();
 
-  const view = makeCarView(car);
+  const view = makeCarView(spec.tuning.car, spec.look);
   const box = $<HTMLDivElement>("car-view");
   const renderer = new WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -82,7 +96,7 @@ export const showCar = (root: HTMLElement) => {
   const showSteer = () => {
     const v = Number(steer.value);
     view.steer(v);
-    const deg = Math.round(Math.abs(v) * car.steerLockDeg);
+    const deg = Math.round(Math.abs(v) * spec.tuning.car.steerLockDeg);
     $("steer-out").textContent = deg === 0 ? "straight" : `${deg}° ${v > 0 ? "left" : "right"}`;
   };
   const showRoll = () => ($("roll-out").textContent = `${roll.value} km/h`);
@@ -92,6 +106,17 @@ export const showCar = (root: HTMLElement) => {
     b.addEventListener("click", () => ((steer.value = b.dataset.steer!), showSteer()));
   for (const b of root.querySelectorAll<HTMLButtonElement>("[data-roll]"))
     b.addEventListener("click", () => ((roll.value = b.dataset.roll!), showRoll()));
+
+  // Picking a car puts it on the turntable, steered as the slider is, with its own sizes under it.
+  const picks = [...root.querySelectorAll<HTMLButtonElement>("[data-car]")];
+  for (const b of picks)
+    b.addEventListener("click", () => {
+      spec = theCars.find((c) => c.id === b.dataset.car)!;
+      for (const other of picks) other.setAttribute("aria-pressed", String(other === b));
+      view.change(spec.tuning.car, spec.look);
+      showSizes();
+      showSteer();
+    });
 
   let last = performance.now();
   renderer.setAnimationLoop((now) => {

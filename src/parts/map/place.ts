@@ -43,6 +43,8 @@ export const CLEAR = 2.5;
 const COLUMN_GAP = 14;
 /** A column's radius, metres. */
 export const COLUMN_RADIUS = 1;
+/** How far above or below the ground a Solid stands on it still stops a car, metres, unless it says its own `high`. */
+export const SOLID_HIGH = 2;
 
 /** Whether a path's stretch from its point i is a bridge's open one: on columns, no bank, the floor running on beneath. */
 export const isOpen = (path: Path, i: number) => {
@@ -56,6 +58,45 @@ export interface Wall {
   y: number;
   rx: number;
   ry: number;
+}
+
+/**
+ * Something solid standing on the ground: a box `length` along its heading `yaw` (radians) and `width`
+ * across it, centred on (x, y), metres. It stands on ground `z` high (0 if left out) and stops whatever is
+ * within `high` of that height (2 m if left out), so a car on a road passing over it is clear. A parked car
+ * and each of the Garage's walls is one.
+ */
+export interface Solid {
+  x: number;
+  y: number;
+  yaw: number;
+  length: number;
+  width: number;
+  z?: number;
+  high?: number;
+}
+
+/** Where one car stands in the Garage: its middle, and the way its nose points, radians. */
+export interface Bay {
+  x: number;
+  y: number;
+  yaw: number;
+}
+
+/**
+ * The Garage: a building open at the front, where the cars not being driven stand, each in a bay. (x, y) is
+ * the middle of its floor and `yaw` the way its open front faces; `width` across the front, `depth` front to
+ * back and `high` to the underside of its roof, metres. `walls` are its back and sides, solid.
+ */
+export interface Garage {
+  x: number;
+  y: number;
+  yaw: number;
+  width: number;
+  depth: number;
+  high: number;
+  bays: Bay[];
+  walls: Solid[];
 }
 
 /** What a tyre stands on. Road includes curbs. */
@@ -74,6 +115,10 @@ export interface Place {
   grass?: Point[][];
   /** Where the car starts and which way it points (radians). */
   spawn: { x: number; y: number; yaw: number };
+  /** Whatever else is solid on the ground: the Garage's walls, the cars standing about. `pastBarrier` answers for them. */
+  solids?: readonly Solid[];
+  /** The Garage, if the place has one. */
+  garage?: Garage;
 }
 
 /** How wide a path's road is at its point `i`, metres. */
@@ -145,8 +190,25 @@ const toOpen = (path: Path, i: number, step: number) => {
   }
   return Infinity;
 };
+// The place each place made by `withSolids` came from. All that is kept for a place (the roads' grid, the
+// patches, the bumpers and their grid, the columns, whether a road is raised) is kept for that first one, as
+// none of it reads the solids: so a place whose parked car has moved has nothing to work out again.
+const origins = new WeakMap<Place, Place>();
+const originOf = (place: Place) => origins.get(place) ?? place;
+
+/**
+ * `place` with these solids on it in place of its own: the same roads, wall and ground, so whatever was
+ * worked out for `place` is kept, however often this is asked (each frame, as a car that stands about is moved).
+ */
+export const withSolids = (place: Place, solids: readonly Solid[]): Place => {
+  const next = { ...place, solids };
+  origins.set(next, originOf(place));
+  return next;
+};
+
 const grids = new WeakMap<Place, Grid>();
-const gridOf = (place: Place): Grid => {
+const gridOf = (from: Place): Grid => {
+  const place = originOf(from);
   let grid = grids.get(place);
   if (grid) return grid;
   grid = new Map();
@@ -190,7 +252,8 @@ export const insideOutline = (outline: Point[], x: number, y: number) => {
 // Each patch with the box round it, so a spot far from every patch costs four comparisons a patch.
 type Patch = { outline: Point[]; x0: number; x1: number; y0: number; y1: number };
 const patches = new WeakMap<Place, Patch[]>();
-const patchesOf = (place: Place) => {
+const patchesOf = (from: Place) => {
+  const place = originOf(from);
   let list = patches.get(place);
   if (list) return list;
   list = (place.grass ?? []).map((outline) => {
@@ -250,7 +313,8 @@ export const onCurb = (place: Place, x: number, y: number, z?: number) => {
 
 // Whether any of a place's roads is raised: most are not, and then the ground is 0 everywhere.
 const raised = new WeakMap<Place, boolean>();
-const isRaised = (place: Place) => {
+const isRaised = (from: Place) => {
+  const place = originOf(from);
   let any = raised.get(place);
   if (any === undefined) raised.set(place, (any = place.paths.some((p) => p.heights?.some((z) => z > 0) || !!p.tilts)));
   return any;
@@ -781,7 +845,8 @@ export const BUMPER_DEPTH = 1.6;
  * 6 m are left out.
  */
 const bumperCache = new WeakMap<Place, Point[][]>();
-export const bumpers = (place: Place): Point[][] => {
+export const bumpers = (from: Place): Point[][] => {
+  const place = originOf(from);
   const cached = bumperCache.get(place);
   if (cached) return cached;
   const out = place.paths.flatMap((path) => {
@@ -821,7 +886,8 @@ export const bumpers = (place: Place): Point[][] => {
 
 type BarrierGrid = Map<string, { a: Point; b: Point }[]>;
 const barrierGrids = new WeakMap<Place, BarrierGrid>();
-const barrierGridOf = (place: Place) => {
+const barrierGridOf = (from: Place) => {
+  const place = originOf(from);
   let grid = barrierGrids.get(place);
   if (grid) return grid;
   grid = new Map();
@@ -832,9 +898,66 @@ const barrierGridOf = (place: Place) => {
 };
 
 /**
+ * How far (x, y) is into one solid, metres, and the way back out, square through a face of it; clear of it,
+ * how far off its nearest face or corner is, negative, and the way from there.
+ *
+ * Inside it, the face is the nearest one. But with `middle`, the middle of whatever is asking (a car's own,
+ * the Player's), and that outside the box, it is the face it came in by: the last one the line from its
+ * middle crosses, and the depth is back to that face. A car's corner a hand inside another car's tail,
+ * right by its flank, is then sent back out of the tail; by the nearest face it was nudged sideways out of
+ * the flank, each front corner its own way, and the car drove on in (3 m into a parked car, 2026-12-10).
+ * Only when that face is within `IN_BY` of the point, though: further than anything sinks in, the point
+ * did not come in that way (the asker is astride the box, its middle past it), and the nearest face it is.
+ */
+/**
+ * The furthest a point can have come into a solid by a face, metres: a wall's give (the Tuning's, 0.45 m)
+ * and a substep's travel. Keep it under half the thinnest solid (the Garage's side walls, 1.2 m), or a
+ * point in the middle of one could be sent out either side.
+ */
+export const IN_BY = 0.6;
+
+export const pastSolid = (s: Solid, x: number, y: number, middle?: Point): { depth: number; nx: number; ny: number } => {
+  const cos = Math.cos(s.yaw), sin = Math.sin(s.yaw);
+  const halfLong = s.length / 2, halfWide = s.width / 2;
+  // Along its length and across it from its middle, and how far inside each pair of faces that is.
+  const along = (x - s.x) * cos + (y - s.y) * sin, across = (y - s.y) * cos - (x - s.x) * sin;
+  const inAlong = halfLong - Math.abs(along), inAcross = halfWide - Math.abs(across);
+  if (inAlong < 0 || inAcross < 0) {
+    // Outside it: clear by how far off its nearest face, or corner, is.
+    const off = Math.hypot(Math.min(inAlong, 0), Math.min(inAcross, 0));
+    const a = (inAlong < 0 ? -inAlong : 0) * Math.sign(along), c = (inAcross < 0 ? -inAcross : 0) * Math.sign(across);
+    return { depth: -off, nx: (a * cos - c * sin) / off, ny: (a * sin + c * cos) / off };
+  }
+  // Inside: out by an end (its front, +1, or its back) or by a side (its left, +1, or its right). The nearest, unless the middle says.
+  let end = along < 0 ? -1 : 1, side = across < 0 ? -1 : 1;
+  const nearest = inAlong <= inAcross;
+  let byEnd = nearest;
+  if (middle) {
+    const fromAlong = (middle[0] - s.x) * cos + (middle[1] - s.y) * sin, fromAcross = (middle[1] - s.y) * cos - (middle[0] - s.x) * sin;
+    // How far along the line from the middle to the point it crosses the ends' face, and the sides': 0 at the middle, 1 at the point; none if the middle is between that pair.
+    const atEnd = Math.abs(fromAlong) > halfLong ? (Math.abs(fromAlong) - halfLong) / Math.abs(fromAlong - along) : -1;
+    const atSide = Math.abs(fromAcross) > halfWide ? (Math.abs(fromAcross) - halfWide) / Math.abs(fromAcross - across) : -1;
+    if (atEnd >= 0 || atSide >= 0) {
+      // The one crossed last is where the line comes into the box.
+      byEnd = atEnd >= atSide;
+      const by = byEnd ? Math.sign(fromAlong) : Math.sign(fromAcross);
+      // Deeper than anything comes in by that face, it came in by another: a car astride a thin wall, its
+      // middle past the wall's end, had a corner a hand inside one side sent out of the far end, the wall's length away.
+      if ((byEnd ? halfLong - by * along : halfWide - by * across) > IN_BY) byEnd = nearest;
+      else if (byEnd) end = by;
+      else side = by;
+    }
+  }
+  return byEnd ? { depth: halfLong - end * along, nx: end * cos, ny: end * sin } : { depth: halfWide - side * across, nx: -side * sin, ny: side * cos };
+};
+
+/**
  * How far (x, y) is into something solid, metres (negative clear of it), and the way back out: the tyre
- * wall past its face, or a bumper within half its depth of its middle line, whichever it is deepest in.
- * With no bumper near, the wall's (minus infinity without a wall).
+ * wall past its face, a bumper within half its depth of its middle line, or one of the place's `solids`
+ * (a box, `pastSolid`: out square through its nearest face, or with `middle` the face it came in by), whichever it is
+ * deepest in. Clear of them all, the nearest's (minus infinity with nothing there). A solid counts for a
+ * caller that gives no height, and for one within the solid's `high` (SOLID_HIGH unless it says) of the
+ * ground it stands on.
  *
  * With `z`, the height the car is at, the raised roads' barriers count too (DSM-42), each only for a car
  * at its height. A car up on a road BARRIER_FROM high or more is held at the road's edge, except where
@@ -860,6 +983,15 @@ export const pastBarrier = (place: Place, x: number, y: number, z?: number, midd
     const depth = BUMPER_DEPTH / 2 - d;
     if (depth > best.depth) best = { depth, nx: d > 1e-9 ? px / d : 0, ny: d > 1e-9 ? py / d : 0 };
   }
+  // Whatever else stands on the ground (the Garage's walls, a parked car), to a caller near the height it stands at.
+  const solids = place.solids;
+  if (solids)
+    for (let i = 0; i < solids.length; i++) {
+      const s = solids[i]!;
+      if (z !== undefined && Math.abs(z - (s.z ?? 0)) > (s.high ?? SOLID_HIGH)) continue;
+      const hit = pastSolid(s, x, y, middle);
+      if (hit.depth > best.depth) best = hit;
+    }
   if (z === undefined || !isRaised(place)) return best;
   // A bridge's columns, to a car beneath it.
   for (const c of columns(place)) {
@@ -935,7 +1067,8 @@ const columnsOf = new WeakMap<Place, Column[]>();
  * The columns under every bridge's open stretches: one under the road's middle every COLUMN_GAP points,
  * and none where a road lies on the floor there, so a road drawn beneath a bridge clears its own way.
  */
-export const columns = (place: Place): Column[] => {
+export const columns = (from: Place): Column[] => {
+  const place = originOf(from);
   let all = columnsOf.get(place);
   if (all) return all;
   all = [];

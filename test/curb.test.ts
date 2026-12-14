@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { onCurb, surfaceAt, type Path, type Place } from "../src/parts/map/place";
 import { meterAtRest, stepMeter } from "../src/parts/car/sim/meter";
-import tuning from "../src/tuning.json";
+import tuning from "../src/cars/drift-car.json";
 
 // A straight concrete road along x, 6 m wide with a half-metre curb each side, and a plain one crossing it.
 const road = (over: Partial<Path>): Path => ({ name: "road", points: [[-50, 0], [50, 0]], closed: false, width: 6, curb: 0.5, grass: 0, surface: "concrete", ...over });

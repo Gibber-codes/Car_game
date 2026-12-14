@@ -21,6 +21,7 @@ import {
   Vector3,
   type Material,
 } from "three";
+import { makeGarage } from "./garageView";
 import { barriers, BUMPER_DEPTH, bumpers, distanceTo, junctionMarks, stretches, type Path, type Place, type Point, type Wall, BANK_RUN, COLUMN_RADIUS, columns, EDGE_LINE_IN, isOpen, roadBelow, SAME_LEVEL, widthAt } from "./place";
 
 // The look of the place: the road, its curbs and paint, the concrete aprons, bumpers and grass, the
@@ -573,7 +574,7 @@ export const makeSky = (sun: Vector3) => {
   return sky;
 };
 
-/** The whole place: grass, concrete, the tyre wall, aprons and bumpers, roads, grass edges, curbs, painted lines and the start line, plus the fog that matches the sky. */
+/** The whole place: grass, concrete, the tyre wall, aprons and bumpers, roads, grass edges, curbs, painted lines, the start line and the Garage if it has one, plus the fog that matches the sky. */
 export const makeTrack = (place: Place) => {
   const group = new Group();
   group.add(makeGrass(place));
@@ -652,5 +653,6 @@ export const makeTrack = (place: Place) => {
   if (yellow.length) group.add(new Mesh(merge(yellow), layer(new MeshLambertMaterial({ color: YELLOW }), 5)));
 
   if (place.paths.length) group.add(makeStartLine(place));
+  if (place.garage) group.add(makeGarage(place.garage));
   return { group, fog: new Fog(HORIZON, 160, 750), horizon: HORIZON };
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { createSim, readSim, stepSim, type Controls } from "../src/parts/car/sim";
+import { createSim, readSim, stepSim, type Controls, type Snapshot } from "../src/parts/car/sim";
 import type { Place } from "../src/parts/map/place";
-import tuning from "../src/tuning.json";
+import tuning from "../src/cars/drift-car.json";
 import { steerAngle, turnWheels } from "../src/parts/car/sim/car";
 import { selfAlign } from "../src/parts/car/sim/driver";
 
@@ -130,6 +130,55 @@ describe("Burnouts", () => {
     expect(Math.hypot(burnout.at(-1)!.position.x, burnout.at(-1)!.position.y)).toBeLessThan(1);
     // The control: Throttle alone drives away.
     expect(record({ throttle: 1 }, 2, 0).at(-1)!.position.x).toBeGreaterThan(3);
+  });
+
+  describe("a circle Burnout: Brake and Throttle in first with a Steer button held", () => {
+    const both = { manualGears: true, throttle: 1, brake: 1 };
+    /** The last three seconds: how fast it turns, degrees a second, and how far the nose's and the tail's axles run from the middle of the circle. */
+    const circling = (run: Snapshot[]) => {
+      const end = run.slice(-360), mean = (of: (s: Snapshot) => number) => end.reduce((sum, s) => sum + of(s), 0) / end.length;
+      const { wheelbase, frontWeight } = tuning.car, x = mean((s) => s.position.x), y = mean((s) => s.position.y);
+      const out = (ahead: number) => mean((s) => Math.hypot(s.position.x + ahead * Math.cos(s.yaw) - x, s.position.y + ahead * Math.sin(s.yaw) - y));
+      const turns = end.map((s) => (s.yawRate * 180) / Math.PI);
+      return { slowest: Math.min(...turns), fastest: Math.max(...turns), nose: out(wheelbase * (1 - frontWeight)), tail: out(-wheelbase * frontWeight), spin: Math.min(...end.map((s) => s.wheels.rearLeft.spin)) };
+    };
+
+    it.each([1, -1])("from a standstill it swings its tail round its nose, steadily, the way steered (%i, +1 left)", (steer) => {
+      // Gabriel, 2026-12-12: "in first gear, I want to be able to hit the gas and the brakes and do a burnout. Like one of those circle burnouts."
+      const run = script(() => ({ ...both, steer }), 12, 0);
+      const { slowest, fastest, nose, tail, spin } = circling(run);
+      const [least, most] = steer > 0 ? [slowest, fastest] : [-fastest, -slowest];
+      expect(least).toBeGreaterThan(80);
+      expect(most - least).toBeLessThan(10);
+      expect(nose).toBeLessThan(1.3);
+      expect(tail).toBeGreaterThan(2 * nose);
+      expect(spin).toBeGreaterThan(40);
+      expect(new Set(run.map((s) => s.engine.gear))).toEqual(new Set([1]));
+      // Round once within six seconds of the thumbs going down.
+      expect(Math.abs(run[6 * 120]!.yaw)).toBeGreaterThan(2 * Math.PI);
+    });
+
+    it("comes out of a straight Burnout when Steer is held, and goes back to it when Steer is let go", () => {
+      const run = script((t) => ({ ...both, steer: t > 2 && t < 7 ? 1 : 0 }), 12, 0);
+      expect(run[2 * 120 - 1]!.engine.lineLock).toBe(true);
+      expect((run[7 * 120 - 1]!.yawRate * 180) / Math.PI).toBeGreaterThan(80);
+      expect(run.at(-1)!.engine.lineLock).toBe(true);
+      expect(run.at(-1)!.speed).toBeLessThan(0.3);
+    });
+
+    it("rolling into it at 25 km/h slows into the same circle; in second, or on the Light Brake, there is none", () => {
+      expect(circling(script((t) => ({ ...both, steer: 1, brake: t > 0.4 ? 1 : 0 }), 12, 25 / 3.6)).slowest).toBeGreaterThan(80);
+      const second = script((t) => ({ ...both, steer: 1, shiftUp: t < 0.1, throttle: t < 0.3 ? 0 : 1 }), 6, 0);
+      expect(second.at(-1)!.engine.gear).toBe(2);
+      expect(Math.max(...second.map((s) => Math.abs(s.yawRate)))).toBeLessThan(0.3);
+      expect(Math.max(...script(() => ({ ...both, steer: 1, brake: 0.3 }), 4, 0).map((s) => Math.abs(s.yawRate)))).toBeLessThan(0.3);
+    });
+
+    it("braking for a bend with the Throttle thumb still down is no Burnout: from 60 km/h the Brake still shuts the Throttle and slows the car", () => {
+      const run = script((t) => ({ manualGears: true, steer: 1, throttle: 1, brake: t > 0.5 ? 1 : 0 }), 1.5, 60 / 3.6);
+      expect(run.at(-1)!.driven.throttle).toBeLessThan(0.05);
+      expect(run[60]!.speed - run.at(-1)!.speed).toBeGreaterThan(5);
+    });
   });
 
   it("with Manual gears in second, a Line lock never stalls the engine", () => {
@@ -733,18 +782,24 @@ describe("the handbrake", () => {
     expect(Math.abs(Math.atan2(end.velocity.left, end.velocity.forward))).toBeGreaterThan(45 * deg);
   });
 
-  it("in a slide the Player let loose, the Brake locks the fronts and they stop steering: the car straightens where lifting spins it", () => {
-    // Gabriel's recording of 2026-12-08: "when the front tires lock up, they lose all their grip and then the
-    // front would kind of slide back to straight". On grip the fronts keep their Anti-lock (decision 0018).
+  it("in a slide the Player let loose, the Brake never locks the fronts: the car goes the way steered, and hands off it still comes straight", () => {
+    // Gabriel, 2026-12-12: "when I hit the brakes, I'm unable to turn. It's like it locks up the tires completely."
+    // They did, on purpose (his recording of 2026-12-08, decision 0018's addendum): now they slip a fifth at most.
     const deg = Math.PI / 180;
-    const slide = (t: number) => (t < 0.6 ? { steer: 1, throttle: 1 } : t < 0.85 ? { steer: 1, handbrake: 1, throttle: 1 } : t < 1.6 ? { steer: -1, throttle: 0.6 } : null);
-    const braked = script((t) => slide(t) ?? { steer: -1, brake: 1 }, 2.8, 18);
-    const lifted = script((t) => slide(t) ?? { steer: -1 }, 2.8, 18);
-    const bodySlip = (s: (typeof braked)[number]) => Math.abs(Math.atan2(s.velocity.left, s.velocity.forward));
-    expect(braked.at(-1)!.wheels.frontLeft.slipRatio).toBeLessThan(-0.9);
-    expect(Math.abs(braked.at(-1)!.yawRate)).toBeLessThan(0.4);
-    expect(bodySlip(braked.at(-1)!)).toBeLessThan(30 * deg);
-    expect(bodySlip(lifted.at(-1)!)).toBeGreaterThan(50 * deg);
+    const kicked = (t: number) => ({ manualGears: true, steer: 1, throttle: t < 0.5 || t >= 0.8 ? 1 : 0, clutchKick: t >= 0.5 && t < 0.8 });
+    for (const throttle of [0, 1]) {
+      const [left, off, right] = [1, 0, -1].map((steer) => script((t) => (t < 1.5 ? kicked(t) : { manualGears: true, steer, brake: 1, throttle }), 2.5, 45 / 3.6)) as [Snapshot[], Snapshot[], Snapshot[]];
+      const turned = (run: Snapshot[]) => (run.at(-1)!.yaw - run[180]!.yaw) / deg;
+      for (const run of [left, off, right]) for (const s of run.slice(185)) for (const w of ["frontLeft", "frontRight"] as const) expect(s.wheels[w].slipRatio).toBeGreaterThan(-0.35);
+      // It was 20 and 7 degrees on the Brake alone: the same turn whichever way he steered.
+      expect(turned(left) - turned(right)).toBeGreaterThan(40);
+      // Hands off, it is braked out of the slide, not into a spin.
+      const angle = (s: Snapshot) => Math.abs(Math.atan2(s.velocity.left, s.velocity.forward));
+      expect(Math.max(...off.slice(180).map(angle))).toBeLessThan(35 * deg);
+    }
+    // The knob at 0 locks them, as the Road car's still does.
+    const locks = { ...tuning, car: { ...tuning.car, absSlideSlip: 0 } };
+    expect(script((t) => (t < 1.5 ? kicked(t) : { manualGears: true, steer: 1, brake: 1 }), 2, 45 / 3.6, locks).at(-1)!.wheels.frontLeft.slipRatio).toBeLessThan(-0.9);
   });
 
   it("stopped on the Handbrake with a light Throttle, let go it pulls away as cleanly as from rest: the rears barely spin", () => {
@@ -1063,7 +1118,7 @@ describe("the Driver's helps", () => {
   it("the self-aligning steer begins at the helps' own speed, well above where the steering's whole lock ends", () => {
     const { helps } = tuning.driver;
     // The back sliding left, the fronts travelling left of where the car points.
-    const at = (speed: number) => selfAlign(helps, tuning.car, { forward: speed, speed, engineSpin: 0, frontTravel: 0.3, rearTravel: 0.2, bodySlip: 0.2, rearSpin: 0 }).to;
+    const at = (speed: number) => selfAlign(helps, tuning.car, { forward: speed, speed, engineSpin: 0, frontTravel: 0.3, rearTravel: 0.2, bodySlip: 0.2, slipRate: 0, rearSpin: 0 }).to;
     expect(at(helps.fromSpeed - 0.5)).toBe(0);
     expect(at(helps.fromSpeed + 0.5)).toBeGreaterThan(0);
     expect(helps.fromSpeed).toBeGreaterThan(tuning.car.steerFullLockSpeed + 2);

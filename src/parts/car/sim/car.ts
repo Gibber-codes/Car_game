@@ -121,6 +121,8 @@ const DEG = Math.PI / 180;
  * axle is travelling: held full over, the car corners at the limit of its grip instead of ploughing on
  * with the fronts scrubbing, and as it comes round the lock follows, all of it in a turn tight enough.
  * Only at a crawl (steerFullLockSpeed) is the whole lock there at once: a tyre barely moving has no line of travel to go by.
+ * With steerGripEase the slip asked for grows as the wheel is wound, so a tap of a Steer button is a nudge and
+ * a held one builds to the whole turn in the time the wheel takes to wind; 0 gives all of it at once.
  * The limit only ever takes lock away, never turns the wheels against the Player, and steering
  * towards the slide (counter-steer) has all of it.
  */
@@ -131,7 +133,7 @@ export const steerAngle = (car: Tuning["car"], steer: number, forward: number, l
   if (want === 0 || speed <= car.steerFullLockSpeed) return want;
   // Reversing, the front axle's line of travel is measured end for end, so the same limit holds.
   const travel = Math.atan2(forward < 0 ? -left : left, speed);
-  const allow = car.steerGripDeg * DEG;
+  const allow = car.steerGripDeg * DEG * (car.steerGripEase > 0 ? Math.abs(steer) ** car.steerGripEase : 1);
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 
@@ -206,10 +208,10 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     const across = -vx * ds + vy * dc;
     // The ground at the wheel's own height: a road passing over or under it is not what it stands on.
     const surface = surfaceAt(place, b.x + px * cos - py * sin, b.y + px * sin + py * cos, b.wheels[name].z);
-    // The rears also take the Driver's road grip (decision 0014), until the Player lets them loose.
-    const grip = (surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip) * (isFront ? 1 : c.rearGrip);
+    // The rears also take the Driver's road grip (decision 0014), until the Player lets them loose, and all four a Held turn's (decision 0027).
+    const grip = (surface === "tarmac" ? 1 : surface === "concrete" ? car.tyre.concreteGrip : place.grassGrip) * (isFront ? c.frontGrip : c.rearGrip);
     // With the Line lock all the braking is on the fronts, so the rears are free to spin; so it is in a slide
-    // the Player let loose, so the fronts lock and the still-rolling rears pull the car straight.
+    // the Player let loose, so the still-rolling rears pull the car straight.
     const service = c.lineLock || letLoose
       ? isFront ? (c.brake * car.brakeNm) / 2 : 0
       : (c.brake * car.brakeNm * (isFront ? car.brakeBias : 1 - car.brakeBias)) / 2;
@@ -228,32 +230,45 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
   const redline = engine.redlineRpm / RPM;
 
   const spin = { ...b.spin };
+  // The fronts' Anti-lock, let slip a little more in a slide the Player let loose (decision 0026).
+  const abs = letLoose ? car.absSlideSlip : car.absSlip;
   for (const name of ["frontLeft", "frontRight"] as const) {
     const t = tyres[name];
     spin[name] = settleSpin(b.spin[name], 0, t.hold, car.wheelInertia, h, r, t.fx);
-    // Anti-lock: on the Brake a front wheel is let slip no more than absSlip, so it still steers. The
+    // Anti-lock: on the Brake a front wheel is let slip no more than that, so it still steers. The
     // brake is eased, never the wheel pushed: it turns no faster than it would with the brake let go.
-    // Not under clampSpeed, where a wheel must be held to stop the car, nor in the Line lock, nor in a slide
-    // the Player let loose: there the fronts lock and the car straightens (Gabriel's recording, 2026-12-08:
-    // "when the front tires lock up, they lose all their grip and then the front would kind of slide back").
-    const least = (t.along * (1 - car.absSlip)) / r;
-    if (car.absSlip > 0 && c.brake > 0 && !c.lineLock && !letLoose && t.along > car.tyre.clampSpeed && spin[name] < least)
+    // Not under clampSpeed, where a wheel must be held to stop the car, nor in the Line lock.
+    const least = (t.along * (1 - abs)) / r;
+    if (abs > 0 && c.brake > 0 && !c.lineLock && t.along > car.tyre.clampSpeed && spin[name] < least)
       spin[name] = Math.min(least, settleSpin(b.spin[name], 0, car.rollingResistance * load[name] * r, car.wheelInertia, h, r, t.fx));
   }
+  // Anti-lock on the rears (car.absRearSlip, 0 is off): as on the fronts, the Brake is eased so a rear wheel
+  // slips no more than this, never the wheel pushed. Not for the Handbrake, which is there to lock them, nor
+  // the Line lock, nor a slide the Player let loose (decision 0018).
+  const rearAbs = car.absRearSlip > 0 && c.brake > 0 && c.handbrake === 0 && !c.lineLock && !letLoose;
+  const rolling = (name: WheelName) => car.rollingResistance * load[name] * r;
   /** The rear wheels' spins this substep under a drive torque, with a flywheel's inertia added to them. */
   const rears = (drive: number, flywheel: number) => {
     if (car.diff === "locked") {
       // A locked diff turns both rear wheels together: one axle, both tyres gripping it.
-      const axle = settleSpin(
-        (b.spin.rearLeft + b.spin.rearRight) / 2, drive, tyres.rearLeft.hold + tyres.rearRight.hold,
+      const solve = (hold: number) => settleSpin(
+        (b.spin.rearLeft + b.spin.rearRight) / 2, drive, hold,
         2 * car.wheelInertia + flywheel, h, r, (s) => tyres.rearLeft.fx(s) + tyres.rearRight.fx(s),
       );
+      let axle = solve(tyres.rearLeft.hold + tyres.rearRight.hold);
+      const along = (tyres.rearLeft.along + tyres.rearRight.along) / 2;
+      const least = (along * (1 - car.absRearSlip)) / r;
+      if (rearAbs && along > car.tyre.clampSpeed && axle < least) axle = Math.min(least, solve(rolling("rearLeft") + rolling("rearRight")));
       return { rearLeft: axle, rearRight: axle };
     }
-    return {
-      rearLeft: settleSpin(b.spin.rearLeft, drive / 2, tyres.rearLeft.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearLeft.fx),
-      rearRight: settleSpin(b.spin.rearRight, drive / 2, tyres.rearRight.hold, car.wheelInertia + flywheel / 2, h, r, tyres.rearRight.fx),
+    const one = (name: "rearLeft" | "rearRight") => {
+      const t = tyres[name];
+      const solve = (hold: number) => settleSpin(b.spin[name], drive / 2, hold, car.wheelInertia + flywheel / 2, h, r, t.fx);
+      const spun = solve(t.hold);
+      const least = (t.along * (1 - car.absRearSlip)) / r;
+      return rearAbs && t.along > car.tyre.clampSpeed && spun < least ? Math.min(least, solve(rolling(name))) : spun;
     };
+    return { rearLeft: one("rearLeft"), rearRight: one("rearRight") };
   };
   const shaftOf = (w: { rearLeft: number; rearRight: number }) => ((w.rearLeft + w.rearRight) / 2) * gearing;
 
@@ -405,11 +420,29 @@ const NO_CORNERS: readonly boolean[] = [false, false, false, false];
 /** A corner that has struck the wall counts as touching it until it is this far clear, metres, so a scrape doesn't thump over and over. */
 const LEAVE_WALL = 0.05;
 
-/** The body's four corners from the centre of mass, world frame, at heading `yaw`: the bumpers 0.8 m past each axle, the sides at the track. */
+/** How far the body runs past each axle to its bumper, metres. */
+const OVERHANG = 0.8;
+
+/** The body's box from the centre of mass, metres: `front` ahead of it (+), `back` behind it (-), `half` its width. */
+export interface Footprint {
+  front: number;
+  back: number;
+  half: number;
+}
+
+/**
+ * The body's box: the bumpers 0.8 m past each axle, the sides at the track. The one box for every car: it
+ * is what hits the wall (`cornerOffsets`), and what the game parks and draws a car by, so they agree.
+ */
+export const footprint = (car: Pick<Tuning["car"], "wheelbase" | "frontWeight" | "trackWidth">): Footprint => ({
+  front: car.wheelbase * (1 - car.frontWeight) + OVERHANG,
+  back: -(car.wheelbase * car.frontWeight + OVERHANG),
+  half: car.trackWidth / 2,
+});
+
+/** The body's four corners from the centre of mass, world frame, at heading `yaw`: the corners of its `footprint`. */
 const cornerOffsets = (car: Tuning["car"], yaw: number) => {
-  const front = car.wheelbase * (1 - car.frontWeight) + 0.8;
-  const back = -(car.wheelbase * car.frontWeight + 0.8);
-  const half = car.trackWidth / 2;
+  const { front, back, half } = footprint(car);
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   return ([[front, half], [front, -half], [back, half], [back, -half]] as const).map(([cx, cy]) => [cx * cos - cy * sin, cx * sin + cy * cos] as const);
 };

@@ -4,7 +4,7 @@ import { createMarks, createSmoke, MARK_STEP, MARK_WIDTH, SMOKE_LIFE, tyreSlide 
 import { createSim, readSim, stepSim, type Controls } from "../src/parts/car/sim";
 import { WHEELS, type WheelName } from "../src/parts/car/sim/car";
 import type { Place } from "../src/parts/map/place";
-import tuning from "../src/tuning.json";
+import tuning from "../src/cars/drift-car.json";
 import { createScene } from "../src/view/scene";
 
 /** An open pad of tarmac (|x| ≤ 100, |y| ≤ 60), grass beyond: the physics tests' pad, with more room. */
