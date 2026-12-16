@@ -30,8 +30,7 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   walls). Each is `BARRIER_DEPTH` deep, read off the same grid as the roads, each pass of a road by
   its nearest stretch as `heightAt` has it (a stretch further up a slope is not a bank over the car's
   own road, yet a road passing over itself is another pass, and has one), and by the road's width where it is; the car's own road is the way out of a bank only when it is a level below. Between two roads at one height (a Ramp leaving the
-  8) a car is put back on the nearer. `barriers` lists the edge
-  ones for drawing, closed round a closed road. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
+  8) a car is put back on the nearer. The edge ones are drawn from `raised.ts`'s `barriers`. No road asks for them: a raised road has them. A path may carry `heights`, one for each of its points,
   and `widths` the same way when its road widens and narrows (DSM-41): read a road's width with `widthAt(path, i)`, never
   `path.width` alone, which is only the width of a road that has one. The surface, the bank's top, the
   edge lines (`edgeLine`), the junction dashes, the barriers and the bumpers' stand-off all go by the width where they are;
@@ -57,6 +56,16 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   whether a road is raised: `originOf`), so it may be asked every frame. A place written out afresh
   (`{ ...place, solids }`) works all of that out again, over a tenth of a second on the Stadium: use
   `withSolids`. `Bay` and `Garage` are the Garage's shape, and a place's `garage` is the one it has.
+- `raised.ts`: one reading of a Raised road (DSM-52), for everything that draws one: `raisedRoads(place)`, worked
+  out once for a place and kept, gives each road off the floor its two edges at their own heights (`edgeHigh` in
+  `place.ts`, a tilt's high side the higher), its Bank in pieces from edge to foot (`BANK_RUN` out for each metre
+  the edge stands), or a Bridge's walls where it is low and the walls across its end (`endWalls`), each cut where
+  a road passes beneath (a road more than `SAME_LEVEL` below at the piece's top, half way down or its foot: the
+  car is let through there too), which stretches are open and which pass over a road, and its Barriers
+  (`barriers`, each edge from `holdsFrom` up, cut where a road at its height carries on). `track.ts` and `plan.ts`
+  only draw what it gives; never work a bank's height or a cut out again in either. The sim does not read it: its
+  grid in `place.ts` answers by the same rules (`edgeHigh`, `isOpen`, `toOpen`, `holdsFrom`), and
+  `test/raised.test.ts` holds the two to agree (half way down a Bank, `heightAt` is half its edge's height).
 - `garage.ts`: `garageAt(x, y, yaw, bays = 4)`, the Garage laid out, pure: (x, y) is the middle of its
   floor and `yaw` the way its open front faces. Each bay is `BAY_WIDTH` (3.6 m) wide, the floor
   `GARAGE_DEPTH` (7.5 m) deep and the roof's underside `GARAGE_HIGH` (4 m) up, over the Chase cam's 2.6 m.
@@ -76,16 +85,18 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   wall or beyond a side: from there the walls are not there and it sees in; from inside and from the front
   they close the room. Do not give them a thickness or a double side. The inside glows a little of its own,
   as under the roof a ceiling is lit only from below. `makeTrack` adds it when the place has a Garage.
-- `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road, cut open where a road passes under; a plain concrete barrier `BARRIER_HIGH` tall on each raised edge (the mesh named `barriers`); paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
+- `track.ts`: its look in three.js (every ribbon laid at its path's heights and as wide as its road is at each point, concrete banks beside a raised road and a Bridge's walls, as `raisedRoads` gives them; a plain concrete barrier `BARRIER_HIGH` tall on each raised edge (the mesh named `barriers`); paint hidden only by a road at its own height; tarmac seen from beneath, rough asphalt and concrete shaders, curbs, paint, yellow junction
   dashes, bumper kerbs, the instanced tyre wall, grass and its patches, sky, sun), drawn from a place.
   The start line (a mesh named "start line") lies across the road the car starts on, 20 m ahead of the
   spawn and as wide as that road.
 - `plan.ts`: a place from above as SVG, sizes in metres, from its own data. A road of one width is a
   stroke along its centreline; one that widens is a shape, a piece to each stretch (`across`), labelled
   with how its width runs ("8 to 11 m"); `pathFacts` gives `narrowest` and `widest`, and `highest`, how
-  high a road climbs. A raised road is told from the floor's by its bank, shaded beside it and wider the
-  higher it stands (`data-bank`), and where it passes over a road, itself included, those stretches are
-  drawn again on top with a parapet line each side (`data-bridge`). The Garage, if the place has one, is
+  high a road climbs. A raised road is told from the floor's by its bank, shaded beside it as `raisedRoads`
+  lays it, wider beside the higher edge and open where a road passes beneath (`data-bank`); a Bridge by a line
+  along its walls (`data-side-wall`) and a dashed one across where its open stretches begin (`data-end-wall`);
+  and where it passes over a road, itself included, those stretches are drawn again on top with a parapet line
+  each side (`data-bridge`). The Garage, if the place has one, is
   drawn over the roads: its walls (`data-garage-wall`), its floor (`data-garage`) and a dashed box and a
   number for each bay (`data-bay`), so a road drawn through it on the Map page is seen to be.
 - `roads.ts`, `roads.json`: the map: the Stadium's one road, "the 8", laid out by Claude as dots
@@ -169,7 +180,8 @@ the HUD or `src/main.ts`.
 
 ## Tests
 
-`npm test`: `test/place.test.ts` (shape and surfaces, on `figureEight`), `test/view.test.ts` (the tyre
+`npm test`: `test/place.test.ts` (shape and surfaces, on `figureEight`), `test/raised.test.ts` (a Raised road read
+once: its edges, Bank, a Bridge's walls, the cuts, its Barriers, the plan drawing them, and the sim agreeing), `test/view.test.ts` (the tyre
 stacks), `test/design.test.ts` (the plan), `test/roads.test.ts` (what is drawn: a road's shape,
 surface and look, joined ends, patches of grass, the file's shape), `test/stadium.test.ts` (the
 Stadium itself: the 8's size, its flat crossing, its loops' heights and tilt, the floor with no grass, the

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Mesh, type BufferGeometry } from "three";
 import { drawnRoads, emptyLot, outlineOf, pathOf, theTrack, withRoads } from "../src/parts/map/drawn";
-import { barriers, BARRIER_FROM, BRIDGE_FROM, BUMPER_DEPTH, bumpers, columns, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, isOpen, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
+import { BARRIER_FROM, BRIDGE_FROM, BUMPER_DEPTH, bumpers, columns, edgeLines, figureEight, groundFor, handleAt, heightAt, insideOutline, isOpen, pastBarrier, junctionMarks, onRoad, smooth, surfaceAt, widthAt, type Place, type Point } from "../src/parts/map/place";
+import { barriers } from "../src/parts/map/raised";
 import { pathFacts, planOf } from "../src/parts/map/plan";
 import { nextName, parseRoads, ROAD_KINDS, roadsText, type Road } from "../src/parts/map/roads";
 import { makeTrack } from "../src/parts/map/track";

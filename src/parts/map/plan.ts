@@ -1,4 +1,5 @@
-import { BANK_RUN, BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, isOpen, edgeLine, edgeLines, junctionMarks, offsetLine, roadBelow, stretches, widthAt, type Garage, type Path, type Place, type Point } from "./place";
+import { BUMPER_DEPTH, bumpers, COLUMN_RADIUS, columns, edgeLine, edgeLines, junctionMarks, offsetLine, stretches, widthAt, type Garage, type Path, type Place, type Point } from "./place";
+import { raisedRoads, type Piece, type RaisedRoad } from "./raised";
 
 /**
  * The place from above, as SVG markup drawn from its own data: the ground, its patches of grass, every path's apron, grass
@@ -38,6 +39,9 @@ const line = (path: Path) => {
   return path.closed ? `${d}Z` : d;
 };
 
+/** A spot on the map as SVG's x,y (its y runs down). */
+const spot = ([x, y]: readonly [number, number, ...unknown[]]) => `${n(x)},${n(-y)}`;
+
 /** An open line through points, as an SVG path. */
 const polyline = (points: Point[]) => points.map(([x, y], i) => `${i ? "L" : "M"}${n(x)},${n(-y)}`).join("");
 
@@ -52,7 +56,6 @@ const pieces = (path: Path, beyond: number | ((k: number) => number), keep?: (i:
   const out = (k: number) => widthAt(path, k) / 2 + (typeof beyond === "number" ? beyond : beyond(k));
   const left = offsetLine(path, out), right = offsetLine(path, (k) => -out(k));
   const count = path.points.length;
-  const spot = ([x, y]: Point) => `${n(x)},${n(-y)}`;
   let d = "";
   for (let i = 0; i < (path.closed ? count : count - 1); i++) {
     const j = (i + 1) % count;
@@ -74,14 +77,20 @@ const across = (path: Path, attr: string, beyond: number, colour: string) =>
 /** A path's narrowest and widest, metres. */
 const span = (path: Path): [narrowest: number, widest: number] => (path.widths ? [n(Math.min(...path.widths)), n(Math.max(...path.widths))] : [path.width, path.width]);
 
-/** How high a path is at its point k, metres. */
-const up = (path: Path, k: number) => path.heights?.[k] ?? 0;
+/** A Raised road's Bank from above, as the 3D look lays it: each piece from the edge out to its foot, cut where a road passes beneath. None on a Bridge. */
+const bank = (r: RaisedRoad) => {
+  const d = r.bank.map(({ top, foot }) => `M${spot(top[0])}L${spot(top[1])}L${spot(foot[1])}L${spot(foot[0])}Z`).join("");
+  return `<path data-bank="${r.path.name}" d="${d}" fill="${BANK}" stroke="${BANK}" stroke-width="0.1" stroke-linejoin="round"/>`;
+};
 
-/** A raised path's bank from above: from each edge out to its foot, BANK_RUN for each metre it stands, along every stretch that is off the ground. */
-const bank = (path: Path) => {
-  const count = path.points.length;
-  const d = pieces(path, (k) => path.curb + BANK_RUN * up(path, k), (i) => !path.bridge && (up(path, i) > 0 || up(path, (i + 1) % count) > 0));
-  return `<path data-bank="${path.name}" d="${d}" fill="${BANK}" stroke="${BANK}" stroke-width="0.1" stroke-linejoin="round"/>`;
+/** A Bridge's walls from above: a line along each edge where it stands on a wall, and a dashed one across, under the road, where its open stretches begin. */
+const bridgeWalls = (r: RaisedRoad) => {
+  if (!r.walls.length && !r.endWalls.length) return "";
+  const lineOf = (ps: Piece[]) => ps.map(({ top }) => `M${spot(top[0])}L${spot(top[1])}`).join("");
+  return (
+    (r.walls.length ? `<path data-side-wall="${r.path.name}" d="${lineOf(r.walls)}" fill="none" stroke="${BANK}" stroke-width="0.6" stroke-linecap="round"/>` : "") +
+    (r.endWalls.length ? `<path data-end-wall="${r.path.name}" d="${lineOf(r.endWalls)}" fill="none" stroke="${BANK}" stroke-width="0.6" stroke-dasharray="1 1"/>` : "")
+  );
 };
 
 /** How many stretches of a bridge are drawn either side of the road beneath it, so its parapets are seen to run on over. */
@@ -91,13 +100,8 @@ const BRIDGE_ENDS = 3;
  * Where a raised path passes over a road, itself come round again or another: those stretches drawn
  * again, over everything laid so far, with its centreline and a parapet line down each side. Empty if it passes over none.
  */
-const bridge = (place: Place, path: Path) => {
-  const count = path.points.length, last = path.closed ? count : count - 1;
-  if (!path.heights?.some((z) => z > 0)) return "";
-  const over = Array.from({ length: last }, (_, i) => {
-    const j = (i + 1) % count;
-    return roadBelow(place, path, (path.points[i]![0] + path.points[j]![0]) / 2, (path.points[i]![1] + path.points[j]![1]) / 2, (up(path, i) + up(path, j)) / 2);
-  });
+const bridge = ({ path, over }: RaisedRoad) => {
+  const count = path.points.length, last = over.length;
   if (!over.some(Boolean)) return "";
   const near = (i: number) => {
     for (let k = -BRIDGE_ENDS; k <= BRIDGE_ENDS; k++) {
@@ -107,7 +111,6 @@ const bridge = (place: Place, path: Path) => {
     return false;
   };
   const left = offsetLine(path, (k) => widthAt(path, k) / 2), right = offsetLine(path, (k) => -widthAt(path, k) / 2);
-  const spot = ([x, y]: Point) => `${n(x)},${n(-y)}`;
   let [sides, middle] = ["", ""];
   for (let i = 0; i < last; i++) {
     if (!near(i)) continue;
@@ -211,7 +214,8 @@ export const planOf = (place: Place, frame: Place = place) => {
     if (p.apron) parts.push(across(p, "data-apron", p.curb + p.grass + p.apron, CONCRETE));
 
   // The bank beside each raised road, on the ground and under every road.
-  for (const p of place.paths) if (p.heights?.some((z) => z > 0)) parts.push(bank(p));
+  const raised = raisedRoads(place);
+  for (const r of raised) parts.push(bank(r));
   // A bridge's columns, on the floor: under the road that stands on them, and seen through it.
   const posts = columns(place).map((c) => `<circle data-column cx="${n(c.x)}" cy="${n(-c.y)}" r="${COLUMN_RADIUS}" fill="${BANK}" stroke="#fff" stroke-width="0.25"/>`);
 
@@ -244,7 +248,7 @@ export const planOf = (place: Place, frame: Place = place) => {
   for (const m of junctionMarks(place))
     parts.push(`<path data-junction d="${polyline(m)}" fill="none" stroke="${YELLOW}" stroke-width="0.5" stroke-dasharray="1.5 1.5"/>`);
   // Where a raised road passes over another, or over itself, it is drawn again on top: a bridge.
-  for (const p of place.paths) parts.push(bridge(place, p));
+  for (const r of raised) parts.push(bridgeWalls(r), bridge(r));
   // The bumpers: barriers of tyres, black with white blocks, as deep as they are.
   for (const b of bumpers(place))
     parts.push(

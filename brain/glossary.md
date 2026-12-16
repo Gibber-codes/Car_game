@@ -254,6 +254,13 @@ the inside is open onto the infield. The car starts on the 8. To come: a **Drift
 crossing the 8 flat, tyres on the outside of the bends, the **Banks**' look, grandstands and a concrete wall.
 _Avoid_: arena, map, level
 
+**Raised road**:
+A road off the floor somewhere along it, carried on a **Bank** or as a **Bridge**. Each of its edges
+stands at its own height (a road with a **tilt** has a high side), and that height decides how far its
+Bank runs out and whether its edge holds a car. The 3D look, the plan from above and the car all read
+one Raised road the same way.
+_Avoid_: elevated road, overpass, flyover
+
 **Bridge**:
 A road that says `"bridge": true`: it has no Bank. Where it is 2.5 m clear of the floor it stands on
 **Columns** and the floor beneath is open to drive on; lower, on a wall straight down from each edge. The 8

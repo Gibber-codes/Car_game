@@ -53,6 +53,13 @@ export const isOpen = (path: Path, i: number) => {
   return low(i) >= CLEAR && low((i + 1) % path.points.length) >= CLEAR;
 };
 
+/**
+ * How high a path's edge on `side` (1 left, -1 right) stands at its point k, metres: the edge past its curb,
+ * on a road that leans higher on one side than its middle, and never under the floor. Its Bank falls from here.
+ */
+export const edgeHigh = (path: Path, k: number, side: number) =>
+  Math.max(0, (path.heights?.[k] ?? 0) + side * (widthAt(path, k) / 2 + path.curb) * (path.tilts?.[k] ?? 0));
+
 export interface Wall {
   x: number;
   y: number;
@@ -164,7 +171,7 @@ export const BARRIER_FROM = 1;
 /** A bridge has no bank to climb, so its edge holds a car from this high, metres: lower, the step onto it is a kerb's. */
 export const BRIDGE_FROM = 0.3;
 /** How high a path's road must stand, metres, for its edge to hold a car: the sim's barriers and the drawn ones go by it. */
-const holdsFrom = (path: Path) => (path.bridge ? BRIDGE_FROM : BARRIER_FROM);
+export const holdsFrom = (path: Path) => (path.bridge ? BRIDGE_FROM : BARRIER_FROM);
 /** How deep those barriers are, metres: deep enough that a corner thrown at one never comes out the far side. */
 export const BARRIER_DEPTH = 3;
 /** From outside, a car on the bank is stopped this far short of the road's edge at most, metres: the barrier's back. Less where the road is only just BARRIER_FROM up, growing as the road climbs. */
@@ -766,7 +773,7 @@ export const figureEight: Place = {
 };
 
 /** Which paths other than `path` have road (curb included) at (x, y), at about the height `z`: a road passing over or under is not there. */
-const roadsAt = (place: Place, path: Path, x: number, y: number, z: number) =>
+export const roadsAt = (place: Place, path: Path, x: number, y: number, z: number) =>
   place.paths.filter((o) => {
     if (o === path) return false;
     return stretches(o).some(([a, b], j) => {
@@ -776,7 +783,7 @@ const roadsAt = (place: Place, path: Path, x: number, y: number, z: number) =>
   });
 
 /** The runs of `line` whose points are kept, each as its own line. */
-const runs = <T>(line: T[], closed: boolean, keep: boolean[]): T[][] => {
+export const runs = <T>(line: T[], closed: boolean, keep: boolean[]): T[][] => {
   const out: T[][] = [];
   let run: T[] = [];
   line.forEach((p, i) => {
@@ -1090,39 +1097,4 @@ const onRoadAt = (place: Place, x: number, y: number, z: number) =>
   (gridOf(place).get(cellOf(x, y)) ?? []).some((s) => {
     const [d, t, zs] = byStretch(x, y, s);
     return d <= s.reach + s.grow * t && Math.abs(zs - z) <= SAME_LEVEL;
-  });
-
-/** A barrier to draw: a line along a raised road's edge, and how high the road is at each of its points. */
-export interface Barrier {
-  line: Point[];
-  heights: number[];
-  /** Which way is away from the road at each point, a metre long. */
-  outward: Point[];
-}
-
-/**
- * The barriers along the edges of the raised roads (BARRIER_FROM high or more), for drawing: each side of
- * each road, cut where another road at the same height joins or crosses, as `pastBarrier` has them.
- */
-export const barriers = (place: Place): Barrier[] =>
-  place.paths.flatMap((path) => {
-    const middle = path.heights;
-    if (!middle) return [];
-    // The edge is where the road's width puts it at each point (DSM-41).
-    const off = (i: number) => widthAt(path, i) / 2 + path.curb;
-    return [1, -1].flatMap((side) => {
-      // Each edge at its own height: on a road that leans, one is higher than the road's middle and one lower.
-      const heights = middle.map((z, i) => Math.max(0, z + side * off(i) * (path.tilts?.[i] ?? 0)));
-      // A bridge's edge has no bank beside it, so its barrier starts lower.
-      const from = holdsFrom(path);
-      if (!heights.some((z) => z >= from)) return [];
-      const line = offsetLine(path, (i) => side * off(i));
-      const outward = line.map(([px, py], i): Point => [(px - path.points[i]![0]) / off(i), (py - path.points[i]![1]) / off(i)]);
-      // Just outside the edge: on another road at this height, there is no barrier.
-      const keep = line.map(([px, py], i) => heights[i]! >= from && roadsAt(place, path, px + outward[i]![0] * 0.3, py + outward[i]![1] * 0.3, heights[i]!).length === 0);
-      // Round a closed road a run through its first point is one piece, and an unbroken one comes back to its start.
-      const all = line.map((_, i) => i);
-      const pieces = keep.every(Boolean) ? [path.closed ? [...all, 0] : all] : runs(all, path.closed, keep);
-      return pieces.filter((r) => r.length > 1).map((r) => ({ line: r.map((i) => line[i]!), heights: r.map((i) => heights[i]!), outward: r.map((i) => outward[i]!) }));
-    });
   });
