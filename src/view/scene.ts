@@ -8,6 +8,7 @@ import {
   MeshStandardMaterial,
   PerspectiveCamera,
   Scene,
+  Vector3,
   type Object3D,
 } from "three";
 import type { Place } from "../parts/map/place";
@@ -17,6 +18,7 @@ import type { CarLook } from "../parts/car/look";
 import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
 import { makePerson } from "../parts/person/model";
 import type { Person } from "../parts/person/walk";
+import { cutAway } from "../parts/map/shopView";
 import { makeSky, makeTrack, sunFrom } from "../parts/map/track";
 import tuning from "../tuning.json";
 
@@ -116,6 +118,8 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
   const sunDir = sunFrom(place);
   const sky = makeSky(sunDir);
   scene.add(sky, track.group);
+  const garage = track.group.getObjectByName("garage");
+  const lookedAt = new Vector3();
 
   const cones = place.cones.map((c) => {
     const cone = makeCone();
@@ -198,12 +202,15 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
       camera.position.set(me.x, me.z + EYE, -me.y);
       camera.lookAt(me.x + Math.cos(pitch) * Math.cos(me.yaw), me.z + EYE + Math.sin(pitch), -(me.y + Math.cos(pitch) * Math.sin(me.yaw)));
       camYaw = null;
+      cutAway(garage, camera.position, camera.position);
     } else {
       const at = snap.drawn, aim = chaseHeading(snap);
       camYaw = camYaw === null || dt === 0 || hopped ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
       // As high over the ground they are on as it is over flat ground.
       camera.position.set(at.x - Math.cos(camYaw) * CHASE.distance, at.z + CHASE.height, -(at.y - Math.sin(camYaw) * CHASE.distance));
       camera.lookAt(at.x, at.z + CHASE.lookHeight, -at.y);
+      // The shop's walls and roof between the car and the camera are not drawn while they are (shopView.ts).
+      cutAway(garage, lookedAt.set(at.x, at.z + CHASE.lookHeight, -at.y), camera.position);
     }
     sky.position.copy(camera.position);
     camera.updateMatrixWorld();

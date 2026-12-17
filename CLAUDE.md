@@ -48,9 +48,12 @@ it is built and tried alone.
   and the map itself, the Stadium's roads (`roads.json`,
   laid inside the Stadium's wall by `drawn.ts`'s `theTrack`, which the game drives). `mapRoads.ts` (beside
   `vite.config.ts`) is the dev server's save for them: PUT `/api/map/roads` writes that one file.
-  The Stadium's Garage is the map's too (`garage.ts`, its look in `garageView.ts`, `theGarage` in
-  `drawn.ts`): at the bottom middle against the wall, five bays, one for each car, its walls solid
-  (`place.ts`'s `solids`, which `pastBarrier` answers for, as it does for the parked cars the world adds).
+  The Stadium's Garage is the map's too: since DSM-55 the repair shop from the Mobile Mechanic videos
+  (decision 0028), laid out in `shop.ts` (`theGarage` in `drawn.ts`) and drawn by `shopView.ts` from
+  `public/models/repair-shop.glb`, which `tools/shop/export_shop.py` makes in Blender from the shop's .blend in
+  OneDrive. At the bottom middle against the wall: four cars on its lifts and the fifth on the apron, its walls
+  solid (`place.ts`'s `solids`, which `pastBarrier` answers for, as it does for the parked cars the world adds).
+  `garage.ts` and `garageView.ts` are the plain box Garage it replaced, which the world's tests still use.
 - `src/parts/car/`: the cars: the simulation (`sim/`, pure, no three.js), the cars' list (`cars.ts`:
   `theCars`, five of them, each a name, a look and a Tuning, read from `src/cars.json`), a car's look
   (`look.ts`: which body and what paint), the four bodies (`model.ts`: coupé, hatchback, muscle car,

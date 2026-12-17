@@ -142,14 +142,16 @@ const garagePlan = (g: Garage) => {
   };
   // Text reads along the Garage's front, from the left of someone looking in.
   const turn = n(90 - (g.yaw * 180) / Math.PI);
-  const bay = g.width / g.bays.length;
+  // A bay's box is a car's room, never more: the repair shop is 20 m deep and wider than its bays (DSM-55).
+  const [bayLong, bayWide] = [Math.min(g.depth - 1.6, 5.9), Math.min(g.width / g.bays.length - 0.8, 2.8)];
   return (
-    g.walls.map((w) => `<path data-garage-wall d="${box(w)}" fill="${RUBBER}"/>`).join("") +
+    // The floor under the walls: the shop has solids standing on it (its lifts' columns, the office).
     `<path data-garage="${g.bays.length} bays" d="${box({ ...g, length: g.depth })}" fill="${FLOOR}"/>` +
+    g.walls.map((w) => `<path data-garage-wall d="${box(w)}" fill="${RUBBER}"/>`).join("") +
     g.bays
       .map(
         (b, i) =>
-          `<path data-bay="${i + 1}" d="${box({ ...b, length: g.depth - 1.6, width: bay - 0.8 })}" fill="none" stroke="${WHITE}" stroke-width="0.15" stroke-dasharray="0.6 0.4"/>` +
+          `<path data-bay="${i + 1}" d="${box({ ...b, length: bayLong, width: bayWide })}" fill="none" stroke="${WHITE}" stroke-width="0.15" stroke-dasharray="0.6 0.4"/>` +
           `<text x="${n(b.x)}" y="${n(-b.y)}" dy="0.7" font-size="2" text-anchor="middle" fill="${WHITE}" transform="rotate(${turn} ${n(b.x)} ${n(-b.y)})">${i + 1}</text>`,
       )
       .join("")

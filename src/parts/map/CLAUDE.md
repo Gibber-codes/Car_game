@@ -4,7 +4,8 @@ The track the car drives on: where it is, what each patch of ground is, and how 
 it is the Stadium (decision 0015, re-laid by 0017, DSM-48): the 8 at the first figure 8's size, flat
 where it crosses itself, each loop rising and tilting inward, on a concrete floor inside an oval wall.
 Since DSM-49 the 8 is a bridge: 5 m up at each loop's far end, on columns, with open floor beneath.
-At the bottom middle, against the wall, stands the Garage, where the cars not being driven are kept.
+At the bottom middle, against the wall, stands the Garage, where the cars not being driven are kept: since
+DSM-55 the repair shop from the Mobile Mechanic videos (decision 0028).
 
 - `place.ts`: what a place is: roads as centreline paths with widths, patches of grass as closed
   outlines (`grass`), inside an oval tyre wall; `surfaceAt` (tarmac, grass edges, a path's apron if it
@@ -66,7 +67,19 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   only draw what it gives; never work a bank's height or a cut out again in either. The sim does not read it: its
   grid in `place.ts` answers by the same rules (`edgeHigh`, `isOpen`, `toOpen`, `holdsFrom`), and
   `test/raised.test.ts` holds the two to agree (half way down a Bank, `heightAt` is half its edge's height).
-- `garage.ts`: `garageAt(x, y, yaw, bays = 4)`, the Garage laid out, pure: (x, y) is the middle of its
+- `shop.ts`: `shopAt(x, y, yaw)`, the repair shop as a Garage, pure, from its Blender file's own measurements
+  (its frame: x across, + to the Garage's left; y front to back, the doors at -10): `SHOP_SOLIDS`, a dozen
+  boxes, each 1.2 m thick about a wall drawn 0.25 m (the walls, the piers between the doors, the office block,
+  the stair, the compressor room, the lifts' columns, the tyre rack behind bay 1; the props are not solid),
+  and `SHOP_BAYS`, the four lifts and the apron in front of the reception. Its `model` is `SHOP_MODEL`, the
+  .glb `tools/shop/export_shop.py` makes from the .blend in OneDrive (never edit the .glb by hand).
+- `shopView.ts`: its look. `makeShop` loads the .glb into a group named "garage" (empty in the tests, which
+  load nothing), the Draco decoder from `public/draco/`, and turns the video's glass into plain glass
+  (`seeThrough`: its `transmission` draws the scene twice a frame). `cutAway`, called by the scene each frame,
+  draws from over `INSIDE_SEEN` (30 m) only `farView`, its outside merged into a mesh per material, and nearer
+  the whole model less what stands between the car and the camera (the building where the line passes through
+  it, a prop where it comes within 0.8 m). Decision 0028 says why each.
+- `garage.ts`: `garageAt(x, y, yaw, bays = 4)`, the plain box Garage the Stadium had until DSM-55, laid out, pure (the world's tests still use it): (x, y) is the middle of its
   floor and `yaw` the way its open front faces. Each bay is `BAY_WIDTH` (3.6 m) wide, the floor
   `GARAGE_DEPTH` (7.5 m) deep and the roof's underside `GARAGE_HIGH` (4 m) up, over the Chase cam's 2.6 m.
   `width` and `depth` are the floor inside the walls. The bays are side by side, numbered from the left as
@@ -76,7 +89,7 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   as high as the roof: the sides `SIDE_WALL` (1.2 m) thick, the back `BACK_WALL` (2.5 m), which in the
   Stadium reaches the tyre wall so nothing gets behind it. The side walls run back through the back wall's
   thickness, so the room's corners have no face that pushes a car along into the other wall.
-- `garageView.ts`: `makeGarage(garage)`, its look, a group named "garage" placed and turned as the map
+- `garageView.ts`: `makeGarage(garage)`: a Garage with a `model` is `makeShop`'s; otherwise the box's look, a group named "garage" placed and turned as the map
   says: "garage floor" (a painted slab 2 cm over the concrete), "garage paint" (a white line between the
   bays, a yellow one across the threshold and each bay's number, read from the front), "garage inside" and
   "garage front" (a beam across the top with a stripe of colour, on a pier each side). **The walls and the
@@ -124,11 +137,12 @@ At the bottom middle, against the wall, stands the Garage, where the cars not be
   Garage built on it (`theLot`), and everything in
   `roads.json` laid on that (`withRoads`, `pathOf`, `outlineOf`). The spawn is written there, not read
   from the roads: move the 8 and move it too. The first road in the file is the main road: it
-  gets the junction dashes. `theGarage` is the Stadium's Garage, `garageAt(0, -57.75, π/2, 5)`: five bays, one for each of the game's cars, at
-  the bottom middle, facing up into the Stadium, its floor from x -9 to 9 and y -61.5 to -54, its back
-  wall reaching the tyre wall (y -64 there). `theLot` and `theTrack` carry it as `garage` and its walls as
-  `solids`; `emptyLot` has neither. The 8's nearest edge is about 21 m from its front. **Keep its floor
-  and the 12 m in front of it clear of every road and column**: nothing stops a road being drawn there
+  gets the junction dashes. `theGarage` is the Stadium's Garage, the repair shop, `shopAt(0, -51.5, π/2)`: four lifts and a bay on the
+  apron, at the bottom middle, facing up into the Stadium, its floor from x -11 to 11 and y -61.5 to -41.5, its
+  back wall's solid reaching the tyre wall (y -64 there). `theLot` and `theTrack` carry it as `garage` and its
+  walls as `solids`; `emptyLot` has neither. The 8 is 17 m or more in front of its bays, 12.5 m at its corners.
+  **Keep its floor
+  and the 8 m in front of it clear of every road and column**: nothing stops a road being drawn there
   but `test/garage.test.ts`, which fails if one is.
 - `editor.ts`, `editor.css`: the Map page's editor, filling the window after GibberForge's Terrain
   screen (`brain/references/`): a header (what the map holds, the save's state, undo and redo), the
