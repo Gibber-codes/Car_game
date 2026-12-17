@@ -1,5 +1,6 @@
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type Material } from "three";
 import { FIRST_LOOK, type BodyStyle, type CarLook } from "./look";
+import { dressed, loadMetro, METRO } from "./metro";
 
 /**
  * The low-poly cars. Source: made for this project, in code, from three.js boxes and cylinders; no
@@ -305,7 +306,35 @@ const pickup: Body = (f, paint) => {
   ];
 };
 
-const BODIES: Record<BodyStyle, Body> = { coupe, hatch, muscle, pickup };
+// The Metro's body is a model, loaded on a page (`metro.ts`): until it is in, and in the tests, it is the hatchback.
+const BODIES: Record<BodyStyle, Body> = { coupe, hatch, muscle, pickup, metro: hatch };
+
+/**
+ * The Metro put on a car built as a hatchback, once its model is in: the body stretched so its axles stand on the
+ * sim's (lengthways by the wheelbase, across and up by the track, so the wheels sit in its arches), and its wheel,
+ * scaled to the sim's wheel radius, in each spinner, mirrored on the right.
+ */
+const dressAsMetro = (f: Frame, shape: CarShape, paint: Material, body: Group, wheels: Record<WheelModelName, WheelModel>) =>
+  loadMetro()?.then(
+    (metro) => {
+      const across = shape.trackWidth / 2 / METRO.halfTrack;
+      const shell = dressed(metro.body, paint, glass);
+      shell.scale.set(shape.wheelbase / METRO.wheelbase, across, across);
+      shell.position.set(f.mid, f.r - METRO.wheelRadius * across, 0);
+      body.clear();
+      body.add(shell);
+      const size = f.r / METRO.wheelRadius;
+      for (const name of WHEEL_NAMES) {
+        const wheel = dressed(metro.wheel, paint, glass);
+        wheel.scale.set(size, size, name.endsWith("Right") ? -size : size);
+        wheels[name].spinner.clear();
+        wheels[name].spinner.scale.set(1, 1, 1);
+        wheels[name].spinner.position.set(0, 0, 0);
+        wheels[name].spinner.add(wheel);
+      }
+    },
+    (error) => console.warn("The Metro's look was not read:", error),
+  );
 
 /** How much wider than the fronts a body's rear tyres are drawn: the muscle car's are fat. 1 if not said. */
 const REAR_TYRES: Partial<Record<BodyStyle, number>> = { muscle: 1.3 };
@@ -344,5 +373,6 @@ export const makeCar = (shape: CarShape, look: CarLook = FIRST_LOOK) => {
     car.add(wheel.pivot);
     wheels[name] = wheel;
   }
+  if (look.body === "metro") void dressAsMetro(f, shape, paint, body, wheels);
   return { car, body, wheels };
 };

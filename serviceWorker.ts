@@ -5,6 +5,8 @@ const PUBLIC = [
   "/manifest.webmanifest", "/icon.svg", "/icon-192.png", "/icon-512.png", "/apple-touch-icon.png",
   // The repair shop's look and the decoder its meshes need (DSM-55).
   "/models/repair-shop.glb", "/draco/draco_wasm_wrapper.js", "/draco/draco_decoder.wasm",
+  // The Metro, the Muscle car's look (src/parts/car/metro.ts).
+  "/models/geo-metro.glb",
 ];
 
 /**

@@ -66,7 +66,7 @@
       "id": "muscle",
       "name": "Muscle car",
       "note": "The car the game starts in (\"start\", above), and a drift car: the Coupé's physics, the saved drift car exactly, locked diff and all, on a shorter wheelbase, like a Miata's (Gabriel, 2026-12-11: \"make it a little bit shorter, like a Miata, and give it a locked rear differential. Make it like the first car\"). 2.3 m between the axles where the Coupé has 2.5, so its body is 3.9 m long, and its yaw inertia smaller with the length squared, so it turns in and comes round a little quicker. Since 2026-12-12 its steering is tap and hold (decision 0027): a Steer button winds on gradually (steerWindPerSecond, steerGripEase), so a tap under 0.2 s is a small turn on grip, and held longer above about 35 km/h with the Throttle down the fronts turn well in, the back is thrown out at once and it is held at about 30 degrees (heldTurn); in a Drift begun with the Handbrake or a Clutch kick too. Every other number it does not say is the drift car's, to be worked from: the Test drives page tunes this car and saves what is changed here.",
-      "look": { "body": "muscle", "paint": "#f2b632" },
+      "look": { "body": "metro", "paint": "#f2b632" },
       "car": { "wheelbase": 2.3, "yawInertia": 2120, "steerGripEase": 1 },
       "driver": {
         "steerWindPerSecond": 2.5,

@@ -29,13 +29,20 @@ The cars: how a car drives, how each of the five looks, and which they are.
   refused, naming the car. The world (`src/world.ts`) makes a sim for each from its `tuning`; a car stands in
   the Garage's bay of its place in the list. The sim's `footprint(car)` is a car's body as a box from its centre
   of mass (`front`, `back`, `half`): what is solid of it to the other cars and to the Player on foot.
-- `look.ts`: a car's look, pure data: which body (`BODY_STYLES`: coupe, hatch, muscle, pickup), its paint, and
+- `look.ts`: a car's look, pure data: which body (`BODY_STYLES`: coupe, hatch, muscle, pickup, metro), its paint, and
   `lean`, how far it leans on its springs beside the first car (1 if not said; the scene applies it).
 - `model.ts`: the low-poly cars, built in code from three.js boxes and cylinders (our own, no
   outside asset or licence): `makeCar(shape, look)` builds the look's body round the sim's measurements, four
   bodies (the coupé, a hatchback, a muscle car with wider rear tyres, a pickup with an open bed), painted the
   look's colour; with no look it is the first car's red coupé. Its fronts are turned by the scene to the sim's own `steerAngle`, all four spin
   with the sim's wheel spin; `body` (all but the wheels) is what the game leans on its springs. Paints are shared by colour: never recolour one.
+- `metro.ts`: the `metro` body, the Muscle car's look (2026-12-17): the Geo Metro from the Mobile Mechanic videos
+  (`Models/Geo Metro.blend` in that project's OneDrive folder), exported outside only by `tools/metro/export_metro.py`
+  into `public/models/geo-metro.glb` (Draco, as the repair shop). `makeCar` builds a `metro` car as the hatchback,
+  then on a page swaps in the model once loaded: the body stretched so its axles stand on the sim's (by the
+  wheelbase lengthways, by the track across and up), its wheel in each spinner scaled to the sim's radius, the
+  paint the look's own. The tests, with no page, see the hatchback. Look only: the Muscle car drives as before.
+  Re-export after the Metro changes in Blender (the command is at the top of the script).
 - `effects.ts`: the tyre smoke and tyre marks as rules and numbers, no three.js (DSM-35). `tyreSlide` says how
   hard one tyre slides, 0 to 1: it must be past its grip (`SLIDE_START`, above the 13° the steering asks of the
   fronts) and its rubber moving fast over the ground (`RUB_START`, 4.5 m/s), sideways, spinning or locked; never

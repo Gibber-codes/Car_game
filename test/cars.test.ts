@@ -114,7 +114,7 @@ describe("the cars", () => {
       ["road", "Road car", "coupe"],
       ["coupe", "Coupé", "coupe"],
       ["hatch", "Hatchback", "hatch"],
-      ["muscle", "Muscle car", "muscle"],
+      ["muscle", "Muscle car", "metro"],
       ["pickup", "Pickup", "pickup"],
     ]);
     expect(new Set(theCars.map((c) => c.look.paint)).size).toBe(5);

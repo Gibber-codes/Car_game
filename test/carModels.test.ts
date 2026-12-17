@@ -116,6 +116,8 @@ const OWN: Record<BodyStyle, CarShape> = {
   hatch: { wheelbase: 2.45, frontWeight: 0.6, trackWidth: 1.45, wheelRadius: 0.31, steerLockDeg: 40 },
   muscle: theCars.find((c) => c.id === "muscle")!.tuning.car,
   pickup: { wheelbase: 3.2, frontWeight: 0.56, trackWidth: 1.65, wheelRadius: 0.38, steerLockDeg: 38 },
+  // Outside a page the Metro is the hatchback built in code (its model loads on a page only): the Muscle car's own shape, as the game has it.
+  metro: theCars.find((c) => c.id === "muscle")!.tuning.car,
 };
 const STYLES = Object.keys(OWN) as BodyStyle[];
 const PAINT = "#2b6cd9";
