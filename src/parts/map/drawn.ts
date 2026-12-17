@@ -67,7 +67,7 @@ export const emptyLot: Place = {
 /**
  * The Stadium's Garage, the repair shop from the Mobile Mechanic videos (DSM-55): at the bottom middle, facing up
  * into the Stadium, its floor from x -11 to 11 and y -61.5 to -41.5, its back wall's solid reaching the tyre wall
- * (y -64 there). Four cars on its lifts and the fifth on the apron in front of the reception. No road is drawn
+ * (y -64 there). All five cars parked side by side on its apron, out front. No road is drawn
  * near it: the plan marks it so none is.
  */
 export const theGarage = shopAt(0, -51.5, Math.PI / 2);

@@ -375,15 +375,14 @@ describe("the Stadium's Garage, the repair shop (DSM-55)", () => {
     expect(withRoads(emptyLot, []).garage).toBeUndefined();
   });
 
-  it("stands four cars on its lifts, numbered from the left as you look in, and the fifth on the apron, every one nose up the Stadium", () => {
-    expect(g.bays.map((b) => +b.x.toFixed(6))).toEqual([8.81, 4.44, 0.06, -4.31, -8.75]);
-    for (const bay of g.bays) expect(bay.yaw).toBe(Math.PI / 2);
-    // The lifts are inside, half way and more towards the doors; the apron's car is outside them, in front of the reception.
-    for (const bay of g.bays.slice(0, 4)) {
-      expect(bay.y).toBeGreaterThan(g.y);
-      expect(bay.y + 2.6).toBeLessThan(g.y + back);
+  it("parks all five cars side by side on the apron out front, numbered from the left as you look in, every one nose up the Stadium", () => {
+    expect(g.bays.map((b) => +b.x.toFixed(6) || 0)).toEqual([8.8, 4.4, 0, -4.4, -8.8]);
+    for (const bay of g.bays) {
+      expect(bay.yaw).toBe(Math.PI / 2);
+      // Outside the front wall, a tail's length and 2 m to walk between it and the wall.
+      expect(bay.y - 2.6).toBeGreaterThan(g.y + back + 2);
+      expect(bay.y).toBeCloseTo(g.bays[0]!.y, 6);
     }
-    expect(g.bays[4]!.y - 2.6).toBeGreaterThan(g.y + back + 0.25);
   });
 
   it("is inside the tyre wall, its back against it: nothing gets behind the Garage", () => {
@@ -413,9 +412,10 @@ describe("the Stadium's Garage, the repair shop (DSM-55)", () => {
       for (const ahead of span(back + 1.2, back + 8, 0.5)) expect(pastBarrier(theTrack, ...inGarage(g, ahead, left), 0, [g.x, g.y + 30]).depth).toBeLessThan(0);
   });
 
-  it("through each door a car has the way out: nothing solid between a lift and the apron", () => {
-    for (const bay of g.bays.slice(0, 4))
-      for (let out = 0; out < 12; out += 0.25)
+  it("each car has the way out: nothing solid in front of it across the apron", () => {
+    // To the apron's edge, 8 m out from the front wall.
+    for (const bay of g.bays)
+      for (let out = 0; out < 8 - (bay.y - g.y - back); out += 0.25)
         for (const across of [-1.2, 0, 1.2]) {
           const at: [number, number] = [bay.x - across * Math.sin(bay.yaw) + out * Math.cos(bay.yaw), bay.y + across * Math.cos(bay.yaw) + out * Math.sin(bay.yaw)];
           expect(pastBarrier(theTrack, ...at, 0, at).depth, `${out} m out of the bay at ${bay.x}, ${across} across`).toBeLessThan(0);
@@ -450,9 +450,9 @@ describe("driving at the Stadium's Garage", () => {
   });
 
   it("a car driven straight out of a bay, Throttle down, touches nothing on its way out across the apron", () => {
-    // Off the lifts for 2.5 s; off the apron, already outside, for one, short of the 8.
+    // For a second: short of the 8.
     g.bays.forEach((bay, i) => {
-      const shots = drive(bay, { throttle: 1 }, i < 4 ? 2.5 : 1);
+      const shots = drive(bay, { throttle: 1 }, 1);
       for (const s of shots) {
         expect(s.wall.touching, `bay ${i + 1}`).toBe(false);
         expect(s.wall.impact).toBe(0);
@@ -481,10 +481,10 @@ describe("driving at the Stadium's Garage", () => {
     }
   });
 
-  it("a car reversed at the back wall from its lift is stopped by it", () => {
+  it("a car reversed from the apron in through a door is stopped by the back wall", () => {
     const { back } = footprint(tuning.car);
     const bay = g.bays[1]!;
-    // Held Brake at a standstill drives backwards: 14 m back to the wall.
+    // Held Brake at a standstill drives backwards: in through door 2, and 25 m back to the wall.
     const shots = drive(bay, { brake: 1 }, 12);
     expect(shots.some((s) => s.wall.touching)).toBe(true);
     for (const s of shots) expect(s.position.y + back).toBeGreaterThan(g.y - g.depth / 2 - 0.58);

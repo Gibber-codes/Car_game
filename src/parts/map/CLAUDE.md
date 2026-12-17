@@ -71,7 +71,7 @@ DSM-55 the repair shop from the Mobile Mechanic videos (decision 0028).
   (its frame: x across, + to the Garage's left; y front to back, the doors at -10): `SHOP_SOLIDS`, a dozen
   boxes, each 1.2 m thick about a wall drawn 0.25 m (the walls, the piers between the doors, the office block,
   the stair, the compressor room, the lifts' columns, the tyre rack behind bay 1; the props are not solid),
-  and `SHOP_BAYS`, the four lifts and the apron in front of the reception. Its `model` is `SHOP_MODEL`, the
+  and `SHOP_BAYS`, all five on the apron out front (the shop is scenery). Its `model` is `SHOP_MODEL`, the
   .glb `tools/shop/export_shop.py` makes from the .blend in OneDrive (never edit the .glb by hand).
 - `shopView.ts`: its look. `makeShop` loads the .glb into a group named "garage" (empty in the tests, which
   load nothing), the Draco decoder from `public/draco/`, and turns the video's glass into plain glass
@@ -137,7 +137,7 @@ DSM-55 the repair shop from the Mobile Mechanic videos (decision 0028).
   Garage built on it (`theLot`), and everything in
   `roads.json` laid on that (`withRoads`, `pathOf`, `outlineOf`). The spawn is written there, not read
   from the roads: move the 8 and move it too. The first road in the file is the main road: it
-  gets the junction dashes. `theGarage` is the Stadium's Garage, the repair shop, `shopAt(0, -51.5, π/2)`: four lifts and a bay on the
+  gets the junction dashes. `theGarage` is the Stadium's Garage, the repair shop, `shopAt(0, -51.5, π/2)`: its five bays on the
   apron, at the bottom middle, facing up into the Stadium, its floor from x -11 to 11 and y -61.5 to -41.5, its
   back wall's solid reaching the tyre wall (y -64 there). `theLot` and `theTrack` carry it as `garage` and its
   walls as `solids`; `emptyLot` has neither. The 8 is 17 m or more in front of its bays, 12.5 m at its corners.

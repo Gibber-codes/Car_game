@@ -716,7 +716,7 @@ describe("the world is never changed in place", () => {
 describe("the world in the repair shop (DSM-55)", () => {
   const shop = stadium.garage!;
 
-  it("whichever car the Player starts in, the others stand on the lifts and the last on the apron, clear of every wall and of each other", () => {
+  it("whichever car the Player starts in, the others stand on the apron out front, clear of every wall and of each other", () => {
     for (const first of theCars) {
       const view = readWorld(createWorld(stadium, startingIn(first.id)));
       const parked = view.cars.filter((_, i) => i !== view.driving);
@@ -724,24 +724,31 @@ describe("the world in the repair shop (DSM-55)", () => {
       parked.forEach(({ spec, snapshot }, k) => {
         expect(snapshot.position, spec.name).toEqual({ x: shop.bays[k + 1]!.x, y: shop.bays[k + 1]!.y });
         expect(snapshot.wall.touching, `${spec.name} in bay ${k + 2}`).toBe(false);
-        // Between the lift's columns with room to spare: a car's width and a hand either side.
+        // Clear of the shop's walls with room to spare.
         for (const corner of cornersOf(spec, snapshot)) expect(pastBarrier(stadium, corner.x, corner.y, 0).depth, `${spec.name} in bay ${k + 2}`).toBeLessThan(-0.15);
       });
     }
   });
 
-  it("the Player who gets out of the car on the apron can walk in through a door to the car on the scissor lift and get into it", () => {
+  it("the Player who gets out in front of the parked cars can walk into the shop through a door, back out, and get into one", () => {
     const cars = startingIn("muscle");
-    const apron = shop.bays[4]!, scissor = shop.bays[3]!;
-    // The Muscle car driven to the apron beside the Pickup, and the Player out of it.
-    let world = hop(createWorld(stadium, cars, { ...inFrontOf(apron, 0), x: apron.x + 3.5 * Math.sin(apron.yaw) }));
+    const bay = shop.bays[2]!;
+    const [c, s] = [Math.cos(bay.yaw), Math.sin(bay.yaw)];
+    /** A spot `out` metres out from the shop's front wall on the line `left` metres to the left of the middle bay. */
+    const spot = (out: number, left: number) => ({ x: bay.x + (out - 4.75) * c - left * s, y: bay.y + (out - 4.75) * s + left * c });
+    // The Muscle car stopped 12 m out in front of the middle bay, and the Player out of it.
+    let world = hop(createWorld(stadium, cars, { ...spot(12, 0), yaw: bay.yaw }));
     expect(readWorld(world).person).not.toBeNull();
-    // To the scissor lift's door, then in beside its car.
-    world = walkTo(world, inFrontOf(scissor, 6));
-    world = walkTo(world, { x: scissor.x - 1.6 * Math.sin(scissor.yaw), y: scissor.y + 1.6 * Math.cos(scissor.yaw) });
+    // Round the cars, along the gap behind them, in through door 3 to the middle of the floor, and back out.
+    for (const to of [spot(12, 2.2), spot(1.2, 2.2), spot(1.2, 0), spot(-8, 0), spot(1.2, 0), spot(1.2, 2.2), spot(4.75, 2.2)]) {
+      world = walkTo(world, to);
+      const p = readWorld(world).person!;
+      expect(Math.hypot(p.x - to.x, p.y - to.y), `to ${to.x.toFixed(1)}, ${to.y.toFixed(1)}`).toBeLessThan(0.3);
+    }
+    // Beside the middle car, and into it.
     expect(hopOf(world).can).toBe("in");
     const inside = readWorld(hop(world));
-    expect(inside.cars[inside.driving!]!.spec.id).toBe(cars[3]!.id);
+    expect(inside.cars[inside.driving!]!.spec.id).toBe(cars[2]!.id);
   });
 
   // The piers between the shop's doors are narrower than a car, as the box Garage's side walls were: the
@@ -752,7 +759,8 @@ describe("the world in the repair shop (DSM-55)", () => {
     for (const pier of piers) {
       const face = pier.y + pier.length / 2;
       for (const [throttle, speed] of [[0.4, 0], [1, 12]] as const) {
-        const cars = startingIn(id);
+        // The car alone, so none parked on the apron stands in its way.
+        const cars = [byId(id)];
         const stopped = after(createWorld(stadium, cars, { x: pier.x, y: face + 12, yaw: -Math.PI / 2, speed }), { throttle }, 4);
         const s = carOf(stopped, id);
         // Its nose is no further in than the wall gives (0.45 m), with a little for the frame.

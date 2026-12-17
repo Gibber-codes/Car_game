@@ -49,15 +49,16 @@ export const SHOP_SOLIDS: readonly Box[] = [
 ];
 
 /**
- * Where each car stands, nose out: on the four lifts (two 2-post, the 4-post and the scissor, in the order
- * their bay numbers run), then the fifth on the apron outside, in front of the reception.
+ * Where each car stands, nose out: all five side by side on the apron out front, one in front of each door and
+ * the fifth in front of the reception, so the shop itself is only scenery. Each car's tail is over 2 m from the
+ * front wall, room for the Player to walk between.
  */
 export const SHOP_BAYS: readonly (readonly [x: number, y: number])[] = [
-  [-8.81, -4.6],
-  [-4.44, -4.6],
-  [-0.06, -5.67],
-  [4.31, -5],
-  [8.75, -15],
+  [-8.8, -15],
+  [-4.4, -15],
+  [0, -15],
+  [4.4, -15],
+  [8.8, -15],
 ];
 
 /**

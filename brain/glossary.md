@@ -318,8 +318,8 @@ tuning screen (**Engine swaps**, **Setups**) that was never built; if it is, it 
 _Avoid_: pits, car park, menu
 
 **Bay**:
-One car's place in the **Garage**: where it stands at the start and after Reset car. Four are the shop's lifts,
-numbered over its doors; the fifth is on the apron outside.
+One car's place in the **Garage**: where it stands at the start and after Reset car. All five are side by side on the
+shop's apron, out front; the shop itself is scenery.
 
 **Solid**:
 Anything on the ground that stops a car and the **Player**, as a box: each of the **Garage**'s walls, each

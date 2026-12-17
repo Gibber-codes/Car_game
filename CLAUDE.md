@@ -51,7 +51,7 @@ it is built and tried alone.
   The Stadium's Garage is the map's too: since DSM-55 the repair shop from the Mobile Mechanic videos
   (decision 0028), laid out in `shop.ts` (`theGarage` in `drawn.ts`) and drawn by `shopView.ts` from
   `public/models/repair-shop.glb`, which `tools/shop/export_shop.py` makes in Blender from the shop's .blend in
-  OneDrive. At the bottom middle against the wall: four cars on its lifts and the fifth on the apron, its walls
+  OneDrive. At the bottom middle against the wall: all five cars parked on the apron out front, the shop itself scenery, its walls
   solid (`place.ts`'s `solids`, which `pastBarrier` answers for, as it does for the parked cars the world adds).
   `garage.ts` and `garageView.ts` are the plain box Garage it replaced, which the world's tests still use.
 - `src/parts/car/`: the cars: the simulation (`sim/`, pure, no three.js), the cars' list (`cars.ts`:

@@ -19,8 +19,9 @@ the fifth car parked on the apron since the shop has four bays, and a copy light
   and x -11 to 11 (`shopAt(0, -51.5, π/2)` in `drawn.ts`). The 8 did not have to move: it is 17 m or more in
   front of the bays and 12.5 m in front of the shop's corners. `test/garage.test.ts` keeps the floor and 8 m
   of apron clear of every road by 3 m.
-- **Four cars on the lifts, the fifth on the apron**, in front of the reception (`SHOP_BAYS` in `shop.ts`).
-  Bay 1 is the left lift as you look in, as the shop's own signs number them.
+- **All five cars parked on the apron out front** (`SHOP_BAYS` in `shop.ts`), one in front of each door and the
+  fifth in front of the reception, their tails over 2 m from the wall. The shop is scenery to drive past and walk
+  into; at first four stood on its lifts, but Gabriel wanted them all out front (2026-12-16).
 - **What is solid** is a dozen boxes from the Blender file's measurements (`SHOP_SOLIDS`): the walls, each
   1.2 m thick about the drawn 0.25 m (place.ts's rule), the back running on to the tyre wall; the piers
   between the doors; the office and parts store as one block; the stair; the compressor room; the 2-post
@@ -46,4 +47,4 @@ the fifth car parked on the apron since the shop has four bays, and a copy light
 ## Left for later
 
 - The props are not solid: a car or the Player passes through a tool chest or a cart.
-- The Muscle car is the one the game starts in, so the first lift stands empty; with `?car=` another is.
+- The Muscle car is the one the game starts in, so the first bay stands empty; with `?car=` another is.
