@@ -104,6 +104,8 @@ export interface Garage {
   high: number;
   bays: Bay[];
   walls: Solid[];
+  /** Where its look is served from, a .glb, when it is drawn from a model (the repair shop, `shop.ts`) rather than built in code. */
+  model?: string;
 }
 
 /** What a tyre stands on. Road includes curbs. */

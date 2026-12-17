@@ -1,9 +1,11 @@
-import { FrontSide, Vector3, type BufferGeometry, type Material, type Mesh, type MeshLambertMaterial, type Object3D } from "three";
+import { BoxGeometry, FrontSide, Group, Mesh, MeshPhysicalMaterial, Vector3, type BufferGeometry, type Material, type MeshLambertMaterial, type Object3D } from "three";
 import { describe, expect, it } from "vitest";
 import { createSim, footprint, readSim, stepSim, type Controls, type Spawn, type Tuning } from "../src/parts/car/sim";
 import { emptyLot, theGarage, theLot, theTrack, withRoads } from "../src/parts/map/drawn";
 import { garageAt } from "../src/parts/map/garage";
 import { makeGarage } from "../src/parts/map/garageView";
+import { SHOP_MODEL, SHOP_SOLIDS } from "../src/parts/map/shop";
+import { cutAway, farView, INSIDE_SEEN, seeThrough } from "../src/parts/map/shopView";
 import { bumpers, COLUMN_RADIUS, columns, distanceTo, figureEight, heightAt, insideWall, pastBarrier, pastSolid, stretches, surfaceAt, widthAt, withSolids, type Garage, type Place, type Solid } from "../src/parts/map/place";
 import { planOf } from "../src/parts/map/plan";
 import { makeTrack } from "../src/parts/map/track";
@@ -348,19 +350,24 @@ describe("a Garage", () => {
   });
 });
 
-describe("the Stadium's Garage", () => {
+describe("the Stadium's Garage, the repair shop (DSM-55)", () => {
   const g = theGarage;
   const [back, side] = [g.depth / 2, g.width / 2];
+  /** How far the outside of each side wall's solid is from the floor's middle. */
+  const outer = side + 0.85;
 
   it("is at the bottom middle, facing up into the Stadium, its walls solid on the track the game drives", () => {
     expect(theTrack.garage).toBe(theGarage);
     expect(theTrack.solids).toEqual(theGarage.walls);
     expect(g.x).toBe(0);
     expect(g.yaw).toBe(Math.PI / 2);
-    // A bay for each of the game's five cars.
+    expect(g.model).toBe(SHOP_MODEL);
+    // A bay for each of the game's five cars, and a solid for each of the shop's.
     expect(g.bays).toHaveLength(5);
-    // The back wall's inner face.
+    expect(g.walls).toHaveLength(SHOP_SOLIDS.length);
+    // The back wall's inner face, and its front 20 m up from it.
     expect(g.y - back).toBeCloseTo(-61.5, 6);
+    expect(g.y + back).toBeCloseTo(-41.5, 6);
     // The lot the Map page draws on has it too; the lot before anything is built on it has not.
     expect(theLot.garage).toBe(theGarage);
     expect(emptyLot.garage).toBeUndefined();
@@ -368,29 +375,29 @@ describe("the Stadium's Garage", () => {
     expect(withRoads(emptyLot, []).garage).toBeUndefined();
   });
 
-  it("stands each car in its bay nose up the Stadium, bay 1 on the left as you look in from the track", () => {
-    expect(g.bays.map((b) => +b.x.toFixed(6))).toEqual([7.2, 3.6, 0, -3.6, -7.2]);
+  it("parks all five cars side by side on the apron out front, numbered from the left as you look in, every one nose up the Stadium", () => {
+    expect(g.bays.map((b) => +b.x.toFixed(6) || 0)).toEqual([8.8, 4.4, 0, -4.4, -8.8]);
     for (const bay of g.bays) {
-      expect(bay.y).toBeCloseTo(-57.75, 6);
       expect(bay.yaw).toBe(Math.PI / 2);
+      // Outside the front wall, a tail's length and 2 m to walk between it and the wall.
+      expect(bay.y - 2.6).toBeGreaterThan(g.y + back + 2);
+      expect(bay.y).toBeCloseTo(g.bays[0]!.y, 6);
     }
   });
 
   it("is inside the tyre wall, its back against it: nothing gets behind the Garage", () => {
-    // Across the floor and a metre into each side wall.
-    for (const left of span(-side - 1, side + 1, 0.5)) {
+    // Across the floor and into each side wall's solid.
+    for (const left of span(-outer + 0.05, outer - 0.05, 0.5)) {
       for (const ahead of span(-back, back + 12, 0.5)) expect(insideWall(theTrack, ...inGarage(g, ahead, left))).toBe(true);
-      // From the back wall's face back past the tyres, every spot is in the one or the other (sampled off the
-      // line where the back wall's own back meets the tyre wall's face, which is in neither by a hair's breadth).
+      // From the back wall's face back past the tyres, every spot is in the one or the other.
       for (const behind of span(0.05, 4, 0.1)) expect(pastBarrier(theTrack, ...inGarage(g, -back - behind, left), 0).depth, `${behind} m behind, ${left} m across`).toBeGreaterThan(0);
     }
   });
 
-  it("its whole floor and 12 m of apron in front of it are flat concrete, clear of every road and every column", () => {
-    // How near the nearest road's edge, and the nearest column's face, come to any of it, walls included.
+  it("its floor and 8 m of apron in front of it are flat concrete, clear of every road and every column, and nothing solid stands on the apron", () => {
     let [toRoad, toColumn] = [Infinity, Infinity];
-    for (const left of span(-side - 1.2, side + 1.2, 0.6))
-      for (const ahead of span(-back, back + 12, 0.5)) {
+    for (const left of span(-outer, outer, 0.6))
+      for (const ahead of span(-back, back + 8, 0.5)) {
         const [x, y] = inGarage(g, ahead, left);
         for (const z of [undefined, 0]) expect(surfaceAt(theTrack, x, y, z)).toBe("concrete");
         expect(heightAt(theTrack, x, y)).toBe(0);
@@ -401,15 +408,25 @@ describe("the Stadium's Garage", () => {
       }
     expect(toRoad).toBeGreaterThan(3);
     expect(toColumn).toBeGreaterThan(3);
-    // And nothing solid on the floor or the apron between the side walls.
-    for (const left of span(-side + 0.1, side - 0.1, 0.5))
-      for (const ahead of span(-back + 0.1, back + 12, 0.5)) expect(pastBarrier(theTrack, ...inGarage(g, ahead, left), 0, [g.x, g.y]).depth).toBeLessThan(0);
+    for (const left of span(-outer, outer, 0.5))
+      for (const ahead of span(back + 1.2, back + 8, 0.5)) expect(pastBarrier(theTrack, ...inGarage(g, ahead, left), 0, [g.x, g.y + 30]).depth).toBeLessThan(0);
+  });
+
+  it("each car has the way out: nothing solid in front of it across the apron", () => {
+    // To the apron's edge, 8 m out from the front wall.
+    for (const bay of g.bays)
+      for (let out = 0; out < 8 - (bay.y - g.y - back); out += 0.25)
+        for (const across of [-1.2, 0, 1.2]) {
+          const at: [number, number] = [bay.x - across * Math.sin(bay.yaw) + out * Math.cos(bay.yaw), bay.y + across * Math.cos(bay.yaw) + out * Math.sin(bay.yaw)];
+          expect(pastBarrier(theTrack, ...at, 0, at).depth, `${out} m out of the bay at ${bay.x}, ${across} across`).toBeLessThan(0);
+        }
   });
 });
 
 describe("driving at the Stadium's Garage", () => {
   const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
   const g = theGarage;
+  const outer = g.width / 2 + 0.85;
   /** A car put down at `from` and driven straight with these controls for `seconds`. */
   const drive = (from: Spawn, controls: Partial<Controls>, seconds: number) => {
     let sim = createSim(tuning, theTrack, from);
@@ -433,23 +450,24 @@ describe("driving at the Stadium's Garage", () => {
   });
 
   it("a car driven straight out of a bay, Throttle down, touches nothing on its way out across the apron", () => {
-    for (const bay of g.bays) {
-      const shots = drive(bay, { throttle: 1 }, 2.5);
+    // For a second: short of the 8.
+    g.bays.forEach((bay, i) => {
+      const shots = drive(bay, { throttle: 1 }, 1);
       for (const s of shots) {
-        expect(s.wall.touching).toBe(false);
+        expect(s.wall.touching, `bay ${i + 1}`).toBe(false);
         expect(s.wall.impact).toBe(0);
         expect(Math.abs(s.position.x - bay.x)).toBeLessThan(1);
       }
-      // Out through the front and on.
+      // Out through the doors and on.
       expect(shots.at(-1)!.position.y).toBeGreaterThan(g.y + g.depth / 2 + 3);
-    }
+    });
   });
 
   it("a car driven at a side wall from outside is stopped by it, and never gets inside", () => {
     const { front } = footprint(tuning.car);
     for (const way of [1, -1]) {
       // The wall's outer face, and a car 12 m out from it, pointing at it. Slowly, then as fast as a car is likely to be going there.
-      const face = way * (g.width / 2 + 1.2);
+      const face = way * outer;
       for (const [speed, seconds] of [[0, 4], [30, 1.5]] as const) {
         const shots = drive({ x: face + way * 12, y: g.y, yaw: way > 0 ? Math.PI : 0, speed }, { throttle: 1 }, seconds);
         expect(Math.max(...shots.map((s) => s.wall.impact)), `at ${speed} m/s`).toBeGreaterThan(1);
@@ -463,18 +481,120 @@ describe("driving at the Stadium's Garage", () => {
     }
   });
 
-  it("a car reversed at the back wall from its bay is stopped by it", () => {
+  it("a car reversed from the apron in through a door is stopped by the back wall", () => {
     const { back } = footprint(tuning.car);
     const bay = g.bays[1]!;
-    // Held Brake at a standstill drives backwards.
-    const shots = drive(bay, { brake: 1 }, 4);
+    // Held Brake at a standstill drives backwards: in through door 2, and 25 m back to the wall.
+    const shots = drive(bay, { brake: 1 }, 12);
     expect(shots.some((s) => s.wall.touching)).toBe(true);
     for (const s of shots) expect(s.position.y + back).toBeGreaterThan(g.y - g.depth / 2 - 0.58);
   });
 });
 
-describe("the Garage's look", () => {
-  const g = theGarage;
+describe("the repair shop's look (DSM-55)", () => {
+  it("is a group named garage where the map's Garage is, turned as it faces, holding the model turned so its doors are the front", () => {
+    const group = makeGarage(theGarage);
+    expect(group.name).toBe("garage");
+    // The map's (x, y) is the scene's (x, -z).
+    expect(group.position.toArray()).toEqual([theGarage.x, 0, -theGarage.y]);
+    expect(group.rotation.y).toBe(theGarage.yaw);
+    const model = group.getObjectByName("garage model")!;
+    expect(model.rotation.y).toBeCloseTo(Math.PI / 2, 9);
+    // The shop's doors face +z once exported: turned so, they face the Garage's own front, its x.
+    model.updateMatrix();
+    const doors = new Vector3(0, 0, 1).applyMatrix4(model.matrix);
+    expect(doors.x).toBeCloseTo(1, 9);
+    // Outside a page nothing is loaded: the tests read no file.
+    expect(model.children).toHaveLength(0);
+  });
+
+  it("hides a wall that stands between the car and the camera, and shows it again once it does not", () => {
+    const group = makeGarage(theGarage);
+    const wall = new Mesh(new BoxGeometry(10, 4, 0.25));
+    wall.name = "Wall_Back";
+    wall.position.set(0, 2, 5);
+    group.add(wall);
+    group.userData.occluders.push(wall);
+    group.updateMatrixWorld(true);
+    const car = new Vector3().copy(group.position).add(new Vector3(0, 1, 0));
+    const behind = new Vector3().copy(wall.getWorldPosition(new Vector3())).multiplyScalar(2).sub(car);
+    cutAway(group, car, behind);
+    expect(wall.visible).toBe(false);
+    cutAway(group, car, car.clone().add(new Vector3(0, 2, 0)));
+    expect(wall.visible).toBe(true);
+    // A prop full of gaps, a rack the line passes between the bars of, is hidden all the same; the lift beside the car is not.
+    const rack = new Mesh(new BoxGeometry(0.1, 2, 0.1));
+    rack.position.set(0.5, 1, 7.5);
+    const lift = new Mesh(new BoxGeometry(0.4, 4, 0.4));
+    lift.position.set(0, 2, -1.4);
+    group.add(rack, lift);
+    group.userData.occluders.push(rack, lift);
+    group.updateMatrixWorld(true);
+    const far = new Vector3(0, 1, 10).applyMatrix4(group.matrixWorld);
+    cutAway(group, car, far);
+    expect(rack.visible).toBe(false);
+    expect(lift.visible).toBe(true);
+    // From across the Stadium only its far view is drawn, and none of its own parts.
+    const farOff = new Group();
+    group.add(farOff);
+    group.userData.far = farOff;
+    const across = car.clone().add(new Vector3(0, 3, INSIDE_SEEN + 5));
+    cutAway(group, across, across);
+    expect(farOff.visible).toBe(true);
+    for (const part of [rack, lift, wall]) expect(part.visible).toBe(false);
+    cutAway(group, car, car);
+    expect(farOff.visible).toBe(false);
+    // On foot the camera is the Player's eyes: nothing is hidden.
+    wall.visible = false;
+    cutAway(group, car, car);
+    expect(wall.visible).toBe(true);
+    // A Garage built in code has nothing to hide, and no Garage is no matter.
+    expect(() => cutAway(makeGarage(garageAt(0, 0, 0)), car, behind)).not.toThrow();
+    expect(() => cutAway(undefined, car, behind)).not.toThrow();
+  });
+});
+
+describe("the repair shop's far view", () => {
+  it("is a mesh for each material, each part where it stood under the model's root", () => {
+    const [brick, glass] = [new MeshPhysicalMaterial(), new MeshPhysicalMaterial()];
+    const root = new Group();
+    root.position.set(100, 0, 0);
+    const parts = [[brick, 0], [brick, 4], [glass, 8]].map(([material, x]) => {
+      const mesh = new Mesh(new BoxGeometry(1, 1, 1), material as MeshPhysicalMaterial);
+      mesh.position.x = x as number;
+      root.add(mesh);
+      return mesh;
+    });
+    const far = farView(parts, root);
+    expect(far.name).toBe("garage far");
+    expect(far.children).toHaveLength(2);
+    // The two brick boxes in one, 0 and 4 along: from -0.5 to 4.5 in the root's own frame, not the world's.
+    const bricks = far.children.find((c) => (c as Mesh).material === brick) as Mesh;
+    bricks.geometry.computeBoundingBox();
+    expect(bricks.geometry.boundingBox!.min.x).toBeCloseTo(-0.5, 6);
+    expect(bricks.geometry.boundingBox!.max.x).toBeCloseTo(4.5, 6);
+  });
+});
+
+describe("the repair shop's glass", () => {
+  it("is plain see-through glass, not glass that bends the light, which draws the whole scene twice a frame", () => {
+    const glass = new MeshPhysicalMaterial({ transmission: 1 });
+    seeThrough(glass);
+    expect(glass.transmission).toBe(0);
+    expect(glass.transparent).toBe(true);
+    expect(glass.opacity).toBeGreaterThan(0);
+    expect(glass.opacity).toBeLessThan(1);
+    // Anything else is left as it was.
+    const paint = new MeshPhysicalMaterial({ color: "#d6262b" });
+    seeThrough(paint);
+    expect(paint.transparent).toBe(false);
+    expect(paint.opacity).toBe(1);
+  });
+});
+
+describe("a Garage's look, built in code", () => {
+  // The plain box Garage the Stadium had before the repair shop: a Garage with no model of its own is drawn so.
+  const g = garageAt(0, -57.75, Math.PI / 2, 5);
   const named = (group: Object3D, name: string) => {
     const mesh = group.children.find((c) => c.name === name);
     if (!mesh) throw new Error(`the Garage has no "${name}"`);
@@ -597,11 +717,12 @@ describe("the Garage from above (the Map page and the Style guide)", () => {
     expect(count(svg, "data-garage=")).toBe(1);
     expect(count(svg, "data-bay=")).toBe(5);
     for (const bay of [1, 2, 3, 4, 5]) expect(svg).toContain(`data-bay="${bay}"`);
-    // Its floor, corner to corner: 9 m either side, from y -54 back to -61.5 (down the page is more).
+    // Its floor, corner to corner: 11 m either side, from y -41.5 back to -61.5 (down the page is more).
     const floor = svg.match(/data-garage="[^"]*" d="([^"]+)"/)![1]!;
-    for (const corner of ["9,54", "-9,54", "9,61.5", "-9,61.5"]) expect(floor).toContain(corner);
-    // And its three walls.
-    expect(count(svg, "data-garage-wall")).toBe(3);
+    for (const corner of ["11,41.5", "-11,41.5", "11,61.5", "-11,61.5"]) expect(floor).toContain(corner);
+    // And whatever of it is solid, drawn over the floor.
+    expect(count(svg, "data-garage-wall")).toBe(SHOP_SOLIDS.length);
+    expect(svg.indexOf("data-garage-wall")).toBeGreaterThan(svg.indexOf("data-garage="));
     // The Map page draws on the lot, with whatever roads there are.
     expect(count(planOf(withRoads(theLot, []), theLot), "data-garage=")).toBe(1);
   });

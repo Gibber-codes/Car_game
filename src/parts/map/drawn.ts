@@ -1,7 +1,7 @@
-import { garageAt } from "./garage";
 import { smooth, smoothHigh, type Path, type Place, type Point } from "./place";
 import { joins, parseRoads, ROAD_KINDS, type Road } from "./roads";
 import saved from "./roads.json";
+import { shopAt } from "./shop";
 
 /** The angle each of the 8's straights makes with the x axis, radians: its loops are 35 m round about (±45, 0). */
 const SPLAY = Math.asin(35 / 45);
@@ -65,11 +65,12 @@ export const emptyLot: Place = {
 };
 
 /**
- * The Stadium's Garage: at the bottom middle, its back against the tyre wall (which is at y -64 there, the
- * back wall's inner face at -61.5), facing up into the Stadium. Five bays, one for each of the game's cars; the 8's nearest edge is about
- * 21 m from its front, and no road is drawn near it: the plan marks it so none is.
+ * The Stadium's Garage, the repair shop from the Mobile Mechanic videos (DSM-55): at the bottom middle, facing up
+ * into the Stadium, its floor from x -11 to 11 and y -61.5 to -41.5, its back wall's solid reaching the tyre wall
+ * (y -64 there). All five cars parked side by side on its apron, out front. No road is drawn
+ * near it: the plan marks it so none is.
  */
-export const theGarage = garageAt(0, -57.75, Math.PI / 2, 5);
+export const theGarage = shopAt(0, -51.5, Math.PI / 2);
 
 /** The Stadium as it stands before any road is laid: the empty lot with its Garage, whose walls are solid. The Map page draws on this. */
 export const theLot: Place = { ...emptyLot, garage: theGarage, solids: theGarage.walls };

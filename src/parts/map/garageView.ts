@@ -1,6 +1,7 @@
 import { BufferGeometry, Color, Float32BufferAttribute, Group, Mesh, MeshLambertMaterial, Vector3, type Material } from "three";
 import { SIDE_WALL } from "./garage";
 import type { Garage } from "./place";
+import { makeShop } from "./shopView";
 
 // The Garage's look: a painted floor with a white line between the bays and a number at each, the back
 // and side walls, a flat roof, and across the front a beam with a stripe of colour on a pier each side.
@@ -104,6 +105,8 @@ const paintNumber = (paint: ReturnType<typeof faces>, number: number, ahead: num
  * inside faces, "garage front" the beam and the piers.
  */
 export const makeGarage = (garage: Garage): Group => {
+  // A Garage with a model of its own (the repair shop, DSM-55) is drawn from it, not built here.
+  if (garage.model) return makeShop(garage);
   const { width, depth, high } = garage;
   const [back, front, side] = [-depth / 2, depth / 2, width / 2];
   const bay = width / garage.bays.length;

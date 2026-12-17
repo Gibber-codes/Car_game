@@ -310,14 +310,16 @@ A marker to drift round; one that is hit tips over. None on the figure-8 for now
 off), though the game still supports them.
 
 **Garage**:
-The building at the bottom middle of the **Stadium**, its back to the wall and its front open, where the cars
+The building at the bottom middle of the **Stadium**, its back to the wall and its doors open, where the cars
 not being driven stand, one in each **Bay**. The **Player** drives or walks in and changes car there
-([decision 0024](decisions/0024-cars-and-a-garage-to-walk-into.md)). Until 2026-12-09 this word meant a
+([decision 0024](decisions/0024-cars-and-a-garage-to-walk-into.md)). Since 2026-12-16 it is the repair shop
+from the Mobile Mechanic videos ([decision 0028](decisions/0028-the-garage-is-the-repair-shop-from-the-videos.md)). Until 2026-12-09 this word meant a
 tuning screen (**Engine swaps**, **Setups**) that was never built; if it is, it wants another name.
 _Avoid_: pits, car park, menu
 
 **Bay**:
-One car's place in the **Garage**, numbered on the floor: where it stands at the start and after Reset car.
+One car's place in the **Garage**: where it stands at the start and after Reset car. All five are side by side on the
+shop's apron, out front; the shop itself is scenery.
 
 **Solid**:
 Anything on the ground that stops a car and the **Player**, as a box: each of the **Garage**'s walls, each

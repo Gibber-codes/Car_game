@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { theCars, type CarSpec } from "../src/parts/car/cars";
 import { createSim, footprint, readSim, stepSim, type Controls, type Snapshot, type Spawn } from "../src/parts/car/sim";
-import { theTrack, withRoads } from "../src/parts/map/drawn";
+import { theTrack as stadium, withRoads } from "../src/parts/map/drawn";
+import { garageAt } from "../src/parts/map/garage";
 import { figureEight, pastBarrier, type Bay, type Place, type Solid } from "../src/parts/map/place";
 import { parseRoads } from "../src/parts/map/roads";
 import { WALK } from "../src/parts/person/walk";
@@ -9,6 +10,12 @@ import { createWorld, hop, hopOf, readWorld, resetWorld, startingIn as carsStart
 
 // The world: every car, each with its own sim, and the Player, who is in one of them or on foot. The game
 // steps it and draws what it reads; here it is driven through the same few functions, on the Stadium.
+
+// The world's rules are tried in the Stadium with the plain box Garage it had before the repair shop (DSM-55):
+// five bays side by side and three walls, so a test can say where a wall or a bay is in a line. The shop's own
+// layout is tried in garage.test.ts, and the world on it at the end of this file.
+const box = garageAt(0, -57.75, Math.PI / 2, 5);
+const theTrack: Place = { ...stadium, garage: box, solids: box.walls };
 
 const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: 0, clutchKick: false, manualGears: false, shiftUp: false, shiftDown: false };
 const FRAME = 1 / 60;
@@ -702,6 +709,63 @@ describe("the world is never changed in place", () => {
       hopOf(world);
       resetWorld(world);
       expect(JSON.stringify(readWorld(world))).toBe(before);
+    }
+  });
+});
+
+describe("the world in the repair shop (DSM-55)", () => {
+  const shop = stadium.garage!;
+
+  it("whichever car the Player starts in, the others stand on the apron out front, clear of every wall and of each other", () => {
+    for (const first of theCars) {
+      const view = readWorld(createWorld(stadium, startingIn(first.id)));
+      const parked = view.cars.filter((_, i) => i !== view.driving);
+      expect(parked).toHaveLength(4);
+      parked.forEach(({ spec, snapshot }, k) => {
+        expect(snapshot.position, spec.name).toEqual({ x: shop.bays[k + 1]!.x, y: shop.bays[k + 1]!.y });
+        expect(snapshot.wall.touching, `${spec.name} in bay ${k + 2}`).toBe(false);
+        // Clear of the shop's walls with room to spare.
+        for (const corner of cornersOf(spec, snapshot)) expect(pastBarrier(stadium, corner.x, corner.y, 0).depth, `${spec.name} in bay ${k + 2}`).toBeLessThan(-0.15);
+      });
+    }
+  });
+
+  it("the Player who gets out in front of the parked cars can walk into the shop through a door, back out, and get into one", () => {
+    const cars = startingIn("muscle");
+    const bay = shop.bays[2]!;
+    const [c, s] = [Math.cos(bay.yaw), Math.sin(bay.yaw)];
+    /** A spot `out` metres out from the shop's front wall on the line `left` metres to the left of the middle bay. */
+    const spot = (out: number, left: number) => ({ x: bay.x + (out - 4.75) * c - left * s, y: bay.y + (out - 4.75) * s + left * c });
+    // The Muscle car stopped 12 m out in front of the middle bay, and the Player out of it.
+    let world = hop(createWorld(stadium, cars, { ...spot(12, 0), yaw: bay.yaw }));
+    expect(readWorld(world).person).not.toBeNull();
+    // Round the cars, along the gap behind them, in through door 3 to the middle of the floor, and back out.
+    for (const to of [spot(12, 2.2), spot(1.2, 2.2), spot(1.2, 0), spot(-8, 0), spot(1.2, 0), spot(1.2, 2.2), spot(4.75, 2.2)]) {
+      world = walkTo(world, to);
+      const p = readWorld(world).person!;
+      expect(Math.hypot(p.x - to.x, p.y - to.y), `to ${to.x.toFixed(1)}, ${to.y.toFixed(1)}`).toBeLessThan(0.3);
+    }
+    // Beside the middle car, and into it.
+    expect(hopOf(world).can).toBe("in");
+    const inside = readWorld(hop(world));
+    expect(inside.cars[inside.driving!]!.spec.id).toBe(cars[2]!.id);
+  });
+
+  // The piers between the shop's doors are narrower than a car, as the box Garage's side walls were: the
+  // world's pokes stop a car whose nose they come in between the corners of.
+  const piers = shop.walls.filter((w) => Math.abs(w.y - (shop.y + shop.depth / 2)) < 0.1 && w.width < 1);
+  it.each(["coupe", "hatch", "muscle", "pickup"])("the %s driven nose-on at a pier between two doors is stopped by it", (id) => {
+    expect(piers).toHaveLength(3);
+    for (const pier of piers) {
+      const face = pier.y + pier.length / 2;
+      for (const [throttle, speed] of [[0.4, 0], [1, 12]] as const) {
+        // The car alone, so none parked on the apron stands in its way.
+        const cars = [byId(id)];
+        const stopped = after(createWorld(stadium, cars, { x: pier.x, y: face + 12, yaw: -Math.PI / 2, speed }), { throttle }, 4);
+        const s = carOf(stopped, id);
+        // Its nose is no further in than the wall gives (0.45 m), with a little for the frame.
+        expect(s.position.y - footprint(byId(id).tuning.car).front, `${id} at ${speed} m/s, the pier at ${pier.x}`).toBeGreaterThan(face - 0.6);
+      }
     }
   });
 });
