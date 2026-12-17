@@ -19,7 +19,8 @@
       canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
       .turn-phone { display: none; position: fixed; inset: 0; z-index: 10; place-items: center; text-align: center;
         padding: 32px; background: #0f1116; font-size: 20px; line-height: 1.4; }
-      @media (orientation: portrait) { .turn-phone { display: grid; } }
+      /* Only a touch screen is asked to turn: a computer plays in a window of any shape (device.ts). */
+      @media (orientation: portrait) and (any-pointer: coarse) { .turn-phone { display: grid; } }
     </style>
   </head>
   <body>

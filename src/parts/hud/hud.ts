@@ -25,6 +25,10 @@ const MARKUP = `
     <div class="stick-zone" data-testid="stick-zone"><div class="stick" data-testid="stick" aria-hidden="true"><div class="knob"></div></div></div>
     <div class="look-zone" data-testid="look-zone"><span class="look-hint" aria-hidden="true">Drag to look</span></div>
   </div>
+  <div class="key-guide" data-testid="key-guide" aria-hidden="true">
+    <dl class="drive-keys"><dt>W S</dt><dd>Throttle, Brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space</dt><dd>Handbrake</dd><dt>C</dt><dd>Clutch kick</dd><dt>E Q</dt><dd>Gear up, down</dd><dt>F</dt><dd>Get out</dd><dt>R</dt><dd>Reset car</dd><dt>Esc</dt><dd>Pause</dd></dl>
+    <dl class="foot-keys"><dt>W S</dt><dd>Walk</dd><dt>A D</dt><dd>Turn</dd><dt>Click</dt><dd>Look with the mouse</dd><dt>F</dt><dd>Get in</dd><dt>Esc</dt><dd>Let the mouse go</dd></dl>
+  </div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
   <div class="btn hop-btn" data-testid="hop" role="button"><span>Get out</span><small></small></div>
   <div class="rev-arc" data-testid="rpm" data-rpm="0" aria-hidden="true">
@@ -224,6 +228,8 @@ export const mountHud = (root: HTMLElement) => {
     foot: { stickZone: el("stick-zone"), stick: el("stick"), knob: el("stick").querySelector<HTMLElement>(".knob")!, look: el("look-zone") } satisfies FootParts,
     /** The Player is out of the car, or back in one: on foot nothing of the car is shown (the Pads, the speed and gear, the revs, the pedals' guide, the Drift meter; hud.css), and the joystick and the look pad are. */
     onFoot: (on: boolean) => void root.classList.toggle("on-foot", on),
+    /** Played on the keys and the mouse (a computer, device.ts): the Pads are hidden and the keys' guide shown in their place (hud.css). */
+    keys: (on: boolean) => void root.classList.toggle("keys", on),
     install: { row: el("install"), button: el("install-game"), ios: el("install-ios") },
     /** The sheet that asks once, on a phone's first visit, to install the game. */
     installAsk: { sheet: el("install-ask"), install: el("install-ask-install"), ios: el("install-ask-ios"), later: el("install-ask-later") },

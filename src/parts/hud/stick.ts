@@ -27,3 +27,9 @@ export const stickOf = (dx: number, dy: number) => {
 
 /** The view turned by a finger dragged (dx, dy) px on the look pad: right turns right (+ is left), up looks up. */
 export const lookOf = (dx: number, dy: number) => ({ turnBy: -dx * LOOK.perPx, pitchBy: -dy * LOOK.perPx });
+
+/** The mouse on a computer, its pointer locked: radians the view turns for each pixel it moves, finer than a finger's, as a mouse moves further. */
+export const MOUSE = { perPx: 0.0025 };
+
+/** The view turned by the mouse moved (dx, dy) px: right turns right, up looks up, as a finger's drag does. */
+export const mouseLookOf = (dx: number, dy: number) => ({ turnBy: -dx * MOUSE.perPx + 0, pitchBy: -dy * MOUSE.perPx + 0 });

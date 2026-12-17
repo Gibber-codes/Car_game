@@ -1,4 +1,4 @@
-import { lookOf, STICK, stickOf } from "./stick";
+import { lookOf, mouseLookOf, STICK, stickOf } from "./stick";
 
 /** The parts of the screen on foot (`mountHud`'s `foot`): the joystick's half, its ring and knob, and the look pad's half. */
 export interface FootParts {
@@ -14,13 +14,28 @@ export interface FootParts {
  * pushed (`stickOf`); a finger dragged on the other half looks about (`lookOf`), and so does a mouse held
  * down on it. `read` gives what was asked since the last read: the push as it stands, and the look dragged
  * since, which it then lets go of, so a drag is turned by once. Shown only on foot (hud.css's `.on-foot`).
+ *
+ * On a computer (`keys()`, device.ts) the keys walk, and a click anywhere locks the mouse to look about with,
+ * as a PC game does, until Esc lets it go; there is no joystick.
  */
-export const createFoot = (p: FootParts) => {
+export const createFoot = (p: FootParts, keys: () => boolean = () => false) => {
   let stickFinger: number | null = null;
   let from = { x: 0, y: 0 };
   let push = { walk: 0, side: 0 };
   const looking = new Map<number, { x: number; y: number }>();
   let dragged = { x: 0, y: 0 };
+  let moused = { x: 0, y: 0 };
+
+  /** On a computer a click locks the mouse to look with, and nothing else; true when it did. */
+  const lockMouse = (e: PointerEvent) => {
+    if (!keys()) return false;
+    e.preventDefault();
+    if (!document.pointerLockElement) void Promise.resolve(document.body.requestPointerLock?.()).catch(() => {});
+    return true;
+  };
+  document.addEventListener("mousemove", (e) => {
+    if (document.pointerLockElement) moused = { x: moused.x + e.movementX, y: moused.y + e.movementY };
+  });
 
   const rest = () => {
     stickFinger = null;
@@ -34,7 +49,7 @@ export const createFoot = (p: FootParts) => {
   rest();
 
   p.stickZone.addEventListener("pointerdown", (e) => {
-    if (stickFinger !== null) return;
+    if (lockMouse(e) || stickFinger !== null) return;
     e.preventDefault();
     stickFinger = e.pointerId;
     p.stickZone.setPointerCapture?.(e.pointerId);
@@ -59,6 +74,7 @@ export const createFoot = (p: FootParts) => {
   p.stickZone.addEventListener("pointercancel", lift);
 
   p.look.addEventListener("pointerdown", (e) => {
+    if (lockMouse(e)) return;
     e.preventDefault();
     p.look.setPointerCapture?.(e.pointerId);
     looking.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -77,14 +93,19 @@ export const createFoot = (p: FootParts) => {
     /** The joystick's push now, and the look dragged since the last read (let go of once read). */
     read: () => {
       const look = lookOf(dragged.x, dragged.y);
+      const mouse = mouseLookOf(moused.x, moused.y);
       dragged = { x: 0, y: 0 };
-      return { ...push, turnBy: look.turnBy + 0, pitchBy: look.pitchBy + 0 };
+      moused = { x: 0, y: 0 };
+      return { ...push, turnBy: look.turnBy + mouse.turnBy + 0, pitchBy: look.pitchBy + mouse.pitchBy + 0 };
     },
     /** Back in a car: the joystick at rest and nothing owed. */
     reset: () => {
       rest();
       looking.clear();
       dragged = { x: 0, y: 0 };
+      moused = { x: 0, y: 0 };
+      // Back in a car the mouse is the page's again.
+      if (document.pointerLockElement) document.exitPointerLock?.();
     },
     /** The joystick's size, for the page's CSS. */
     radius: STICK.radius,

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { devices, expect, test, type Page } from "@playwright/test";
 
 /** What the Driver is doing with the Player's keys, from the game's own snapshot. */
 const driven = (page: Page) =>
@@ -35,4 +35,36 @@ test("on the keys: Shift is the Clutch kick, as C is, Space the Handbrake, and E
   // Space sends no Throttle with it, unlike the Handbrake button, whose thumb has left the Throttle.
   expect(await sent(page)).toMatchObject({ handbrake: 1, throttle: 0 });
   await page.keyboard.up(" ");
+});
+
+test.describe("on a computer", () => {
+  // A desktop browser, a mouse and no touch screen, whatever the phone project says.
+  const { defaultBrowserType: _, ...desktop } = devices["Desktop Chrome"];
+  test.use(desktop);
+
+  test("the Pads are hidden and the keys' guide shown, the keys on foot after F", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByTestId("key-guide")).toBeVisible();
+    await expect(page.locator(".drive-keys")).toBeVisible();
+    for (const id of ["throttle", "brake", "steer-left", "clutch-kick"]) await expect(page.getByTestId(id), id).toBeHidden();
+    // Out of the car on F: the guide says how to walk and look.
+    await page.keyboard.press("f");
+    await expect(page.locator(".foot-keys")).toBeVisible();
+    await expect(page.locator(".drive-keys")).toBeHidden();
+    await expect(page.getByTestId("stick")).toBeHidden();
+  });
+
+  test("a window taller than it is wide still plays: only a phone is asked to turn sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 700, height: 900 });
+    await page.goto("/");
+    await expect(page.getByTestId("turn-phone")).toBeHidden();
+    await expect(page.getByTestId("key-guide")).toBeVisible();
+  });
+});
+
+test("on a phone the keys' guide is not shown, and the Pads are", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("throttle")).toBeAttached();
+  await expect(page.getByTestId("key-guide")).toBeHidden();
+  expect(await page.evaluate(() => document.body.classList.contains("keys"))).toBe(false);
 });

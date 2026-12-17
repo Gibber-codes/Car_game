@@ -179,3 +179,15 @@ body:not(.mirror) .ruler.plain, body.mirror .ruler.mirrored { display: contents;
 [data-pedal="brake"] > div { background: rgba(240, 80, 70, .8); }
 [data-pedal="gas"] > div { background: rgba(95, 211, 138, .8); }
 [data-pedal="handbrake"] > div { background: rgba(232, 176, 75, .85); }
+
+/* On a computer (`.keys`, device.ts): no Pads, no joystick, and the keys' guide in the bottom left instead. */
+.key-guide { display: none; }
+.keys .pad, .keys .area, .keys .rulers, .keys .stick, .keys .look-hint { display: none; }
+.keys .key-guide { display: block; position: fixed; left: calc(var(--safe-l) + 12px); bottom: calc(var(--safe-b) + 12px);
+  padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, .4); color: rgba(255, 255, 255, .85);
+  font: 12px/1.5 system-ui, sans-serif; pointer-events: none; }
+.key-guide dl { display: grid; grid-template-columns: auto auto; gap: 0 10px; margin: 0; }
+.key-guide dt { font-weight: 700; text-align: right; }
+.key-guide dd { margin: 0; }
+.keys .foot-keys, .keys.on-foot .drive-keys { display: none; }
+.keys.on-foot .foot-keys { display: grid; }

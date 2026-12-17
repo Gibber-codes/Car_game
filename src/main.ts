@@ -1,6 +1,7 @@
 import { WebGLRenderer } from "three";
 import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
+import { playsOnKeys } from "./parts/hud/device";
 import { createFoot } from "./parts/hud/foot";
 import { createHop } from "./parts/hud/hop";
 import { mountHud } from "./parts/hud/hud";
@@ -155,7 +156,11 @@ document.addEventListener("visibilitychange", () => {
 
 // The hop button, or F: out of the car when it is stopped, and on foot into the car beside the Player. Not while paused.
 // On foot, first person: the joystick and the look pad (foot.ts).
-const feet = createFoot(hud.foot);
+// On a computer the keys and the mouse play it (device.ts): the Pads hidden, a click on foot locks the mouse to look with.
+const onKeys = () => playsOnKeys((q) => matchMedia(q).matches);
+hud.keys(onKeys());
+for (const q of ["(any-pointer: fine)", "(any-pointer: coarse)"]) matchMedia(q).addEventListener?.("change", () => hud.keys(onKeys()));
+const feet = createFoot(hud.foot, onKeys);
 let wasOnFoot = false;
 
 const hopButton = createHop(hud.hop, () => {

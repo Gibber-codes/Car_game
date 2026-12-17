@@ -14,6 +14,12 @@ What is drawn over the game and what the player presses.
   On foot (`mountHud`'s `onFoot`) the Gauges, the pedals' guide, the Drift meter and the Pads are hidden,
   and the joystick and the look pad shown (`foot.ts`, below). The keys still walk: W and S, A and D turn; the Clutch kick, the
   Handbrake and the Gear flick do nothing (the world's rule, `src/world.ts`).
+- `device.ts`: `playsOnKeys` (pure, `test/device.test.ts`): a computer (a mouse, no touch screen at all, by the
+  media queries) plays on the keys and the mouse (DSM-56, 2026-12-17). `main.ts` gives it to `mountHud`'s `keys`,
+  which marks the HUD `.keys`: the Pads, the rulers and the joystick hidden, a guide to the keys in the bottom left
+  (in the car and on foot), and a click on foot locks the mouse to look with (`foot.ts`, `mouseLookOf`). A touch
+  screen keeps the Pads, a touch laptop too. Only a touch screen is told to turn sideways (`index.html`).
+  `e2e/keys.spec.ts` tries it in a desktop browser.
 - `stick.ts` and `foot.ts`: on foot, first person (Gabriel, 2026-12-11). `stick.ts` is pure (`test/stick.test.ts`):
   `stickOf` turns a finger's push from where it came down into `walk` (+1 up the screen, forwards) and `side`
   (+1 to the Player's left), nothing in the dead middle (`STICK.dead`), 1 at the rim (`STICK.radius`, 56 px),
