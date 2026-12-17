@@ -11,18 +11,19 @@ Two meshes come out, already in the game's car frame (x forward, y up, z to the 
 The paint keeps its Blender name, "Metro red", so the game can paint it the car's own colour.
 """
 import sys
+from math import radians
 
 import bpy
 from mathutils import Matrix, Vector
 
 OUT = sys.argv[sys.argv.index("--") + 1]
 
-# The outside of the car: these collections, less what is only seen with a door open or the car on a lift.
+# The outside of the car: these collections. "Body inside" is in them: it is what is seen through the gaps between panels.
 BODY_COLLECTIONS = {"Metro body shell", "Metro doors and hatch", "Metro bumpers and lights", "Metro glass and trim"}
-BODY_DROP = {"Body inside"}
 WHEEL = ("Tire front left", "Rim front left", "Lug nuts front left")
-# The panels were made for close-ups: each with more than BUSY faces keeps KEEP of them.
-BUSY, KEEP = 600, 0.25
+# The panels were made for close-ups: in each with more than BUSY faces, those within FLAT degrees of their neighbours
+# are made one. Their edges are kept as they are: thinning those too tore gaps between the panels.
+BUSY, FLAT, FLAT_INSIDE, FLAT_WHEEL = 600, 2.5, 5, 6
 # Blender's Metro faces -y with its left at +x. Turned a quarter about z its nose is at +x and its left at +y,
 # which the glTF export's y-up turn puts at -z: the game's frame.
 TURN = Matrix.Rotation(1.5707963267948966, 4, "Z")
@@ -41,7 +42,10 @@ def joined(objects, name):
     for obj in objects:
         if len(obj.data.polygons) > BUSY:
             thin = obj.modifiers.new("phone", "DECIMATE")
-            thin.ratio = KEEP
+            thin.decimate_type = "DISSOLVE"
+            thin.angle_limit = radians(FLAT_INSIDE if obj.name == "Body inside" else FLAT_WHEEL if obj.name in WHEEL else FLAT)
+            thin.use_dissolve_boundaries = False
+            thin.delimit = {"MATERIAL", "SHARP"}
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for obj in objects:
         mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(depsgraph))
@@ -60,7 +64,7 @@ def joined(objects, name):
     return whole
 
 
-body_parts = [o for o in scene.objects if o.type == "MESH" and in_collections(o, BODY_COLLECTIONS) and o.name not in BODY_DROP]
+body_parts = [o for o in scene.objects if o.type == "MESH" and in_collections(o, BODY_COLLECTIONS)]
 wheel_parts = [scene.objects[n] for n in WHEEL]
 
 body = joined(body_parts, "Metro body")

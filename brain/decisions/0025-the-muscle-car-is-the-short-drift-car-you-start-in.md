@@ -43,3 +43,11 @@ km/h is the same (0.60 rad/s half a second in). 0 to 100 km/h within half a seco
 ## Open
 
 - The muscle body drawn on a 3.9 m car keeps its long bonnet; it may want a body of its own.
+
+## Since 2026-12-17: the Geo Metro
+
+It wears the Geo Metro from the Mobile Mechanic videos, in the Metro's own red (`#c33030`), not the muscle body in
+yellow. It was first stretched to the sim's track: 10% wider and taller, 3% shorter, its sides 12 cm past what hits a
+wall, and Gabriel said it did not look like the right car. Now it is in its true proportions, sized by the wheelbase,
+which also brings its sides within 2 cm of what hits. Its wheels are drawn 9 cm nearer the middle than the sim has
+them, so a tyre mark runs that much outside its tyre. How it drives is as it was.

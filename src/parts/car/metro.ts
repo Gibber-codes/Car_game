@@ -16,8 +16,8 @@ export const METRO_MODEL = "/models/geo-metro.glb";
 /** Where the Draco decoder is served from, as for the repair shop (`src/parts/map/shopView.ts`). */
 const DRACO = "/draco/";
 
-/** The real Metro's measurements, metres, as the model has them: what it is stretched from to fit a car's own. */
-export const METRO = { wheelbase: 2.3658, halfTrack: 0.6825, wheelRadius: 0.2867 };
+/** The real Metro's measurements, metres, as the model has them: what it is sized from to fit a car. `halfWidth` is to its painted sides. */
+export const METRO = { wheelbase: 2.3658, halfTrack: 0.6825, wheelRadius: 0.2867, halfWidth: 0.788 };
 
 /** The paint's name in the Blender file: those faces are painted the car's own colour. */
 const PAINT = "Metro red";

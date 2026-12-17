@@ -310,23 +310,25 @@ const pickup: Body = (f, paint) => {
 const BODIES: Record<BodyStyle, Body> = { coupe, hatch, muscle, pickup, metro: hatch };
 
 /**
- * The Metro put on a car built as a hatchback, once its model is in: the body stretched so its axles stand on the
- * sim's (lengthways by the wheelbase, across and up by the track, so the wheels sit in its arches), and its wheel,
- * scaled to the sim's wheel radius, in each spinner, mirrored on the right.
+ * The Metro put on a car built as a hatchback, once its model is in, in its true proportions: body and wheels are one
+ * size, the one that stands its axles on the sim's. So its wheels are drawn a little smaller and nearer its middle
+ * than the sim has them (a look only), each in its own spinner, mirrored on the right. Its sides then come out
+ * within 2 cm of the sim's box (`test/cars.test.ts`).
  */
-const dressAsMetro = (f: Frame, shape: CarShape, paint: Material, body: Group, wheels: Record<WheelModelName, WheelModel>) =>
+const dressAsMetro = (f: Frame, paint: Material, body: Group, wheels: Record<WheelModelName, WheelModel>) =>
   loadMetro()?.then(
     (metro) => {
-      const across = shape.trackWidth / 2 / METRO.halfTrack;
+      const size = (f.toFront + f.toRear) / METRO.wheelbase;
       const shell = dressed(metro.body, paint, glass);
-      shell.scale.set(shape.wheelbase / METRO.wheelbase, across, across);
-      shell.position.set(f.mid, f.r - METRO.wheelRadius * across, 0);
+      shell.scale.setScalar(size);
+      shell.position.x = f.mid;
       body.clear();
       body.add(shell);
-      const size = f.r / METRO.wheelRadius;
       for (const name of WHEEL_NAMES) {
         const wheel = dressed(metro.wheel, paint, glass);
         wheel.scale.set(size, size, name.endsWith("Right") ? -size : size);
+        wheels[name].pivot.position.y = METRO.wheelRadius * size;
+        wheels[name].pivot.position.z = (name.endsWith("Right") ? 1 : -1) * METRO.halfTrack * size;
         wheels[name].spinner.clear();
         wheels[name].spinner.scale.set(1, 1, 1);
         wheels[name].spinner.position.set(0, 0, 0);
@@ -373,6 +375,6 @@ export const makeCar = (shape: CarShape, look: CarLook = FIRST_LOOK) => {
     car.add(wheel.pivot);
     wheels[name] = wheel;
   }
-  if (look.body === "metro") void dressAsMetro(f, shape, paint, body, wheels);
+  if (look.body === "metro") void dressAsMetro(f, paint, body, wheels);
   return { car, body, wheels };
 };

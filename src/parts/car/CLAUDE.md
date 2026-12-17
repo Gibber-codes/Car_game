@@ -39,9 +39,10 @@ The cars: how a car drives, how each of the five looks, and which they are.
 - `metro.ts`: the `metro` body, the Muscle car's look (2026-12-17): the Geo Metro from the Mobile Mechanic videos
   (`Models/Geo Metro.blend` in that project's OneDrive folder), exported outside only by `tools/metro/export_metro.py`
   into `public/models/geo-metro.glb` (Draco, as the repair shop). `makeCar` builds a `metro` car as the hatchback,
-  then on a page swaps in the model once loaded: the body stretched so its axles stand on the sim's (by the
-  wheelbase lengthways, by the track across and up), its wheel in each spinner scaled to the sim's radius, the
-  paint the look's own. The tests, with no page, see the hatchback. Look only: the Muscle car drives as before.
+  then on a page swaps in the model once loaded: body and wheels at one size, its axles on the sim's, so it
+  keeps its true proportions (stretched to the sim's track it did not look like the Metro, 2026-12-17) and its sides are
+  within 2 cm of the sim's box; its wheels are drawn 9 cm nearer the middle than the sim's, the paint the look's own
+  (the Metro's red, `#c33030`). The tests, with no page, see the hatchback. Look only: the Muscle car drives as before.
   Re-export after the Metro changes in Blender (the command is at the top of the script).
 - `effects.ts`: the tyre smoke and tyre marks as rules and numbers, no three.js (DSM-35). `tyreSlide` says how
   hard one tyre slides, 0 to 1: it must be past its grip (`SLIDE_START`, above the 13° the steering asks of the

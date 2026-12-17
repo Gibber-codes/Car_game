@@ -4,6 +4,7 @@ import { BODY_STYLES, FIRST_LOOK } from "../src/parts/car/look";
 import { createSim, footprint, readSim, stepSim, type Controls, type Tuning } from "../src/parts/car/sim";
 import { launch } from "../src/parts/car/testDrive";
 import { knobsOf, read, withValue } from "../src/drives/knobs";
+import { METRO } from "../src/parts/car/metro";
 import type { Place } from "../src/parts/map/place";
 import list from "../src/cars.json";
 import driftCar from "../src/cars/drift-car.json";
@@ -202,6 +203,11 @@ describe("the body's box", () => {
     expect(box.front).toBeCloseTo(2.0, 9);
     expect(box.back).toBeCloseTo(-2.1, 9);
     expect(box.half).toBeCloseTo(0.75, 9);
+  });
+
+  it("is as wide as the Metro the Muscle car wears, to 2 cm, so it hits a wall where its side is seen", () => {
+    const { car } = byId("muscle");
+    expect(Math.abs((METRO.halfWidth * car.wheelbase) / METRO.wheelbase - footprint(car).half)).toBeLessThan(0.02);
   });
 
   it("is the box that hits the wall: a car stood with its nose just in the wall touches it, one just clear does not", () => {
