@@ -76,7 +76,7 @@
       "armSeconds": 0,
       "unarmed": {
         "steerWindPerSecond": 5,
-        "steerGripEase": 1
+        "steerGripEase": 0
       }
     },
     "helps": {

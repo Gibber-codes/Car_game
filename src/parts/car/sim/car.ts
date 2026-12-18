@@ -190,7 +190,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     rearRight: Math.max(0, rear / 2 + toRight * (1 - car.rollFront)),
   };
 
-  const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront, c.steerGripEase ?? car.steerGripEase), forward, left - b.yawRate * toRear, h);
+  const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront, c.steerGripEase), forward, left - b.yawRate * toRear, h);
   const r = car.wheelRadius;
   // The Player has let the rears loose (a Clutch kick, the Handbrake, a Feint, the Line lock): the Driver's road grip is off.
   const letLoose = c.freed > 0;

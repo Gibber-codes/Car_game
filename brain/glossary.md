@@ -166,14 +166,20 @@ _Avoid_: clutch dump, kick button
 Swinging the steering across after only a moment the other way, at speed with Throttle on, to throw the back out and
 start a **Drift**, as a rally driver's Scandinavian flick does. One of the three ways the **Player**
 breaks the car loose, with the **Clutch kick** and the Handbrake ([decision 0012](decisions/0012-road-grip-until-broken-loose.md)).
-In the Muscle car above 47 km/h the swing is a **Held turn** the other way instead, thrown out and caught.
+In the Muscle car above 47 km/h, while **Armed**, the swing is a **Held turn** the other way instead, thrown out and caught.
 _Avoid_: flick (that is the **Gear flick**), swing, pendulum
 
 **Held turn**:
-In the Muscle car, a Steer button held past a tap at speed with the Throttle down: the front wheels turn well in and throw
+In the Muscle car while **Armed**, a Steer button held past a tap at speed with the Throttle down: the front wheels turn well in and throw
 the back out at once, and the **Driver** catches it at about 30° and holds it there until it is let go, so holding turns the car more than a tap. In a **Drift** begun with the Handbrake or a
 **Clutch kick** it takes over too, and the car goes round tighter ([decision 0027](decisions/0027-tap-to-turn-hold-to-drift.md)).
 _Avoid_: auto drift, Drift hold (that is the counter-steer once the steering is let go)
+
+**Armed**:
+The Muscle car's tap and hold steering switched on by a tap of the Brake, for 2 seconds after it is let go (`heldTurn.armSeconds`):
+only then does a held Steer button begin a **Held turn**, and one begun goes on while the button is held. Not armed, the car steers
+exactly as the Coupé ([decision 0027](decisions/0027-tap-to-turn-hold-to-drift.md), DSM-57).
+_Avoid_: primed, charged
 
 **Road grip**:
 One of the **Driver**'s helps: driving on grip, the rear tyres hold a little better than their own, as a road

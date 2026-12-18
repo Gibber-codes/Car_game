@@ -260,7 +260,7 @@ export interface Driven {
   turn: number;
   holding: boolean;
   /** Seconds left that a tap of the Brake keeps tap and hold steering armed (DSM-57), and how the wheel's ask grows as it is wound now (`car.steerGripEase`, or the unarmed one). */
-  armed: number;
+  armLeft: number;
   steerGripEase: number;
 }
 
@@ -344,7 +344,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, frontGrip: 1, freed: 0,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, pulling: false, settling: false, loose: 0, steerSide: 0, sideAge: 0, steerHeld: 0, turn: 0, holding: false,
-    armed: 0, steerGripEase: tuning.car.steerGripEase,
+    armLeft: 0, steerGripEase: tuning.car.steerGripEase,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
