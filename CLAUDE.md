@@ -31,7 +31,12 @@ whole plan on one branch, one pull request).
 `npm test` runs the simulation and view tests (Vitest); `npm run e2e` runs the phone test
 (Playwright, on its own port 5212); `npm run typecheck`. Both can also be run from the **Tests** page on
 Drift Sim's rail (`tests.html`, `src/tests/page.ts`), which the dev server runs through `testRunner.ts`
-(this computer only, one run at a time, never built).
+(this computer only, one run at a time, never built). `npm install` also turns on the pre-commit hook
+(`.githooks/pre-commit`: the typecheck and `npm test`).
+
+The game on the phone and the launcher is https://drift-sim.netlify.app, deployed by hand from `main` with the
+Netlify CLI (Gabriel's word), so it lags `main`. Something missing in the game but working on 5211? Run
+`npm run live-check` first: it lists what the build has that the live game lacks.
 
 ## Where things are
 

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Drift Sim's guardrail: nothing is committed that fails the typecheck or the tests (about 15 s).
+# Turned on by npm install (the prepare script); skip once with git commit --no-verify only on Gabriel's word.
+npm run --silent typecheck && npm test --silent
