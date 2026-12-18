@@ -72,7 +72,12 @@
       "fromSpeed": 8,
       "fullSpeed": 13,
       "throwGrip": 2,
-      "grip": 1.5
+      "grip": 1.5,
+      "armSeconds": 0,
+      "unarmed": {
+        "steerWindPerSecond": 5,
+        "steerGripEase": 1
+      }
     },
     "helps": {
       "fromSpeed": 5,

@@ -133,11 +133,11 @@ const wheelspinCap = (helps: Helps, seen: Seen, loose: number) => {
  * tighter and not only its nose ("have it turning further whale your drifting as well"); steered out of it, or not at all,
  * the slide is theirs.
  */
-const heldTurn = (was: Driven, d: Tuning["driver"], car: Tuning["car"], c: Controls, seen: Seen, gear: number, steerHeld: number, h: number) => {
+const heldTurn = (was: Driven, d: Tuning["driver"], car: Tuning["car"], c: Controls, seen: Seen, gear: number, steerHeld: number, h: number, on: boolean) => {
   const t = d.heldTurn;
   const none = { turn: 0, holding: false, steer: 0, frontGrip: 1, rearGrip: 1 };
   // A Tuning kept from before the key (a Recording's) has none.
-  if (!t || t.deg === 0 || gear < 1 || c.clutchKick || c.handbrake > 0 || seen.forward < car.tyre.clampSpeed) return none;
+  if (!on || !t || t.deg === 0 || gear < 1 || c.clutchKick || c.handbrake > 0 || seen.forward < car.tyre.clampSpeed) return none;
   const side = Math.sign(c.steer);
   const fast = clamp01((seen.speed - t.fromSpeed) / (t.fullSpeed - t.fromSpeed));
   const want = steerHeld >= t.afterSeconds && c.throttle > 0 && c.brake === 0 ? side * fast : 0;
@@ -281,7 +281,13 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const override = brakeOverride();
   const side = Math.sign(c.steer);
   const steerHeld = side !== 0 && side === was.steerSide ? was.steerHeld + h : 0;
-  const turned = heldTurn(was, d, car, c, seen, gear, steerHeld, h);
+  // Tap and hold steering, armed by a tap of the Brake where the car asks for one (DSM-57): unarmed, the wheel is wound as the
+  // drift car's and a held button begins no Held turn, so the car steers as the Coupé. One begun goes on, past the time armed.
+  const arming = d.heldTurn?.deg > 0 && (d.heldTurn.armSeconds ?? 0) > 0;
+  const armed = !arming ? 0 : c.brake > 0 && gear >= 1 ? d.heldTurn.armSeconds : Math.max(0, was.armed - h);
+  const tapHold = !arming || armed > 0 || was.holding;
+  const turned = heldTurn(was, d, car, c, seen, gear, steerHeld, h, tapHold);
+  const windPerSecond = tapHold ? d.steerWindPerSecond : d.heldTurn.unarmed.steerWindPerSecond;
   const wantThrottle = (kick || c.handbrake > 0.5 ? free : light ? lowOpen : drivePedal) * (1 - guard) * (1 - override);
   const steerIn = c.steer + (Math.sign(guardSlip(d.helps, seen, was.freed)) - c.steer) * guard;
 
@@ -298,7 +304,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   const steerTo = turned.holding ? turned.steer : steerIn === 0 ? align.to : steerIn;
   const slide = slideOf(car, seen);
   const fast = steerIn === 0 || Math.sign(steerIn) !== Math.sign(was.steer) || (slide !== 0 && Math.sign(steerTo - was.steer) === slide);
-  const steerRate = turned.holding ? d.steerReturnPerSecond : steerIn === 0 ? d.steerReturnPerSecond * align.rate : fast ? d.steerReturnPerSecond : d.steerWindPerSecond;
+  const steerRate = turned.holding ? d.steerReturnPerSecond : steerIn === 0 ? d.steerReturnPerSecond * align.rate : fast ? d.steerReturnPerSecond : windPerSecond;
   const shifting = shiftLeft > 0;
 
   // The clutch bites as the revs rise between where it lets go and where it grips fully. For a Burnout
@@ -344,7 +350,7 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
   // body slip means a slide and not a reverse or a crawl.
   // Nor is turning back out of a Held turn, or any swing at a speed where the other button held is one: the Driver throws
   // the back out and catches it, where a Feint with the button kept held went right round.
-  const throws = was.holding || (c.throttle > 0 && d.heldTurn?.deg > 0 && seen.speed > d.heldTurn.fullSpeed);
+  const throws = was.holding || (tapHold && c.throttle > 0 && d.heldTurn?.deg > 0 && seen.speed > d.heldTurn.fullSpeed);
   const feint = !throws && d.helps.feintSeconds > 0 && side !== 0 && was.steerSide === -side && was.sideAge <= d.helps.feintSeconds && seen.speed > d.helps.feintSpeed;
   const sliding = !turned.holding && seen.forward > car.tyre.clampSpeed && Math.abs(seen.bodySlip) > d.helps.tractionOffDeg * DEG;
   // Once loose, the rears stay lit while Throttle holds them spinning, however far round the car swings:
@@ -398,6 +404,8 @@ export const drive = (was: Driven, c: Controls, d: Tuning["driver"], car: Tuning
     steerHeld,
     turn: turned.turn,
     holding: turned.holding,
+    armed,
+    steerGripEase: tapHold ? car.steerGripEase : d.heldTurn.unarmed.steerGripEase,
     sideAge: side !== 0 && side !== was.steerSide ? 0 : was.sideAge + h,
   };
 };

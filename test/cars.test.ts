@@ -144,7 +144,7 @@ describe("the cars", () => {
     expect({
       ...muscle,
       car: { ...muscle.car, wheelbase: drift.car.wheelbase, yawInertia: drift.car.yawInertia, steerGripEase },
-      driver: { ...muscle.driver, steerWindPerSecond, heldTurn: { ...muscle.driver.heldTurn, deg: heldTurn.deg } },
+      driver: { ...muscle.driver, steerWindPerSecond, heldTurn: { ...muscle.driver.heldTurn, deg: heldTurn.deg, armSeconds: heldTurn.armSeconds } },
     }).toEqual(drift);
     // Its body is built round its wheelbase, 0.8 m past each axle: about a Miata's 3.9 m.
     const box = footprint(muscle.car);

@@ -4,7 +4,9 @@ import { createSim, readSim, stepSim, type Controls, type Snapshot, type Tuning 
 import type { Place } from "../src/parts/map/place";
 
 // Tap and hold steering (decision 0027), on the car that has it.
-const muscle = theCars.find((c) => c.id === "muscle")!.tuning;
+const asBuilt = theCars.find((c) => c.id === "muscle")!.tuning;
+/** The Muscle car with its tap and hold steering always on, as it was before a brake tap had to arm it (DSM-57). */
+const muscle: Tuning = { ...asBuilt, driver: { ...asBuilt.driver, heldTurn: { ...asBuilt.driver.heldTurn, armSeconds: 0 } } };
 /** The same car without the Held turn: what a held button did before, on its tyres alone. */
 const plain: Tuning = { ...muscle, driver: { ...muscle.driver, heldTurn: { ...muscle.driver.heldTurn, deg: 0 } } };
 const lot: Place = {
@@ -175,5 +177,58 @@ describe("a Steer button tapped, held, and kept held at speed (Gabriel, 2026-12-
     const { heldTurn: _, ...driver } = muscle.driver;
     const old = { ...muscle, driver } as Tuning;
     expect(drive(old, 90, 2, held(2)).at(-1)!.yaw).toBe(drive(plain, 90, 2, held(2)).at(-1)!.yaw);
+  });
+});
+
+describe("a tap of the Brake arms it (DSM-57, Gabriel, 2026-12-17: \"if you tap the brakes, then it activates the quicker turning. Otherwise, it drifts like the other car\")", () => {
+  const arm = asBuilt.driver.heldTurn.armSeconds;
+  const { steerWindPerSecond, steerGripEase } = asBuilt.driver.heldTurn.unarmed;
+  /** The Muscle car steered as the Coupé is: no Held turn, its wheel wound as the drift car's. */
+  const coupeSteered: Tuning = {
+    ...asBuilt,
+    car: { ...asBuilt.car, steerGripEase },
+    driver: { ...asBuilt.driver, steerWindPerSecond, heldTurn: { ...asBuilt.driver.heldTurn, deg: 0 } },
+  };
+  /** The Brake tapped for a tenth of a second, then Steer held from `wait` seconds after, for `hold`. */
+  const tapThen = (wait: number, hold: number) => (at: number) =>
+    at < 0.1 ? { brake: 1, throttle: 0 } : { steer: at >= 0.1 + wait && at < 0.1 + wait + hold ? 1 : 0 };
+  const where = (s: Snapshot) => [s.position.x, s.position.y, s.yaw];
+
+  it("armed a few seconds, and without a tap it steers exactly as the Coupé does: the drift car's wheel, no Held turn", () => {
+    expect(arm).toBeGreaterThanOrEqual(1);
+    expect(arm).toBeLessThanOrEqual(4);
+    const drift = theCars.find((c) => c.id === "coupe")!.tuning;
+    expect({ steerWindPerSecond, steerGripEase }).toEqual({ steerWindPerSecond: drift.driver.steerWindPerSecond, steerGripEase: drift.car.steerGripEase });
+    for (const kmh of SPEEDS)
+      for (const press of [held(3), held(0.1), (at: number) => ({ steer: at % 0.27 < 0.18 ? 1 : 0 })]) {
+        const now = drive(asBuilt, kmh, 3, press), coupe = drive(coupeSteered, kmh, 3, press);
+        expect(now.map(where), `${kmh}`).toEqual(coupe.map(where));
+        expect(now.every((s) => !s.driven.holding), `${kmh}`).toBe(true);
+      }
+  });
+
+  it("tapped, a Steer button held soon after throws the back out as before", () => {
+    for (const kmh of [70, 90, 130]) {
+      const frames = drive(asBuilt, kmh, 3, tapThen(0.3, 3));
+      expect(widest(frames), `${kmh}`).toBeGreaterThan(25);
+      expect(widest(frames), `${kmh}`).toBeLessThan(45);
+    }
+  });
+
+  it("past the few seconds it is unarmed again: held then, it steers as the Coupé", () => {
+    const late = drive(asBuilt, 90, arm + 2, tapThen(arm + 0.3, 1.5));
+    expect(late.every((s) => !s.driven.holding)).toBe(true);
+  });
+
+  it("a Held turn begun while armed is held as long as the button is, past the few seconds: never dropped mid-slide", () => {
+    const frames = drive(asBuilt, 90, arm + 3, tapThen(0.2, arm + 3));
+    const after = frames.slice(Math.round((arm + 1) * 60));
+    expect(after.every((s) => s.driven.holding)).toBe(true);
+    expect(Math.min(...after.map(out))).toBeGreaterThan(15);
+  });
+
+  it("a car with it always on (armSeconds 0), or with no Held turn, never waits for the Brake", () => {
+    expect(drive(muscle, 90, 1, held(1)).some((s) => s.driven.holding)).toBe(true);
+    for (const c of theCars) if (c.id !== "muscle") expect(c.tuning.driver.heldTurn.armSeconds, c.id).toBe(0);
   });
 });

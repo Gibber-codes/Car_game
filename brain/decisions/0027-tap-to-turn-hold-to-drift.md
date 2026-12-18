@@ -64,3 +64,11 @@ With the back out but no more grip, the nose turned and the car did not: let go 
 - A long fast bend on one held button is a Drift now; on grip it is tapped.
 - It slows the car, from 90 km/h to about 60 in three seconds and 42 in six.
 - A tap must be short: a press of 0.3 s is already a small step out, and half a second a Drift.
+
+## Armed by a tap of the Brake (DSM-57, 2026-12-17)
+
+Gabriel: “if you tap the brakes, then it activates the quicker turning. Otherwise, it drifts like the other car.” So in the
+Muscle car tap and hold is armed for 2 s after the Brake is let go (`heldTurn.armSeconds`). Unarmed it steers exactly as the Coupé:
+the wheel wound as the drift car's (`heldTurn.unarmed`, 5 a second and no grip ease), no Held turn, and its Feint back. A Held turn
+begun while armed goes on while the button is held, past the 2 s: dropping it mid-slide would spin the car.
+He chose a few seconds over “until the turn ends”. `armSeconds` 0 is always armed, as before (every other car, and old Recordings).

@@ -126,14 +126,14 @@ const DEG = Math.PI / 180;
  * The limit only ever takes lock away, never turns the wheels against the Player, and steering
  * towards the slide (counter-steer) has all of it.
  */
-export const steerAngle = (car: Tuning["car"], steer: number, forward: number, left: number) => {
+export const steerAngle = (car: Tuning["car"], steer: number, forward: number, left: number, gripEase = car.steerGripEase) => {
   const lock = car.steerLockDeg * DEG;
   const want = steer * lock;
   const speed = Math.abs(forward);
   if (want === 0 || speed <= car.steerFullLockSpeed) return want;
   // Reversing, the front axle's line of travel is measured end for end, so the same limit holds.
   const travel = Math.atan2(forward < 0 ? -left : left, speed);
-  const allow = car.steerGripDeg * DEG * (car.steerGripEase > 0 ? Math.abs(steer) ** car.steerGripEase : 1);
+  const allow = car.steerGripDeg * DEG * (gripEase > 0 ? Math.abs(steer) ** gripEase : 1);
   return want > 0 ? Math.min(want, Math.max(0, travel + allow)) : Math.max(want, Math.min(0, travel - allow));
 };
 
@@ -190,7 +190,7 @@ export const advance = (b: Body, car: Tuning["car"], engine: Engine, place: Plac
     rearRight: Math.max(0, rear / 2 + toRight * (1 - car.rollFront)),
   };
 
-  const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront), forward, left - b.yawRate * toRear, h);
+  const steer = turnWheels(car, b.steer, steerAngle(car, c.steer, forward, left + b.yawRate * toFront, c.steerGripEase ?? car.steerGripEase), forward, left - b.yawRate * toRear, h);
   const r = car.wheelRadius;
   // The Player has let the rears loose (a Clutch kick, the Handbrake, a Feint, the Line lock): the Driver's road grip is off.
   const letLoose = c.freed > 0;

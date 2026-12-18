@@ -139,6 +139,13 @@ export interface Tuning {
       throwGrip: number;
       /** How much better than their own the tyres hold in it, all four, so the path tightens as well as the nose: 1.2 is a fifth. 1: no better. */
       grip: number;
+      /**
+       * How long a tap of the Brake arms tap and hold steering, seconds after it is let go (DSM-57): only then does a held button
+       * begin a Held turn and the wheel wind as this car's own. A Held turn begun goes on while the button is held. 0: always armed.
+       */
+      armSeconds: number;
+      /** How the wheel is wound while unarmed: as the drift car's (the Coupé's), in place of `steerWindPerSecond` and `car.steerGripEase`. */
+      unarmed: { steerWindPerSecond: number; steerGripEase: number };
     };
     /** The Driver's helps (decision 0005), each 0 to 1, acting only at the edge. */
     helps: {
@@ -252,6 +259,9 @@ export interface Driven {
   steerHeld: number;
   turn: number;
   holding: boolean;
+  /** Seconds left that a tap of the Brake keeps tap and hold steering armed (DSM-57), and how the wheel's ask grows as it is wound now (`car.steerGripEase`, or the unarmed one). */
+  armed: number;
+  steerGripEase: number;
 }
 
 /** Where the car starts: metres, radians (ISO: +y left, +yaw counter-clockwise), and m/s forward. */
@@ -334,6 +344,7 @@ export const createSim = (tuning: Tuning, place: Place, spawn: Spawn): Sim => {
   const driven: Driven = {
     steer: 0, throttle: 0, brake: 0, handbrake: 0, gear, clutch: speed > 0 ? 1 : 0, lineLock: false, rearGrip: 1, frontGrip: 1, freed: 0,
     shiftLeft: 0, sinceShift: 10, stillFor: 0, upHeld: false, downHeld: false, kickHeld: false, snapping: false, launching: false, pulling: false, settling: false, loose: 0, steerSide: 0, sideAge: 0, steerHeld: 0, turn: 0, holding: false,
+    armed: 0, steerGripEase: tuning.car.steerGripEase,
   };
   return { tuning, place, body, previous: body, driven, meter: meterAtRest, carry: 0, impact: 0 };
 };
