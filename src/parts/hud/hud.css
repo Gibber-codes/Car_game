@@ -114,10 +114,11 @@
 .install-ask p { font-size: 15px; line-height: 1.4; }
 .install-ask [hidden] { display: none; }
 .sheet button.quiet { background: transparent; color: #cfd6e4; }
-/* How to play: text to read, so it scrolls on a short phone screen. */
-.how-to-play > div { max-width: min(560px, 92vw); max-height: 90vh; overflow-y: auto; overscroll-behavior: contain; gap: 8px; font-size: 14px; line-height: 1.4; }
+/* How to play and Settings scroll on a phone too short for them all (an iPhone on its side with Safari's bars). */
+.how-to-play > div, .settings-sheet > div { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.how-to-play > div { max-width: min(560px, 92vw); gap: 8px; font-size: 14px; line-height: 1.4; }
 /* The page stops every touch gesture (index.html, body *): the sheet and all in it take a finger's scroll back, or its foot is out of reach. */
-.how-to-play > div, .how-to-play > div * { touch-action: pan-y; }
+.how-to-play > div, .how-to-play > div *, .settings-sheet > div, .settings-sheet > div * { touch-action: pan-y; }
 .how-to-play h2, .how-to-play h3, .how-to-play p, .how-to-play ul { margin: 0; }
 .how-to-play h3 { font-size: 15px; margin-top: 6px; }
 .how-to-play ul { padding-left: 18px; }
@@ -128,9 +129,6 @@
 .install[hidden], .install [hidden] { display: none; }
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
-/* Settings scrolls on a phone too short for it all (an iPhone on its side with Safari's bars), as How to play does. */
-.settings-sheet > div { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
-.settings-sheet > div, .settings-sheet > div * { touch-action: pan-y; }
 /* The Chase cam's views side by side, the one picked in the buttons' blue. */
 .chase-view { display: flex; align-items: center; gap: 8px; font-size: 17px; }
 .chase-view span { margin-right: auto; }

@@ -103,14 +103,25 @@
     "give": 0.45
   },
   "chase": {
-    "note": "The Chase cam: metres behind and above the car, the height it looks at, how fast it swings round (per second), and how far it swings from behind the nose towards where the car is going, once going forwards faster than travelFromSpeed, fully by travelFullSpeed (m/s).",
+    "note": "The Chase cam: metres behind and above the car, the height it looks at, how fast it swings round (per second), and how far it swings from behind the nose towards where the car is going, once going forwards faster than travelFromSpeed, fully by travelFullSpeed (m/s). high: the high view's own distance, heights, how fast it comes down to those above for a bridge over the car (per second) and how many seconds ahead it looks for one. bumper: metres inside the nose and up.",
     "distance": 6.5,
     "height": 2.6,
     "lookHeight": 1,
     "follow": 4,
     "travelMaxDeg": 45,
     "travelFromSpeed": 2,
-    "travelFullSpeed": 6
+    "travelFullSpeed": 6,
+    "high": {
+      "distance": 11,
+      "height": 8,
+      "lookHeight": 0.5,
+      "lower": 5,
+      "lookAhead": 0.6
+    },
+    "bumper": {
+      "inside": 0.45,
+      "height": 0.6
+    }
   },
   "meter": {
     "minSpeed": 3,

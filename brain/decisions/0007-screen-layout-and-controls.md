@@ -50,5 +50,8 @@ _2026-12-01. Gabriel, in a grill after the layout page ([research/layout-design.
 - The bumper view points where the nose does, so in a Drift it looks off the road; the other two swing
   towards where the car is going. Its own car is not drawn, since the camera is inside its nose: outside it,
   the camera would be in the tyres whenever the car is pressed on a wall.
-- How far back and how high each view sits are guesses until felt on a phone. This ends decision 0015's
+- The bumper view leans with the car on a road that tilts, being fixed to it; the other two stay level.
+- The high view comes down to the behind view's place while a bridge is over the car or its camera: from 8 m
+  up, the 8's deck hid the car for some 50 m of the road beneath it.
+- How far back and how high each view sits (the Tuning's `chase`) are guesses until felt on a phone. This ends decision 0015's
   "one Chase cam view".

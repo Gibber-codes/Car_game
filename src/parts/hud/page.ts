@@ -1,6 +1,7 @@
 import type { Tuning } from "../car/sim";
 import tuning from "../../tuning.json";
 import { loadIcons } from "../../design/styles";
+import { createChaseView } from "./chaseView";
 import { createControls } from "./controls";
 import { createPause } from "./pause";
 import { hudEditor } from "./editor";
@@ -55,6 +56,8 @@ export const showHud = (root: HTMLElement) => {
   const controls = createControls(hud.buttons, () => {});
   // The pause menu opens here too, to see it; Esc stays the editor's.
   createPause(hud.pause, { reset: () => {}, keys: false });
+  // Its Chase cam buttons pick and keep the view, with no camera here to move; no Z, which is the editor's undo with Ctrl.
+  createChaseView(hud.chaseView, { changed: () => {}, driving: () => false });
   editor.use(hud);
 
   const gearName = (g: number) => (g < 0 ? "R" : g === 0 ? "N" : String(g));

@@ -11,7 +11,7 @@ import {
   Vector3,
   type Object3D,
 } from "three";
-import type { Place } from "../parts/map/place";
+import { bridgeOver, type Place } from "../parts/map/place";
 import { footprint, type Snapshot } from "../parts/car/sim";
 import type { ChaseView } from "../parts/hud/chaseView";
 import { makeEffects } from "../parts/car/effectsView";
@@ -28,13 +28,6 @@ export const MAX_TURN_PER_FRAME = 1.2;
 
 // The Chase cam's numbers, guesses to tune by feel.
 const CHASE = tuning.chase;
-/** The views that follow behind the car: how far back and how high, and the height they look at, metres. */
-const FOLLOWING: Record<Exclude<ChaseView, "bumper">, { distance: number; height: number; lookHeight: number }> = {
-  behind: CHASE,
-  high: { distance: 11, height: 8, lookHeight: 0.5 },
-};
-/** The bumper view: fixed to the car this far inside its nose, so a wall it is pressed on stays in front, and this high, metres. */
-const BUMPER = { inside: 0.2, height: 0.6 };
 
 /**
  * On foot the camera is the Player's eyes (first person, Gabriel, 2026-12-11): this many metres over the
@@ -160,6 +153,8 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
   const camera = new PerspectiveCamera(60, aspect, 0.1, 1500);
   let chaseView: ChaseView = "behind";
   let camYaw: number | null = null;
+  /** How far the high view has come down to the behind view's place for a bridge over the car, 0 to 1. */
+  let lowered = 0;
   /** Which car the Player was in on the last frame drawn (null on foot); not yet known before the first. */
   let wasIn: number | null | undefined;
 
@@ -194,26 +189,40 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
   const placeCamera = () => {
     // The bumper view is inside the nose, so it alone does not draw its own car.
     for (const model of models) model.car.visible = !(chaseView === "bumper" && model === driven?.model);
-    if (driven && camYaw !== null) follow(driven.model, driven.snap.drawn, camYaw);
+    if (driven && camYaw !== null) placeChaseCam(driven.model, driven.snap.drawn, camYaw);
     sky.position.copy(camera.position);
     camera.updateMatrixWorld();
   };
 
   /** The Chase cam on one car, drawn at `at`: on its nose, or following behind it along `heading`. */
-  const follow = ({ car, shape }: (typeof models)[number], at: Snapshot["drawn"], heading: number) => {
+  const placeChaseCam = ({ car, shape }: (typeof models)[number], at: Snapshot["drawn"], heading: number) => {
     if (chaseView === "bumper") {
-      const nose = footprint(shape).front - BUMPER.inside;
-      camera.position.copy(car.localToWorld(lookedAt.set(nose, BUMPER.height, 0)));
-      camera.lookAt(car.localToWorld(lookedAt.set(nose + 10, BUMPER.height, 0)));
+      const { inside, height } = CHASE.bumper;
+      const nose = footprint(shape).front - inside;
+      car.localToWorld(camera.position.set(nose, height, 0));
+      // Fixed to the car, so it leans with it on a road that tilts.
+      camera.up.set(0, 1, 0).transformDirection(car.matrixWorld);
+      camera.lookAt(car.localToWorld(lookedAt.set(nose + 10, height, 0)));
+      camera.up.set(0, 1, 0);
       cutAway(garage, camera.position, camera.position);
     } else {
-      const { distance, height, lookHeight } = FOLLOWING[chaseView];
+      const share = chaseView === "high" ? 1 - lowered : 0;
+      const between = (key: "distance" | "height" | "lookHeight") => CHASE[key] + (CHASE.high[key] - CHASE[key]) * share;
+      const distance = between("distance"), height = between("height"), lookHeight = between("lookHeight");
       // As high over the ground they are on as it is over flat ground.
       camera.position.set(at.x - Math.cos(heading) * distance, at.z + height, -(at.y - Math.sin(heading) * distance));
       camera.lookAt(lookedAt.set(at.x, at.z + lookHeight, -at.y));
       // The shop's walls and roof between the car and the camera are not drawn while they are (shopView.ts).
       cutAway(garage, lookedAt, camera.position);
     }
+  };
+
+  /** Whether a bridge is over the car, over where the high view would be behind it, or about to be, at the speed it goes. */
+  const underBridge = ({ drawn, velocity }: Snapshot, heading: number) => {
+    const ahead = Math.max(0, velocity.forward) * CHASE.high.lookAhead;
+    for (let d = -CHASE.high.distance; d <= ahead; d += 2)
+      if (bridgeOver(place, drawn.x + Math.cos(heading) * d, drawn.y + Math.sin(heading) * d, drawn.z)) return true;
+    return false;
   };
 
   /** Changes the Chase cam's view, at once: between frames too, so one picked while paused is seen. */
@@ -250,7 +259,10 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
       cutAway(garage, camera.position, camera.position);
     } else {
       const aim = chaseHeading(snap);
-      camYaw = camYaw === null || dt === 0 || hopped ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
+      const settled = camYaw === null || dt === 0 || hopped;
+      camYaw = camYaw === null || settled ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
+      const under = underBridge(snap, camYaw) ? 1 : 0;
+      lowered = settled ? under : lowered + (under - lowered) * (1 - Math.exp(-CHASE.high.lower * dt));
     }
     placeCamera();
     effects.update(snap, dt, camera, models[mine]!.shape);

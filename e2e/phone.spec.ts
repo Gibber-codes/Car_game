@@ -1,4 +1,5 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
+import { cameraUp } from "./camera";
 
 interface Seen {
   controls: { steer: number; throttle: number; brake: number; handbrake: number; clutchKick: boolean; manualGears: boolean };
@@ -554,23 +555,18 @@ test("Sound turned on starts on a tap and is remembered after a reload", async (
 });
 
 test("the bumper view picked in Settings moves the camera at once, still paused, and is remembered after a reload", async ({ page }) => {
-  const cameraUp = () =>
-    page.evaluate(() => {
-      const w = (window as unknown as { driftSim: { camera(): { z: number }; snapshot(): { drawn: { z: number } } } }).driftSim;
-      return w.camera().z - w.snapshot().drawn.z;
-    });
   await page.goto("/");
   await openSettings(page);
   await expect(page.getByTestId("view-behind")).toHaveAttribute("aria-pressed", "true");
-  expect(await cameraUp()).toBeGreaterThan(2);
+  expect(await cameraUp(page)).toBeGreaterThan(2);
   await page.getByTestId("view-bumper").tap();
   await expect(page.getByTestId("view-bumper")).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByTestId("view-behind")).toHaveAttribute("aria-pressed", "false");
-  expect(await cameraUp()).toBeLessThan(1);
+  expect(await cameraUp(page)).toBeLessThan(1);
   await closeSettings(page);
   await page.reload();
   await expect(page.getByTestId("view-bumper")).toHaveAttribute("aria-pressed", "true");
-  await expect.poll(cameraUp).toBeLessThan(1);
+  await expect.poll(() => cameraUp(page)).toBeLessThan(1);
 });
 
 test("on a phone too short for all of Settings, it scrolls to its Close button", async ({ page }) => {
@@ -578,10 +574,12 @@ test("on a phone too short for all of Settings, it scrolls to its Close button",
   await page.goto("/");
   await openSettings(page);
   const close = page.getByTestId("close-settings");
-  await close.scrollIntoViewIfNeeded();
+  // By a scroll to each end: scrollIntoViewIfNeeded leaves a button that already shows most of itself where it is.
+  const scrollTo = (end: "top" | "bottom") => page.locator(".settings-sheet > div").evaluate((el, e) => el.scrollTo(0, e === "top" ? 0 : el.scrollHeight), end);
+  await scrollTo("bottom");
   await expect(close).toBeInViewport({ ratio: 1 });
   const top = page.getByTestId("manual-gears");
-  await top.scrollIntoViewIfNeeded();
+  await scrollTo("top");
   await expect(top).toBeInViewport({ ratio: 1 });
 });
 

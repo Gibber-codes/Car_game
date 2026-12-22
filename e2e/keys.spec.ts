@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test";
+import { cameraUp } from "./camera";
 
 /** What the Driver is doing with the Player's keys, from the game's own snapshot. */
 const driven = (page: Page) =>
@@ -36,13 +37,6 @@ test("on the keys: Shift is the Clutch kick, as C is, Space the Handbrake, and E
   expect(await sent(page)).toMatchObject({ handbrake: 1, throttle: 0 });
   await page.keyboard.up(" ");
 });
-
-/** How high the camera is over the ground the car stands on, metres. */
-const cameraUp = (page: Page) =>
-  page.evaluate(() => {
-    const w = (window as unknown as { driftSim: { camera(): { z: number }; snapshot(): { drawn: { z: number } } } }).driftSim;
-    return w.camera().z - w.snapshot().drawn.z;
-  });
 
 test("Z cycles the Chase cam's views, behind, bumper, high and round, and does nothing on foot", async ({ page }) => {
   await page.goto("/");

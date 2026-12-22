@@ -37,5 +37,6 @@ export default defineConfig({
   // A phone is given the microphone (the Voice, DSM-47) only over https, which `tailscale serve 5211`
   // gives at the computer's own .ts.net name; Vite turns away a name it was not told of.
   server: { host: "127.0.0.1", port: 5211, strictPort: true, allowedHosts: [".ts.net"] },
-  test: { include: ["test/**/*.test.ts"] },
+  // A test of a second or so alone takes several times that beside the others on a busy computer: the 5 s default failed good commits.
+  test: { include: ["test/**/*.test.ts"], testTimeout: 30_000 },
 });

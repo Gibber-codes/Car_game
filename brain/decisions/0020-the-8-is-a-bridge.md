@@ -30,5 +30,5 @@ Why 5 m and not higher: he asked for a little, and the climb from the flat cross
   has no bank to climb, so anything higher than a kerb's step is a drop. Lower than that the deck is
   stepped onto.
 
-Not done: the Chase cam does not know of the deck over a car beneath it, and the Map page cannot turn
+Not done: the Chase cam does not know of the deck over a car beneath it (since DSM-5 its high view comes down for one), and the Map page cannot turn
 a road into a bridge (it keeps the setting of one that is).

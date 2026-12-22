@@ -4,7 +4,8 @@ import { figureEight, type Place } from "../src/parts/map/place";
 import { createSim, readSim, stepSim } from "../src/parts/car/sim";
 import tuning from "../src/tuning.json";
 import { theCars } from "../src/parts/car/cars";
-import { theTrack } from "../src/parts/map/drawn";
+import { theTrack, withRoads } from "../src/parts/map/drawn";
+import { parseRoads } from "../src/parts/map/roads";
 import { createWorld, hop, readWorld } from "../src/world";
 import { createScene, EYE, MAX_TURN_PER_FRAME } from "../src/view/scene";
 import { CHASE_VIEWS, type ChaseView } from "../src/parts/hud/chaseView";
@@ -177,6 +178,38 @@ describe("the Chase cam's views", () => {
     const snap = at(0, 0, 0), up = (w: typeof snap.wheels.frontLeft) => ({ ...w, z: 0.5 });
     view.update({ ...snap, wheels: { ...snap.wheels, frontLeft: up(snap.wheels.frontLeft), frontRight: up(snap.wheels.frontRight) } }, 1 / 60);
     expect(looks(view).y).toBeGreaterThan(0.1);
+  });
+
+  it("from the bumper leans with a road that tilts, and stands level again behind", () => {
+    const view = seenFrom("bumper");
+    const snap = at(0, 0, 0), up = (w: typeof snap.wheels.frontLeft) => ({ ...w, z: 0.3 });
+    view.update({ ...snap, wheels: { ...snap.wheels, frontLeft: up(snap.wheels.frontLeft), rearLeft: up(snap.wheels.rearLeft) } }, 1 / 60);
+    const cameraUp = () => new Vector3(0, 1, 0).transformDirection(view.camera.matrixWorld);
+    // The left side up leans it to the right, three.js's +z.
+    expect(cameraUp().z).toBeGreaterThan(0.1);
+    view.setView("behind");
+    expect(cameraUp().z).toBeCloseTo(0, 6);
+  });
+
+  it("from high comes down for a bridge over the car, before it is under, and goes back up past it, never through a jump", () => {
+    const deck = { name: "deck", kind: "asphalt" as const, bridge: true, width: 12, through: [[0, -60, { z: 5 }], [0, 0, { z: 5 }], [0, 60, { z: 5 }]] };
+    const place = withRoads({ ...figureEight, paths: [], cones: [] }, parseRoads([deck]));
+    const view = createScene(place, 16 / 9, tuning.car);
+    view.setView("high");
+    const standing = readSim(createSim(tuning, place, { x: -60, y: 0, yaw: 0, speed: 15 }));
+    const heights: { x: number; up: number }[] = [];
+    // Along the floor at 15 m/s, under the 12 m deck and on.
+    for (let x = -60; x <= 60; x += 0.25) {
+      view.update({ ...standing, drawn: { ...standing.drawn, x, y: 0, z: 0 } }, x === -60 ? 0 : 1 / 60);
+      heights.push({ x, up: view.camera.position.y });
+    }
+    const upAt = (x: number) => heights.find((h) => h.x === x)!.up;
+    const { height, high } = tuning.chase;
+    expect(upAt(-40)).toBeCloseTo(high.height, 1);
+    for (const { x, up } of heights) if (x > -4 && x < 12) expect(up, `at ${x}`).toBeLessThan(4);
+    expect(upAt(5)).toBeCloseTo(height, 0);
+    expect(upAt(60)).toBeCloseTo(high.height, 1);
+    heights.slice(1).forEach(({ x, up }, i) => expect(Math.abs(up - heights[i]!.up), `at ${x}`).toBeLessThan(0.6));
   });
 
   it("on foot is the Player's eyes whichever is picked, and the car they left is drawn", () => {

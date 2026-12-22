@@ -418,6 +418,13 @@ export const groundFor = (place: Place, x: number, y: number, about?: number): n
   return all.reduce((best, z) => (about === undefined ? Math.min(best, z) : Math.abs(z - about) < Math.abs(best - about) ? z : best));
 };
 
+/** Whether a bridge's open stretch lies over (x, y), its road `CLEAR` or more above `z`. */
+export const bridgeOver = (place: Place, x: number, y: number, z: number) => {
+  if (!isRaised(place)) return false;
+  heightAt(place, x, y);
+  return nearestOf.some((o) => o.open && o.past <= 0 && o.z >= z + CLEAR);
+};
+
 /** Half a path's width `t` (0 to 1) of the way along its stretch `j`, metres. */
 const halfAt = (path: Path, j: number, t: number) => {
   const a = widthAt(path, j);

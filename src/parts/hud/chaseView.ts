@@ -10,8 +10,8 @@ export const VIEW_NAMES: Record<ChaseView, string> = { behind: "Behind", bumper:
 /** The view after this one, round to the first. */
 export const nextView = (view: ChaseView): ChaseView => CHASE_VIEWS[(CHASE_VIEWS.indexOf(view) + 1) % CHASE_VIEWS.length]!;
 
-/** The view a kept choice names; behind when none is kept, or it names no view. */
-export const viewOf = (kept: string | null): ChaseView => CHASE_VIEWS.find((v) => v === kept) ?? "behind";
+/** The view a kept choice names; the first, behind, when none is kept, or it names no view. */
+export const viewOf = (kept: string | null): ChaseView => CHASE_VIEWS.find((v) => v === kept) ?? CHASE_VIEWS[0];
 
 /**
  * The Chase cam view, picked with its buttons in Settings (`row`, one per view, `data-view`) or cycled with

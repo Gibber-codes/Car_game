@@ -49,8 +49,7 @@ levels, as smooth as today.
 ## Left out, each its own card later
 
 Slopes and banking pulling on the car; falling or flying off an edge; night under the floodlights;
-real shadows; editing heights on the Map page; the bumper and high Chase cam views (the glossary names
-them, only behind exists); a Track picker; a crowd; an echo in the Tunnels.
+real shadows; editing heights on the Map page; the bumper and high Chase cam views (built, DSM-5); a Track picker; a crowd; an echo in the Tunnels.
 
 ## What it touches (found 2026-12-03)
 

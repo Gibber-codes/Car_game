@@ -27,7 +27,7 @@ const MARKUP = `
     <div class="look-zone" data-testid="look-zone"><span class="look-hint" aria-hidden="true">Drag to look</span></div>
   </div>
   <div class="key-guide" data-testid="key-guide" aria-hidden="true">
-    <dl class="drive-keys"><dt>W S</dt><dd>Throttle, Brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space</dt><dd>Handbrake</dd><dt>C</dt><dd>Clutch kick</dd><dt>E Q</dt><dd>Gear up, down</dd><dt>F</dt><dd>Get out</dd><dt>R</dt><dd>Reset car</dd><dt>Z</dt><dd>Camera view</dd><dt>Esc</dt><dd>Pause</dd></dl>
+    <dl class="drive-keys"><dt>W S</dt><dd>Throttle, Brake</dd><dt>A D</dt><dd>Steer</dd><dt>Space</dt><dd>Handbrake</dd><dt>C</dt><dd>Clutch kick</dd><dt>E Q</dt><dd>Gear up, down</dd><dt>F</dt><dd>Get out</dd><dt>R</dt><dd>Reset car</dd><dt>Z</dt><dd>Chase cam</dd><dt>Esc</dt><dd>Pause</dd></dl>
     <dl class="foot-keys"><dt>W S</dt><dd>Walk</dd><dt>A D</dt><dd>Turn</dd><dt>Click</dt><dd>Look with the mouse</dd><dt>F</dt><dd>Get in</dd><dt>Esc</dt><dd>Let the mouse go</dd></dl>
   </div>
   <div class="btn pause-btn" data-testid="pause" role="button" aria-label="Pause"></div>
@@ -121,7 +121,7 @@ const MARKUP = `
         <li>After a spin or a curb, drive straight for a moment before the next Drift can start.</li>
       </ul>
       <h3>Keys</h3>
-      <p>W A S D or the arrows drive, Space the Handbrake, Shift or C the Clutch kick, E and Q change gear, F gets out of the car and into one, R resets the car, Z changes the camera's view (also in Settings), Esc pauses.</p>
+      <p>W A S D or the arrows drive, Space the Handbrake, Shift or C the Clutch kick, E and Q change gear, F gets out of the car and into one, R resets the car, Z changes the Chase cam's view (also in Settings), Esc pauses.</p>
       <button type="button" data-testid="close-how-to-play">Back</button>
     </div>
   </div>
@@ -130,9 +130,9 @@ const MARKUP = `
       <label><input type="checkbox" data-testid="manual-gears" /> Manual gears (flick up or down on the steering to shift)</label>
       <label><input type="checkbox" data-testid="mirror" /> Mirror: steer with the right thumb, pedals with the left</label>
       <label><input type="checkbox" data-testid="sound" /> Sound</label>
-      <div class="chase-view" data-testid="chase-view" role="group" aria-label="Camera view">
-        <span>Camera</span>
-        ${CHASE_VIEWS.map((v) => `<button type="button" data-testid="view-${v}" data-view="${v}" aria-pressed="${v === "behind"}">${VIEW_NAMES[v]}</button>`).join("")}
+      <div class="chase-view" data-testid="chase-view" role="group" aria-label="Chase cam">
+        <span>Chase cam</span>
+        ${CHASE_VIEWS.map((v) => `<button type="button" data-testid="view-${v}" data-view="${v}" aria-pressed="false">${VIEW_NAMES[v]}</button>`).join("")}
       </div>
       <div class="install" data-testid="install" hidden>
         <button type="button" data-testid="install-game">Install the game</button>
