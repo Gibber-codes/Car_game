@@ -81,7 +81,7 @@ Shared by every part, in `src/`:
 
 - `main.ts`: wires the parts into the game screen: it steps the world with the controls each frame and
   hands what it reads to the scene, the Gauges, the hop button, the Sound and a Recording.
-  `window.driftSim` is its read-only window for the phone tests (`controls()`, `snapshot()` of the car
+  `window.driftSim` is its read-only window for the phone tests (`camera()`, `controls()`, `snapshot()` of the car
   driven or last driven, `world()`, `effects()`, `thump`).
 - `world.ts`: the world (`startingIn` puts the car the address names, `/?car=coupe`, first), the game's state as one thing, pure: every car with a sim of its own and the
   Player, who is in one of them or on foot. `createWorld` (the Player in the first car at the spawn, each
@@ -93,7 +93,7 @@ Shared by every part, in `src/`:
   Coupé (the drift car, `cars/drift-car.json` exactly), the Hatchback, the Muscle car (the one the game starts
   in, its `"start"`: the drift car on a shorter wheelbase, decision 0025) and the Pickup, each of the last three
   its own numbers laid over the drift car's.
-- `view/scene.ts`: the 3D scene and the Chase cam, no renderer; it places the map's track (the Garage
+- `view/scene.ts`: the 3D scene and the Chase cam in its three views (`setView`: behind, bumper, high; decision 0007's addendum), no renderer; it places the map's track (the Garage
   with it), every car's model where the world says, the Player on foot, and the tyre marks and smoke
   of the car being driven. On foot the camera is the Player's eyes, `EYE` (1.65 m) up, first person, and their figure is not drawn.
 - `noZoom.ts`: stops the page zooming on a phone (a pinch from two thumbs on the buttons, a quick

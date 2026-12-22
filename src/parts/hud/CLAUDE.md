@@ -50,6 +50,9 @@ What is drawn over the game and what the player presses.
   line on how each car drives; written in `hud.ts`), whose Back does the same. Reset car puts every car
   back, the Player in the first. The HUD page opens it
   too, without Esc, which is the editor's. Tried by `e2e/phone.spec.ts`.
+- `chaseView.ts`: the Chase cam view setting (DSM-5): the views' list and names (`CHASE_VIEWS`, `VIEW_NAMES`), `nextView`
+  and `viewOf` (pure, `test/chaseView.test.ts`), and `createChaseView`, its buttons in Settings and the Z key (not on
+  foot). What each view looks like is `src/view/scene.ts`'s. `kept.ts` keeps a setting on the phone, for this and `controls.ts`.
 - `hud.ts` and `hud.css`: the HUD's markup and look. The six controls are areas (`.area`), marked off
   by dotted lines, the Brake in its three bands; in the game they are invisible, and `controls.ts` lights the Section (on the Brake, the band) under each finger (`.lit`, at `--fx`, `--fy`). `mountHud` puts
   it on a page, places its buttons from the Screen layout and hands back its parts and `place`; the game

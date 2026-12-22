@@ -1,3 +1,4 @@
+import { keptText } from "./kept";
 import type { Controls } from "../car/sim";
 import { bandAt, brakeAt, fillAt, FLICK, flickOf, gasOf, pick, THIRDS, type Bands, type Sample } from "./thumb";
 
@@ -124,21 +125,16 @@ const MANUAL_KEY = "drift-sim.manualGears";
 const MIRROR_KEY = "drift-sim.mirror";
 
 /** A setting kept on this phone; one never set, or on a phone that blocks saved settings, is `fresh`. */
-const kept = (key: string, fresh = false) => ({
-  read: () => {
-    try {
-      const saved = localStorage.getItem(key);
+const kept = (key: string, fresh = false) => {
+  const text = keptText(key);
+  return {
+    read: () => {
+      const saved = text.read();
       return saved === null ? fresh : saved === "on";
-    } catch {
-      return fresh;
-    }
-  },
-  write: (on: boolean) => {
-    try {
-      localStorage.setItem(key, on ? "on" : "off");
-    } catch {}
-  },
-});
+    },
+    write: (on: boolean) => text.write(on ? "on" : "off"),
+  };
+};
 
 /**
  * The Player's controls from the thumbs and the keys, as plain on and off but for the Brake, which

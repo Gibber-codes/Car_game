@@ -1,4 +1,5 @@
 import { WebGLRenderer } from "three";
+import { createChaseView } from "./parts/hud/chaseView";
 import { createControls } from "./parts/hud/controls";
 import { createGauges } from "./parts/hud/gauges";
 import { playsOnKeys } from "./parts/hud/device";
@@ -111,6 +112,8 @@ const toggleRecord = () => {
 };
 addEventListener("keydown", (e) => e.key.toLowerCase() === "v" && !e.repeat && toggleRecord());
 const controls = createControls(hud.buttons, reset);
+// The Chase cam's view, picked in Settings or cycled with Z.
+createChaseView(hud.chaseView, { changed: view.setView, driving: () => world.person === null });
 // The Gauges and the Sound are made with the first car's redline, and told each frame the redline of the car driven.
 const gauges = createGauges(hud.gauges, redlineOf(mine().spec.tuning));
 const pedals = createPedals(hud.pedals);
@@ -215,5 +218,6 @@ const worldSeen = () => {
 };
 
 // A window for the phone tests and the console: read-only, but for thump(m/s), to hear a wall hit on demand.
-// `snapshot` is the car driven, or on foot the one last driven.
-Object.assign(window, { driftSim: { controls: () => controls.peek(), snapshot: () => mine().snapshot, world: worldSeen, effects: view.effects.seen, thump: sound.thump } });
+// `snapshot` is the car driven, or on foot the one last driven; `camera` is where the camera is, in the world's frame (z up).
+const cameraSeen = () => ({ x: view.camera.position.x, y: -view.camera.position.z, z: view.camera.position.y });
+Object.assign(window, { driftSim: { camera: cameraSeen, controls: () => controls.peek(), snapshot: () => mine().snapshot, world: worldSeen, effects: view.effects.seen, thump: sound.thump } });

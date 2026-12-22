@@ -39,3 +39,16 @@ _2026-12-01. Gabriel, in a grill after the layout page ([research/layout-design.
   [now.md](../now.md).
 - How far a flick must travel, and how quickly, to count as a Gear flick: a Tuning number, settled on
   the phone.
+
+## Addendum, 2026-12-21: the Chase cam's views (DSM-5)
+
+- Behind, bumper and high are three buttons in Settings, seen behind the sheet as they are picked, and kept
+  on the phone. Z cycles them on a keyboard: C is the Clutch kick
+  ([decision 0009](0009-clutch-kick-is-a-fast-clutch.md)) and V is Record.
+- Buttons, not a list to open: the game keeps the arrow keys and Space for driving, which a list or radio
+  buttons need, and a list on a phone opens the phone's own picker over the game.
+- The bumper view points where the nose does, so in a Drift it looks off the road; the other two swing
+  towards where the car is going. Its own car is not drawn, since the camera is inside its nose: outside it,
+  the camera would be in the tyres whenever the car is pressed on a wall.
+- How far back and how high each view sits are guesses until felt on a phone. This ends decision 0015's
+  "one Chase cam view".

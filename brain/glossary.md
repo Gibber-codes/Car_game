@@ -233,7 +233,9 @@ The soft white puffs from a sliding tyre, more the harder it slides, gone in abo
 _Avoid_: particles, dust
 
 **Chase cam**:
-The camera that follows the car; the **Player** switches between its views (behind, bumper, high).
+The camera that follows the car; the **Player** picks one of its views in **Settings**, or cycles them with Z:
+**behind** (the default), **bumper** (fixed to the car's nose, looking the way it points) and **high** (behind
+and well above). On foot the camera is the **Player**'s eyes instead.
 _Avoid_: follow cam
 
 ## Places and parts

@@ -26,7 +26,7 @@ car?" Settled in a grill, 22 questions. Not built yet: the plan and cards come n
   names, a concrete outer wall with a tyre face; all instanced. Daylight.
 - **Shade is faked:** dark Tunnel insides, a soft dark patch under the bridge and at each Bank's foot.
 - **The start** is a pit apron on the floor, facing a Ramp. Reset car returns there.
-- **One Chase cam view**, following the car's height.
+- **One Chase cam view**, following the car's height. (Three since DSM-5: decision 0007's addendum.)
 - **Made as data:** a dot gains a height and a width, a road a level. Claude draws the first shape;
   the Map page shows it and does not edit heights yet.
 

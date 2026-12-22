@@ -12,7 +12,8 @@ import {
   type Object3D,
 } from "three";
 import type { Place } from "../parts/map/place";
-import type { Snapshot } from "../parts/car/sim";
+import { footprint, type Snapshot } from "../parts/car/sim";
+import type { ChaseView } from "../parts/hud/chaseView";
 import { makeEffects } from "../parts/car/effectsView";
 import type { CarLook } from "../parts/car/look";
 import { makeCar, WHEEL_NAMES, type CarShape } from "../parts/car/model";
@@ -27,6 +28,13 @@ export const MAX_TURN_PER_FRAME = 1.2;
 
 // The Chase cam's numbers, guesses to tune by feel.
 const CHASE = tuning.chase;
+/** The views that follow behind the car: how far back and how high, and the height they look at, metres. */
+const FOLLOWING: Record<Exclude<ChaseView, "bumper">, { distance: number; height: number; lookHeight: number }> = {
+  behind: CHASE,
+  high: { distance: 11, height: 8, lookHeight: 0.5 },
+};
+/** The bumper view: fixed to the car this far inside its nose, so a wall it is pressed on stays in front, and this high, metres. */
+const BUMPER = { inside: 0.2, height: 0.6 };
 
 /**
  * On foot the camera is the Player's eyes (first person, Gabriel, 2026-12-11): this many metres over the
@@ -150,6 +158,7 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
   scene.add(sun, new HemisphereLight("#cfe6ff", "#3d5f26", 0.9));
 
   const camera = new PerspectiveCamera(60, aspect, 0.1, 1500);
+  let chaseView: ChaseView = "behind";
   let camYaw: number | null = null;
   /** Which car the Player was in on the last frame drawn (null on foot); not yet known before the first. */
   let wasIn: number | null | undefined;
@@ -178,9 +187,44 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
     }
   };
 
+  /** The car the Player drives as last drawn, for a view picked between frames; null on foot. */
+  let driven: { model: (typeof models)[number]; snap: Snapshot } | null = null;
+
+  /** Puts the camera where the view picked has it for the car driven, the following views at camYaw's heading. */
+  const placeCamera = () => {
+    // The bumper view is inside the nose, so it alone does not draw its own car.
+    for (const model of models) model.car.visible = !(chaseView === "bumper" && model === driven?.model);
+    if (driven && camYaw !== null) follow(driven.model, driven.snap.drawn, camYaw);
+    sky.position.copy(camera.position);
+    camera.updateMatrixWorld();
+  };
+
+  /** The Chase cam on one car, drawn at `at`: on its nose, or following behind it along `heading`. */
+  const follow = ({ car, shape }: (typeof models)[number], at: Snapshot["drawn"], heading: number) => {
+    if (chaseView === "bumper") {
+      const nose = footprint(shape).front - BUMPER.inside;
+      camera.position.copy(car.localToWorld(lookedAt.set(nose, BUMPER.height, 0)));
+      camera.lookAt(car.localToWorld(lookedAt.set(nose + 10, BUMPER.height, 0)));
+      cutAway(garage, camera.position, camera.position);
+    } else {
+      const { distance, height, lookHeight } = FOLLOWING[chaseView];
+      // As high over the ground they are on as it is over flat ground.
+      camera.position.set(at.x - Math.cos(heading) * distance, at.z + height, -(at.y - Math.sin(heading) * distance));
+      camera.lookAt(lookedAt.set(at.x, at.z + lookHeight, -at.y));
+      // The shop's walls and roof between the car and the camera are not drawn while they are (shopView.ts).
+      cutAway(garage, lookedAt, camera.position);
+    }
+  };
+
+  /** Changes the Chase cam's view, at once: between frames too, so one picked while paused is seen. */
+  const setView = (next: ChaseView) => {
+    chaseView = next;
+    placeCamera();
+  };
+
   /**
-   * Draws the world: every car where its snapshot says, and the camera: the Chase cam behind the car the
-   * Player drives, or on foot their own eyes. Their figure is never drawn: on foot it would fill the view.
+   * Draws the world: every car where its snapshot says, and the camera: the Chase cam, in the view
+   * picked, on the car the Player drives, or on foot their own eyes. Their figure is never drawn: on foot it would fill the view.
    * `dt` is the frame's seconds, and 0 puts the Chase cam straight behind (see chaseHeading); so does
    * getting into a car, rather than swing it across.
    */
@@ -196,6 +240,7 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
     const snap = seen.cars[mine]!.snapshot;
     const hopped = seen.driving !== wasIn;
     wasIn = seen.driving;
+    driven = me ? null : { model: models[mine]!, snap };
     if (me) {
       // Their eyes: straight along the way they face, tilted as they look, turned with them this frame.
       const pitch = me.pitch ?? 0;
@@ -204,16 +249,10 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
       camYaw = null;
       cutAway(garage, camera.position, camera.position);
     } else {
-      const at = snap.drawn, aim = chaseHeading(snap);
+      const aim = chaseHeading(snap);
       camYaw = camYaw === null || dt === 0 || hopped ? aim : camYaw + turn(camYaw, aim) * (1 - Math.exp(-CHASE.follow * dt));
-      // As high over the ground they are on as it is over flat ground.
-      camera.position.set(at.x - Math.cos(camYaw) * CHASE.distance, at.z + CHASE.height, -(at.y - Math.sin(camYaw) * CHASE.distance));
-      camera.lookAt(at.x, at.z + CHASE.lookHeight, -at.y);
-      // The shop's walls and roof between the car and the camera are not drawn while they are (shopView.ts).
-      cutAway(garage, lookedAt.set(at.x, at.z + CHASE.lookHeight, -at.y), camera.position);
     }
-    sky.position.copy(camera.position);
-    camera.updateMatrixWorld();
+    placeCamera();
     effects.update(snap, dt, camera, models[mine]!.shape);
     scene.updateMatrixWorld();
   };
@@ -226,5 +265,5 @@ export const createScene = (place: Place, aspect: number, cars: CarShape | reado
     camera.updateProjectionMatrix();
   };
 
-  return { scene, camera, car, body, wheels, cars: models, person: figure.person, cones, effects, show, update, resize };
+  return { scene, camera, car, body, wheels, cars: models, person: figure.person, cones, effects, show, update, setView, resize };
 };

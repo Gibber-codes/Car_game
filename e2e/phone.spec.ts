@@ -553,6 +553,38 @@ test("Sound turned on starts on a tap and is remembered after a reload", async (
   expect(await audioMade(page)).toBe(0);
 });
 
+test("the bumper view picked in Settings moves the camera at once, still paused, and is remembered after a reload", async ({ page }) => {
+  const cameraUp = () =>
+    page.evaluate(() => {
+      const w = (window as unknown as { driftSim: { camera(): { z: number }; snapshot(): { drawn: { z: number } } } }).driftSim;
+      return w.camera().z - w.snapshot().drawn.z;
+    });
+  await page.goto("/");
+  await openSettings(page);
+  await expect(page.getByTestId("view-behind")).toHaveAttribute("aria-pressed", "true");
+  expect(await cameraUp()).toBeGreaterThan(2);
+  await page.getByTestId("view-bumper").tap();
+  await expect(page.getByTestId("view-bumper")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("view-behind")).toHaveAttribute("aria-pressed", "false");
+  expect(await cameraUp()).toBeLessThan(1);
+  await closeSettings(page);
+  await page.reload();
+  await expect(page.getByTestId("view-bumper")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(cameraUp).toBeLessThan(1);
+});
+
+test("on a phone too short for all of Settings, it scrolls to its Close button", async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 260 });
+  await page.goto("/");
+  await openSettings(page);
+  const close = page.getByTestId("close-settings");
+  await close.scrollIntoViewIfNeeded();
+  await expect(close).toBeInViewport({ ratio: 1 });
+  const top = page.getByTestId("manual-gears");
+  await top.scrollIntoViewIfNeeded();
+  await expect(top).toBeInViewport({ ratio: 1 });
+});
+
 test("with Sound remembered on, one tap after a reload starts it, as strict as an iPhone", async ({ page }) => {
   // Like iPhone Safari: the AudioContext starts suspended and resumes only inside a lift or a click, never a touch-down.
   await page.addInitScript(() => {

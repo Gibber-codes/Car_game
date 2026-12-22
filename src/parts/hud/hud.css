@@ -128,6 +128,14 @@
 .install[hidden], .install [hidden] { display: none; }
 .install p { margin: 0; font-size: 14px; font-weight: 500; opacity: .8; max-width: 260px; }
 .sheet button { font: 700 15px system-ui, sans-serif; padding: 10px; border-radius: 10px; border: 0; background: #2f6fed; color: #fff; }
+/* Settings scrolls on a phone too short for it all (an iPhone on its side with Safari's bars), as How to play does. */
+.settings-sheet > div { max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; }
+.settings-sheet > div, .settings-sheet > div * { touch-action: pan-y; }
+/* The Chase cam's views side by side, the one picked in the buttons' blue. */
+.chase-view { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.chase-view span { margin-right: auto; }
+.sheet .chase-view button { min-height: 44px; padding: 10px 14px; background: #2b303b; color: #cfd6e4; }
+.sheet .chase-view button[aria-pressed="true"] { background: #2f6fed; color: #fff; }
 /*
  * Invisible buttons (decision 0011, 2026-12-03): no Pad edge, line between Sections or fill, so the road
  * shows through; only each button's name, faintly (Gabriel, the same day). The Brake's band lines are marked

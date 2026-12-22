@@ -37,6 +37,32 @@ test("on the keys: Shift is the Clutch kick, as C is, Space the Handbrake, and E
   await page.keyboard.up(" ");
 });
 
+/** How high the camera is over the ground the car stands on, metres. */
+const cameraUp = (page: Page) =>
+  page.evaluate(() => {
+    const w = (window as unknown as { driftSim: { camera(): { z: number }; snapshot(): { drawn: { z: number } } } }).driftSim;
+    return w.camera().z - w.snapshot().drawn.z;
+  });
+
+test("Z cycles the Chase cam's views, behind, bumper, high and round, and does nothing on foot", async ({ page }) => {
+  await page.goto("/");
+  const picked = (name: string) => expect(page.getByTestId(`view-${name}`)).toHaveAttribute("aria-pressed", "true");
+  await picked("behind");
+  await expect.poll(() => cameraUp(page)).toBeGreaterThan(2);
+  await page.keyboard.press("z");
+  await picked("bumper");
+  await expect.poll(() => cameraUp(page)).toBeLessThan(1);
+  await page.keyboard.press("z");
+  await picked("high");
+  await expect.poll(() => cameraUp(page)).toBeGreaterThan(5);
+  await page.keyboard.press("z");
+  await picked("behind");
+  await page.keyboard.press("f");
+  await expect.poll(() => page.evaluate(() => document.body.classList.contains("on-foot"))).toBe(true);
+  await page.keyboard.press("z");
+  await picked("behind");
+});
+
 test.describe("on a computer", () => {
   // A desktop browser, a mouse and no touch screen, whatever the phone project says.
   const { defaultBrowserType: _, ...desktop } = devices["Desktop Chrome"];

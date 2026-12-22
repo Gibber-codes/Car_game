@@ -7,6 +7,7 @@ import { theCars } from "../src/parts/car/cars";
 import { theTrack } from "../src/parts/map/drawn";
 import { createWorld, hop, readWorld } from "../src/world";
 import { createScene, EYE, MAX_TURN_PER_FRAME } from "../src/view/scene";
+import { CHASE_VIEWS, type ChaseView } from "../src/parts/hud/chaseView";
 import { BARRIER_HIGH, makeTrack, tyreStacks } from "../src/parts/map/track";
 
 /** A real snapshot of a car standing at (x, y) facing yaw. */
@@ -112,6 +113,85 @@ describe("the 3D view", () => {
     const reversing = { ...at(0, 0, 0), speed: 3, velocity: { forward: -3, left: 0 } };
     expect(Math.abs(behindNose(reversing, 0))).toBeLessThan(0.05);
     expect(Math.abs(behindNose(sliding(0.6, 1), 0.6))).toBeLessThan(0.05);
+  });
+});
+
+describe("the Chase cam's views", () => {
+  /** The scene in one view, its camera settled on a car standing at the origin with its nose at `yaw`. */
+  const seenFrom = (name: ChaseView, yaw = 0) => {
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    view.setView(name);
+    view.update(at(0, 0, yaw), 0);
+    return view;
+  };
+  /** The way the camera looks, in three.js's frame: +x is the sim's heading 0. */
+  const looks = (view: ReturnType<typeof createScene>) => view.camera.getWorldDirection(new Vector3());
+
+  it("starts behind the car", () => {
+    const view = createScene(figureEight, 16 / 9, tuning.car);
+    view.update(at(0, 0, 0), 0);
+    expect(view.camera.position.distanceTo(seenFrom("behind").camera.position)).toBeLessThan(1e-9);
+    expect(view.camera.position.x).toBeLessThan(-4);
+  });
+
+  it("from the bumper looks along the nose from low at the front of the car, which is not drawn over it", () => {
+    const view = seenFrom("bumper");
+    expect(view.camera.position.x).toBeGreaterThan(1);
+    expect(view.camera.position.x).toBeLessThan(2.5);
+    expect(view.camera.position.y).toBeGreaterThan(0.3);
+    expect(view.camera.position.y).toBeLessThan(1);
+    expect(looks(view).x).toBeGreaterThan(0.99);
+    expect(view.car.visible).toBe(false);
+    view.setView("behind");
+    expect(view.car.visible).toBe(true);
+  });
+
+  it("from high looks down on the car from well above the behind view, the car in frame", () => {
+    const high = seenFrom("high");
+    expect(high.camera.position.y).toBeGreaterThan(seenFrom("behind").camera.position.y * 2);
+    expect(looks(high).y).toBeLessThan(-0.3);
+    expect(Math.abs(screenX(high, high.car.getWorldPosition(new Vector3())))).toBeLessThan(0.05);
+  });
+
+  it("changes at once, with no new frame, so a view picked while paused is seen", () => {
+    const view = seenFrom("behind");
+    view.setView("high");
+    expect(view.camera.position.distanceTo(seenFrom("high").camera.position)).toBeLessThan(1e-9);
+  });
+
+  it("moves a little, never round, when the heading wraps past half a turn, in every view", () => {
+    for (const name of CHASE_VIEWS) {
+      const deg = Math.PI / 180;
+      const view = seenFrom(name, 179 * deg);
+      const [from, facing] = [view.camera.position.clone(), looks(view)];
+      for (let i = 0; i < 30; i++) {
+        view.update(at(0, 0, -179 * deg), 1 / 60);
+        expect(view.camera.position.distanceTo(from), name).toBeLessThan(0.6);
+        expect(looks(view).angleTo(facing), name).toBeLessThan(3 * deg);
+      }
+    }
+  });
+
+  it("from the bumper tilts with a slope the car stands on", () => {
+    const view = seenFrom("bumper");
+    const snap = at(0, 0, 0), up = (w: typeof snap.wheels.frontLeft) => ({ ...w, z: 0.5 });
+    view.update({ ...snap, wheels: { ...snap.wheels, frontLeft: up(snap.wheels.frontLeft), frontRight: up(snap.wheels.frontRight) } }, 1 / 60);
+    expect(looks(view).y).toBeGreaterThan(0.1);
+  });
+
+  it("on foot is the Player's eyes whichever is picked, and the car they left is drawn", () => {
+    const world = hop(createWorld(theTrack, theCars));
+    const view = createScene(theTrack, 16 / 9, world.cars);
+    view.setView("bumper");
+    const seen = readWorld(world);
+    view.show(seen, 0);
+    expect(seen.person).not.toBeNull();
+    expect(view.camera.position.y).toBeCloseTo(seen.person!.z + EYE, 6);
+    expect(view.cars[seen.last]!.car.visible).toBe(true);
+    // Picked again on foot, the eyes stay the Player's.
+    const eyes = view.camera.position.clone();
+    view.setView("high");
+    expect(view.camera.position.distanceTo(eyes)).toBe(0);
   });
 });
 
